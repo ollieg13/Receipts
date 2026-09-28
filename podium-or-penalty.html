@@ -449,6 +449,23 @@
   .feed-entry.feed-in { animation: feedin 0.4s cubic-bezier(0.2,0.8,0.2,1) both; }
   @keyframes feedin { from { opacity: 0; transform: translateY(-6px); } }
 
+  /* ---------------- homepage social feed ---------------- */
+  .post { border: 1px solid var(--edge); border-radius: var(--r); background: var(--surface-2); overflow: hidden; margin-bottom: 12px; }
+  .post:last-child { margin-bottom: 0; }
+  .post.void { opacity: 0.55; }
+  .post.feed-in { animation: feedin 0.4s cubic-bezier(0.2,0.8,0.2,1) both; }
+  .post-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+  .post-who { flex: 1; min-width: 0; }
+  .post-name { font-size: 0.92rem; }
+  .post-name b { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; }
+  .post-tk { color: var(--ink-2); }
+  .post-meta { font-family: "JetBrains Mono", monospace; font-size: 0.62rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; margin-top: 2px; }
+  .post-amt { font-family: "Anton", sans-serif; font-size: 1.1rem; color: var(--gain); white-space: nowrap; }
+  .post.void .post-amt { text-decoration: line-through; }
+  .post-photo { width: 100%; display: block; max-height: 420px; object-fit: cover; cursor: zoom-in; background: var(--surface); }
+  .post-note { padding: 10px 14px 0; font-size: 0.86rem; color: var(--ink-2); font-style: italic; }
+  .post-react { padding: 10px 14px 14px; }
+
   .flagbtn { border: 1px solid var(--edge-hi); background: rgba(5,8,16,0.5); color: var(--ink-3); border-radius: 999px; font-size: 0.68rem; padding: 5px 11px; font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; display: inline-flex; gap: 5px; align-items: center; transition: all 0.15s; }
   .flagbtn:hover { color: var(--heat); border-color: var(--heat); }
   .flagbtn.on { color: var(--heat); border-color: var(--heat); background: rgba(255,84,104,0.13); }
@@ -1285,6 +1302,7 @@ function previewPoints(base) {
 
 /* ============================ mutations ============================ */
 async function commitEntry(task, note, photo) {
+  if (!photo) return toast("Attach a photo to log this");
   if (dailyCapReached(S.pid, task)) return toast("Already logged today — resets at midnight");
   const id = rid();
   const m = S.members[S.pid];
@@ -2166,8 +2184,8 @@ function viewHQ() {
     if (lvl < u.levels.length && bal >= u.levels[lvl].cost) alerts.push(`<div class="alert gain"><span class="ai">▲</span><div class="at">You can afford <b>${esc(u.name)}</b> Lv ${lvl + 1} (${u.levels[lvl].val})</div><button class="btn ghost sm" data-act="tab" data-tab="arsenal">Arsenal</button></div>`);
   });
 
-  const pulse = S.log.slice(0, 6);
-  const pulseHtml = pulse.map((e) => feedLine(e, !_seenFeedIds.has(e.id))).join("");
+  const pulse = S.log.slice(0, 10);
+  const pulseHtml = pulse.map((e) => feedPost(e, !_seenFeedIds.has(e.id))).join("");
   pulse.forEach((e) => _seenFeedIds.add(e.id));
   const members = Object.entries(S.members).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
   const nColors = colorsUnlocked(S.pid) ? AV_COLORS.length : 8;
@@ -2205,6 +2223,12 @@ function viewHQ() {
         <button class="btn ghost sm" data-act="tab" data-tab="arsenal">Arsenal</button>
       </div>
     </section>
+    ${alerts.length ? `<section class="block"><span class="label">Needs your attention</span>${alerts.join("")}</section>` : ""}
+    <section class="block">
+      <div class="head" style="margin-bottom:8px"><span class="label">Party pulse</span><button class="btn ghost sm" data-act="open-statement">Print my week →</button></div>
+      ${pulseHtml || '<div class="empty card">Nothing logged yet — be the first.</div>'}
+      ${pulse.length ? `<button class="btn ghost sm wide" data-act="tab" data-tab="standings" style="margin-top:4px">See all activity →</button>` : ""}
+    </section>
     <section class="block">
       <div class="panel">
         <span class="label">Last ${Math.min(8, knownWeeks().length)} weeks</span>
@@ -2219,13 +2243,6 @@ function viewHQ() {
           <div class="fbar"><i data-w="${Math.round(Math.min(1, q.have / q.need) * 100)}%"></i></div>
           <div class="hint" style="margin:2px 0 0">${Math.min(q.have, q.need)} / ${q.need}</div>
         </div>`).join("")}
-      </div>
-    </section>
-    ${alerts.length ? `<section class="block"><span class="label">Needs your attention</span>${alerts.join("")}</section>` : ""}
-    <section class="block">
-      <div class="head" style="margin-bottom:8px"><span class="label">Party pulse</span><button class="btn ghost sm" data-act="open-statement">Print my week →</button></div>
-      <div class="card">
-        ${pulseHtml || '<div class="empty">Nothing logged yet.</div>'}
       </div>
     </section>
     <section class="block">
@@ -2303,18 +2320,24 @@ function viewHQ() {
       </details>
     </section>`;
 }
+/* Homepage social feed — one card per entry, photo-forward. Photos are mandatory going forward
+   (see commitEntry), but legacy entries logged before that change may still lack one, so the
+   photo block degrades gracefully rather than assuming it's always there. */
 let _seenFeedIds = new Set();
-function feedLine(e, isNew) {
+function feedPost(e, isNew) {
   const voided = isVoid(e.id);
-  return `<div class="feed-entry${voided ? " void" : ""}${isNew ? " feed-in" : ""}">
-    ${av(e, 34)}
-    <div style="min-width:0">
-      <div class="fe-h"><b>${nm({ name: e.memberName, equip: e.equip })}</b> <span class="tk">${esc(e.taskName)}</span>${voided ? ' <span class="void-stamp">void</span>' : ""}</div>
-      <div class="fe-m"><span>${ago(e.ts)}</span></div>
-      ${e.photo ? `<img class="proof proof-sm" src="${e.photo}" alt="proof" data-act="lightbox" data-id="${e.id}" />` : ""}
-      <div class="reactbar" style="margin-top:6px">${reactionCounts(e.id).map((r) => `<button class="reactbtn ${r.mine ? "on" : ""}" data-act="react" data-id="${e.id}" data-emoji="${r.e}">${r.e}${r.n ? " " + r.n : ""}</button>`).join("")}</div>
+  return `<div class="post${voided ? " void" : ""}${isNew ? " feed-in" : ""}">
+    <div class="post-head">
+      ${av(e, 38)}
+      <div class="post-who">
+        <div class="post-name"><b>${nm({ name: e.memberName, equip: e.equip })}</b> <span class="post-tk">${esc(e.taskName)}</span>${voided ? ' <span class="void-stamp">void</span>' : ""}</div>
+        <div class="post-meta">${ago(e.ts)}${e.category ? " · " + esc(e.category) : ""}</div>
+      </div>
+      ${voided ? "" : `<div class="post-amt">+${e.points}</div>`}
     </div>
-    ${voided ? "" : `<div class="amt">+${e.points}</div>`}
+    ${e.photo ? `<img class="post-photo" src="${e.photo}" alt="proof" data-act="lightbox" data-id="${e.id}" />` : ""}
+    ${e.note ? `<div class="post-note">“${esc(e.note)}”</div>` : ""}
+    <div class="reactbar post-react">${reactionCounts(e.id).map((r) => `<button class="reactbtn ${r.mine ? "on" : ""}" data-act="react" data-id="${e.id}" data-emoji="${r.e}">${r.e}${r.n ? " " + r.n : ""}</button>`).join("")}</div>
   </div>`;
 }
 
@@ -2936,16 +2959,16 @@ function renderModal() {
         <div class="perf"></div>
         <div class="receipt-total"><span>TOTAL</span><span>${pts} PT</span></div>
         <div class="perf"></div>
-        <div class="field" style="margin:0 0 10px"><span style="font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:#6b6558;display:block;margin-bottom:5px">Photo proof</span>
+        <div class="field" style="margin:0 0 10px"><span style="font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:#6b6558;display:block;margin-bottom:5px">Photo proof · required</span>
           ${S.draftPhoto
             ? `<div class="proof-prev"><img src="${S.draftPhoto}" alt="proof" /><button class="btn ghost sm" data-act="clear-photo">Retake</button></div>`
-            : `<div class="dropzone" data-act="pick-photo"><div style="font-size:1.5rem">📷</div>Attach a photo<div style="font-size:.7rem;margin-top:2px">Optional — proof makes it stick</div></div>`}
+            : `<div class="dropzone" data-act="pick-photo"><div style="font-size:1.5rem">📷</div>Attach a photo<div style="font-size:.7rem;margin-top:2px">Required — no photo, no receipt</div></div>`}
           <input type="file" id="photo-input" accept="image/*" capture="environment" hidden />
         </div>
         <textarea id="log-note" rows="2" maxlength="240" placeholder="Note (optional)">${esc(S.draftNote)}</textarea>
         <div style="display:flex;gap:8px;margin-top:12px">
           <button class="btn ghost" data-act="close-modal" style="flex:1">Cancel</button>
-          <button class="btn" data-act="confirm-log" style="flex:2">Print receipt · +${pts}</button>
+          <button class="btn" data-act="confirm-log" style="flex:2" ${S.draftPhoto ? "" : "disabled"}>${S.draftPhoto ? "Print receipt · +" + pts : "Attach a photo to continue"}</button>
         </div>
         <div class="barcode"></div>
       </div></div>
