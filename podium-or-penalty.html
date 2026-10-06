@@ -651,6 +651,19 @@
   .gate .how { margin-top: 20px; font-size: 0.88rem; color: var(--ink-2); }
   .gate .how ol { padding-left: 18px; margin: 8px 0 0; }
   .gate .how li { margin-bottom: 6px; }
+  .gate .hero.compact { margin-bottom: 16px; }
+  .gate .hero.compact h1 { font-size: 1.6rem; line-height: 1; margin: 0; letter-spacing: 0; }
+  .step-dots { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 22px; }
+  .step-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-family: "JetBrains Mono", monospace; font-size: 0.66rem; font-weight: 700; color: var(--ink-3); border: 1px solid var(--edge-hi); background: var(--surface-2); flex: none; transition: all 0.2s; }
+  .step-dot.on { background: var(--g-volt); color: #04121f; border-color: transparent; box-shadow: 0 0 0 4px rgba(92,242,255,0.14); }
+  .step-dot.done { color: var(--gain); border-color: var(--gain); }
+  .step-label { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.64rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; }
+  .step-label.on { color: var(--ink); }
+  .step-rule { width: 14px; height: 1px; background: var(--edge-hi); flex: none; }
+  .mode-icon { width: 38px; height: 38px; border-radius: 10px; background: var(--surface); border: 1px solid var(--edge-hi); display: grid; place-items: center; flex: none; color: var(--volt); }
+  .mode-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .how-welcome { position: relative; overflow: hidden; }
+  .how-welcome::before { content: ""; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(92,242,255,0.08), transparent 60%); pointer-events: none; }
   .chip-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
   .chip { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--edge-hi); background: var(--chip); padding: 0; transition: transform 0.12s; }
   .chip:hover { transform: scale(1.15); }
@@ -1006,6 +1019,22 @@ function makeCloud(db) {
     watchLog(c, cb) { return db.collection(P(c) + "/log").orderBy("ts", "desc").onSnapshot((s) => cb(s.docs.map((x) => ({ id: x.id, ...x.data() }))), () => {}); },
     watchFlags(c, cb) { return db.collection(P(c) + "/flags").onSnapshot((s) => { const o = {}; s.docs.forEach((x) => (o[x.id] = (x.data() || {}).voters || {})); cb(o); }, () => {}); },
     watchPunishments(c, cb) { return db.collection(P(c) + "/punishments").onSnapshot((s) => { const o = {}; s.docs.forEach((x) => (o[x.id] = x.data())); cb(o); }, () => {}); },
+    /* Deleting a document never deletes anything nested under it, so every subcollection has to be
+       drained explicitly before the party doc itself goes — in chunks of 25 concurrent deletes
+       rather than one unbounded Promise.all, since a long-lived party's log/comments can run into
+       the hundreds and a burst that large risks a resource_exhausted rejection. */
+    async deleteParty(c) {
+      const base = P(c);
+      const subs = ["members", "log", "flags", "punishments", "purchases", "reactions", "comments", "seasons"];
+      for (const sub of subs) {
+        const snap = await db.collection(base + "/" + sub).get();
+        for (let i = 0; i < snap.docs.length; i += 25) {
+          const chunk = snap.docs.slice(i, i + 25);
+          await Promise.all(chunk.map((d) => db.doc(base + "/" + sub + "/" + d.id).delete()));
+        }
+      }
+      await db.doc(base).delete();
+    },
   };
 }
 function makeLocal() {
@@ -1048,6 +1077,9 @@ function makeLocal() {
     watchLog(c, cb) { return sub(() => { const l = rd("l:" + c) || {}; cb(Object.entries(l).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.ts - a.ts)); }); },
     watchFlags(c, cb) { return sub(() => cb(rd("f:" + c) || {})); },
     watchPunishments(c, cb) { return sub(() => cb(rd("pu:" + c) || {})); },
+    async deleteParty(c) {
+      ["p", "m", "l", "f", "pu", "pur", "re", "cm", "se"].forEach((k) => localStorage.removeItem(K(k + ":" + c)));
+    },
   };
 }
 
@@ -1058,13 +1090,14 @@ const S = {
   tab: "hq", periodSel: THIS_WEEK, actFilter: "all", boardView: "board", shopSeg: "frames", logCat: "all",
   subs: [], anim: true,
   onbMode: "create",
-  onbStep: "basics", onbPartyMode: "personal", onbDraft: { partyName: "", yourName: "", theme: "" },
+  onbStep: "basics", onbPartyMode: "personal", onbDraft: { partyName: "", yourName: "", theme: "", taskCount: 15 },
   aiGen: { status: "idle", tasks: [], error: null },
   punGen: { status: "idle", severity: "", items: [], error: null },
   draftAv: { seed: (Math.random() * 1e9) | 0, color: Math.floor(Math.random() * 8) },
   modal: null, lightbox: null, draftPhoto: null, draftNote: "",
   logQ: "", pendingBallot: {},
   rivalA: null, rivalB: null, confirmEndSeason: false,
+  confirmDeleteParty: false, deletingParty: false,
 };
 function selfId() {
   let id = localStorage.getItem("rcpt:self");
@@ -1126,14 +1159,55 @@ function entriesFor(memberId, period, category) {
   return S.log.filter((e) => e.memberId === memberId && !isVoid(e.id) && (period === "overall" || e.weekKey === period) && (!category || e.category === category));
 }
 function scoreFor(memberId, period) { return entriesFor(memberId, period).reduce((s, e) => s + (e.points || 0), 0); }
-/* Frequency-capped tasks (task.maxPerDay) — resets at local midnight via dayKey(), same clock the
-   streak counter already uses. Voided logs don't count against the cap, same as everywhere else. */
-function timesLoggedToday(memberId, taskId) {
-  const today = dayKey(now());
-  return S.log.filter((e) => e.memberId === memberId && e.taskId === taskId && !isVoid(e.id) && dayKey(e.ts) === today).length;
+/* Frequency caps generalize beyond "once per day" — a task can cap at N per calendar day, N per
+   ISO week, or a rolling cooldown of N hours since it was last logged (covers "once every 3 days"
+   and similar). Tasks used to only ever store `maxPerDay`; taskFreq() derives the day-type shape
+   from that field so pre-existing tasks keep working with no migration. Voided logs never count
+   against any cap, same as everywhere else in this app. */
+function taskFreq(task) {
+  if (!task) return null;
+  if (task.freq && task.freq.type) return task.freq;
+  if (task.maxPerDay) return { type: "day", limit: task.maxPerDay };
+  return null;
 }
-function dailyCapReached(memberId, task) {
-  return !!(task && task.maxPerDay) && timesLoggedToday(memberId, task.id) >= task.maxPerDay;
+function freqBucketCount(memberId, taskId, bucketKey) {
+  const cur = bucketKey(now());
+  return S.log.filter((e) => e.memberId === memberId && e.taskId === taskId && !isVoid(e.id) && bucketKey(e.ts) === cur).length;
+}
+function freqLastLoggedAt(memberId, taskId) {
+  let last = 0;
+  for (const e of S.log) if (e.memberId === memberId && e.taskId === taskId && !isVoid(e.id) && e.ts > last) last = e.ts;
+  return last;
+}
+function freqCapReached(memberId, task) {
+  const freq = taskFreq(task);
+  if (!freq) return false;
+  if (freq.type === "cooldown") {
+    const last = freqLastLoggedAt(memberId, task.id);
+    return last > 0 && now() - last < freq.hours * 3600000;
+  }
+  const bucketKey = freq.type === "week" ? (ts) => isoWeekKey(new Date(ts)) : dayKey;
+  return freqBucketCount(memberId, task.id, bucketKey) >= (freq.limit || 1);
+}
+function freqBadge(freq) {
+  if (!freq) return "";
+  if (freq.type === "day") return freq.limit + "×/day";
+  if (freq.type === "week") return freq.limit + "×/week";
+  if (freq.type === "cooldown") return freq.hours % 24 === 0 ? "every " + (freq.hours / 24) + "d" : "every " + freq.hours + "h";
+  return "";
+}
+function freqWaitMessage(memberId, task) {
+  const freq = taskFreq(task);
+  if (!freq) return "Already logged";
+  if (freq.type === "week") return "Already logged max this week — resets Monday";
+  if (freq.type === "cooldown") {
+    const last = freqLastLoggedAt(memberId, task.id);
+    const ms = last + freq.hours * 3600000 - now();
+    if (ms <= 0) return "Available again";
+    const h = Math.ceil(ms / 3600000);
+    return h <= 1 ? "On cooldown — available again within the hour" : h < 48 ? `On cooldown — available again in ${h}h` : `On cooldown — available again in ${Math.ceil(h / 24)}d`;
+  }
+  return "Already logged today — resets at midnight";
 }
 function streakFor(memberId) {
   const days = new Set(S.log.filter((e) => e.memberId === memberId && !isVoid(e.id)).map((e) => dayKey(e.ts)));
@@ -1325,7 +1399,7 @@ function previewPoints(base) {
 /* ============================ mutations ============================ */
 async function commitEntry(task, note, photo) {
   if (!photo) return toast("Attach a photo to log this");
-  if (dailyCapReached(S.pid, task)) return toast("Already logged today — resets at midnight");
+  if (freqCapReached(S.pid, task)) return toast(freqWaitMessage(S.pid, task));
   const id = rid();
   const m = S.members[S.pid];
   const { mult, mods } = computeMult(m, S.pid);
@@ -1431,33 +1505,48 @@ async function saveMyProfile(patch) {
 }
 
 /* ============================ AI task generation (sample capability) ============================ */
-const MIN_AI_PTS = 3, MAX_AI_PTS = 40, MAX_AI_TASKS = 18, MIN_AI_TASKS_OK = 6, MAX_AI_CATS = 6;
+const MIN_AI_PTS = 3, MAX_AI_PTS = 40, MAX_AI_TASKS = 30, MAX_AI_CATS = 8;
+const MIN_AI_TASK_COUNT = 5, MAX_AI_TASK_COUNT = 30, DEFAULT_AI_TASK_COUNT = 15;
 const MAX_AI_GENERATIONS = 5; // per party, counts only confirmed/written generations
 
-function buildTaskGenPrompt(themeText) {
+function buildTaskGenPrompt(themeText, count) {
+  const catCount = clamp(Math.round(count / 4), 2, 8);
   return `You are designing a point-scoring task list for a friend-group accountability app called Receipts. The group's purpose, in their own words: "${themeText}".
-Generate a tailored list of 10-15 real-life tasks/habits this specific group would want to log for points, grouped into 3-5 short categories that fit their purpose.
+Generate exactly ${count} real-life tasks/habits this specific group would want to log for points, grouped into about ${catCount} short categories that fit their purpose.
 Each task needs a short, concrete, unambiguous name (under 60 characters, phrased as an action, e.g. "Read for 30 minutes" not "Reading") and a point value from 3 to 40 reflecting effort/time: small quick habits 3-8, moderate 10-20, big/rare accomplishments 25-40. Keep point values internally consistent — similar effort should score similarly across the whole list. Avoid duplicates and avoid tasks unrelated to the group's stated purpose.
-For quick, easy, repeatable habits someone could otherwise log over and over in one sitting to farm points (e.g. "drink a glass of water", "make your bed"), set "maxPerDay" to 1 so it can only be logged once per day. Leave "maxPerDay" as null for tasks that are naturally one-off, effortful, or rare — most tasks should NOT have a daily limit.
-Reply with ONLY JSON matching: {"categories":[{"category": string, "tasks":[{"name": string, "points": integer, "maxPerDay": integer|null}]}]}. No other text.`;
+Most tasks should have no frequency cap ("freq": null) — only give one to quick, easy, repeatable habits someone could otherwise log over and over in one sitting to farm points (e.g. "drink a glass of water", "make your bed"). When a cap fits, pick whichever cadence actually matches the habit: {"type":"day","limit":1-3} if it naturally repeats a few times within one day, {"type":"week","limit":1-3} if it naturally happens a few times a week, or {"type":"cooldown","hours":H} for a specific longer cycle measured in hours since it was last logged (e.g. 48 for every 2 days, 72 for every 3 days) — use cooldown whenever the real cadence doesn't line up with a calendar day or week.
+Reply with ONLY JSON matching: {"categories":[{"category": string, "tasks":[{"name": string, "points": integer, "freq": {"type":"day"|"week","limit":integer}|{"type":"cooldown","hours":integer}|null}]}]}. No other text.`;
 }
 
-function sanitizeGeneratedTasks(data, existingNames) {
+function sanitizeGeneratedFreq(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  if (raw.type === "day" || raw.type === "week") {
+    const n = Math.round(Number(raw.limit));
+    return Number.isFinite(n) && n > 0 ? { type: raw.type, limit: clamp(n, 1, raw.type === "day" ? 5 : 7) } : null;
+  }
+  if (raw.type === "cooldown") {
+    const h = Math.round(Number(raw.hours));
+    return Number.isFinite(h) && h > 0 ? { type: "cooldown", hours: clamp(h, 1, 999 * 24) } : null;
+  }
+  return null;
+}
+function sanitizeGeneratedTasks(data, existingNames, count) {
+  const taskCap = clamp(count || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASKS);
+  const catCap = clamp(Math.round(taskCap / 4), 2, MAX_AI_CATS);
   const out = [], seen = new Set((existingNames || []).map((n) => n.toLowerCase()));
-  const cats = Array.isArray(data && data.categories) ? data.categories.slice(0, MAX_AI_CATS) : [];
+  const cats = Array.isArray(data && data.categories) ? data.categories.slice(0, catCap) : [];
   for (const c of cats) {
     const catName = String((c && c.category) || "General").trim().slice(0, 28) || "General";
     const tasks = Array.isArray(c && c.tasks) ? c.tasks : [];
     for (const t of tasks) {
-      if (out.length >= MAX_AI_TASKS) break;
+      if (out.length >= taskCap) break;
       const name = String((t && t.name) || "").trim().slice(0, 60);
       if (!name || seen.has(name.toLowerCase())) continue;
       seen.add(name.toLowerCase());
       const raw = Math.round(Number(t && t.points));
       const points = clamp(Number.isFinite(raw) ? raw : 10, MIN_AI_PTS, MAX_AI_PTS);
-      const rawMax = Math.round(Number(t && t.maxPerDay));
-      const maxPerDay = Number.isFinite(rawMax) && rawMax > 0 ? clamp(rawMax, 1, 5) : null;
-      out.push({ id: "custom__" + rid(), name, points, cat: catName, addedBy: S.pid, source: "ai", maxPerDay });
+      const freq = sanitizeGeneratedFreq(t && t.freq);
+      out.push({ id: "custom__" + rid(), name, points, cat: catName, addedBy: S.pid, source: "ai", freq });
     }
   }
   return out;
@@ -1471,13 +1560,15 @@ function getSample() {
   return _samplePromise;
 }
 
-async function generateTasksWithAI(themeText, existingNames) {
+async function generateTasksWithAI(themeText, existingNames, count) {
+  const taskCount = clamp(count || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASK_COUNT);
   const sampleFn = await getSample();
   if (!sampleFn) return { ok: false, reason: "unavailable" };
   try {
-    const data = await sampleFn.json(buildTaskGenPrompt(themeText), { modelTier: "quick", cache: false });
-    const cleaned = sanitizeGeneratedTasks(data, existingNames);
-    if (cleaned.length < MIN_AI_TASKS_OK) return { ok: false, reason: "empty" };
+    const data = await sampleFn.json(buildTaskGenPrompt(themeText, taskCount), { modelTier: "quick", cache: false });
+    const cleaned = sanitizeGeneratedTasks(data, existingNames, taskCount);
+    const minOk = Math.max(3, Math.ceil(taskCount * 0.5));
+    if (cleaned.length < minOk) return { ok: false, reason: "empty" };
     return { ok: true, tasks: cleaned };
   } catch (err) {
     return { ok: false, reason: (err && err.code) || "upstream_error", message: err && err.message };
@@ -1800,6 +1891,25 @@ async function endSeason(name) {
   await S.backend.addSeason(S.party.code, id, data);
   toast("Season " + number + " archived 🏆");
 }
+/* Owner-only, permanent. Flags the party doc "deleted" first — before touching any subcollection —
+   so anyone else with it open gets a clear explanation via their own live subscription instead of
+   watching their feed silently drain to nothing as each subcollection empties out from under them. */
+async function deleteParty() {
+  const code = S.party.code;
+  _deletingPartyCode = code;
+  S.deletingParty = true; render();
+  try {
+    await savePartyPatch({ deleted: true, deletedAt: Date.now() });
+    await S.backend.deleteParty(code);
+  } catch (err) {
+    _deletingPartyCode = null;
+    S.deletingParty = false; S.confirmDeleteParty = false; render();
+    toast("Couldn't finish deleting — try again");
+    return;
+  }
+  _deletingPartyCode = null;
+  teardownToIntro(code, "create");
+}
 
 /* ============================ subscriptions ============================ */
 /* Shared by enterParty (switching TO a party) and switch-party (leaving to onboarding) so both
@@ -1808,9 +1918,31 @@ function resetActiveParty() {
   S.party = null; S.members = {}; S.log = []; S.flags = {}; S.punishments = {};
   S.purchases = []; S.reactions = {}; S.seasons = {}; S.comments = {};
   S.rivalA = null; S.rivalB = null; S.confirmEndSeason = false;
+  S.confirmDeleteParty = false; S.deletingParty = false;
   S.boardView = "board"; S.actFilter = "all"; S.logCat = "all"; S.shopSeg = "frames";
   _questCache = {}; _expandedComments = new Set();
 }
+/* Shared unsubscribe-and-reset-to-the-gate-screen teardown — used by switch-party, leave-party
+   (when no remembered parties remain), and delete-party, so all three exit paths reset identically
+   instead of hand-duplicating the list. `onbMode` differs by intent: leave/switch land on "join"
+   (the next likely action is joining elsewhere); delete lands on "create" (the true first-visit
+   intro screen), since the party you were just in no longer exists anywhere to join. */
+function teardownToIntro(code, onbMode) {
+  S.subs.forEach((u) => { try { u(); } catch {} });
+  S.subs = [];
+  if (!S.party || code === S.party.code) localStorage.removeItem("rcpt:lastParty");
+  resetActiveParty();
+  S.onbStep = "basics"; S.onbPartyMode = "personal";
+  S.onbDraft = { partyName: "", yourName: "", theme: "", taskCount: DEFAULT_AI_TASK_COUNT };
+  S.aiGen = { status: "idle", tasks: [], error: null };
+  S.punGen = { status: "idle", severity: "", items: [], error: null };
+  S.onbMode = onbMode; S.modal = null; render();
+}
+/* Guards against a client's own delete-party flow racing its own watchParty subscription: writing
+   the "deleted" flag (see deleteParty()) delivers through this same client's live subscription too,
+   which would otherwise trigger the "someone else deleted this" teardown path immediately — before
+   deleteParty() has actually finished wiping the subcollections. */
+let _deletingPartyCode = null;
 function enterParty(code) {
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
@@ -1820,7 +1952,15 @@ function enterParty(code) {
   S.tab = "hq"; S.periodSel = THIS_WEEK; S.anim = true;
   _seenFeedIds = new Set();
   const b = S.backend;
-  S.subs.push(b.watchParty(code, (p) => { S.switchingParty = false; S.party = p; if (p) rememberParty(code, p.name); render(); }));
+  S.subs.push(b.watchParty(code, (p) => {
+    if (p && p.deleted) {
+      if (code === _deletingPartyCode) return; // this client is the one deleting it — let deleteParty() finish and tear down itself
+      toast("This party was deleted by its owner");
+      teardownToIntro(code, "join");
+      return;
+    }
+    S.switchingParty = false; S.party = p; if (p) rememberParty(code, p.name); render();
+  }));
   S.subs.push(b.watchMembers(code, (m) => { S.members = m; render(); }));
   S.subs.push(b.watchLog(code, (l) => { S.log = l; render(); }));
   S.subs.push(b.watchFlags(code, (f) => { S.flags = f; render(); }));
@@ -1919,6 +2059,13 @@ function howItWorksBlock() {
       : "Your party syncs live. Share the code and friends join the same one."}</p>
   </div>`;
 }
+function taskCountPicker() {
+  const n = S.onbDraft.taskCount || DEFAULT_AI_TASK_COUNT;
+  return `<div class="field" style="margin:10px 0">
+    <span class="label">How many tasks?</span>
+    <div class="cat-rail" style="margin-bottom:0">${[5, 10, 15, 20, 25, 30].map((c) => `<button type="button" class="${c === n ? "on" : ""}" data-act="pick-task-count" data-n="${c}">${c}</button>`).join("")}</div>
+  </div>`;
+}
 function avatarPickerBlock() {
   return `<div class="field">
     <span class="label">Your avatar</span>
@@ -1932,6 +2079,24 @@ function avatarPickerBlock() {
   </div>`;
 }
 
+/* A lightweight horizontal stepper shown above every create-mode onboarding step past the first,
+   so a multi-screen flow reads as "step 2 of 4" rather than a series of disconnected floating
+   cards. Personal-mode parties skip theme/review (onb-pick-mode calls finishCreate() directly for
+   "personal"), so they get the short 2-step list instead of pretending a themed-only step exists. */
+function onbStepIndicator(current) {
+  const steps = S.onbPartyMode === "themed"
+    ? [["basics", "Basics"], ["mode", "Type"], ["theme", "Describe"], ["review", "Review"]]
+    : [["basics", "Basics"], ["mode", "Type"]];
+  const i = steps.findIndex(([k]) => k === current);
+  return `<div class="step-dots">${steps.map(([k, label], idx) => `
+    <span class="step-dot ${idx === i ? "on" : idx < i ? "done" : ""}">${idx < i ? "✓" : idx + 1}</span>
+    <span class="step-label ${idx === i ? "on" : ""}">${label}</span>${idx < steps.length - 1 ? '<span class="step-rule"></span>' : ""}
+  `).join("")}</div>`;
+}
+const MODE_ICONS = {
+  personal: '<rect x="3" y="4" width="5" height="5" rx="1"/><path d="M4.2 6.5l1 1 1.8-2"/><rect x="3" y="10.5" width="5" height="5" rx="1"/><path d="M4.2 13l1 1 1.8-2"/><rect x="3" y="17" width="5" height="5" rx="1"/><path d="M11 6.5h10M11 13h10M11 19.5h10"/>',
+  themed: '<path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>',
+};
 function createStepBasics(pref) {
   return `<div class="card">
     <label class="field"><span class="label">Party name</span><input type="text" id="f-party" maxlength="32" placeholder="Saturday Crew" value="${esc(S.onbDraft.partyName)}" /></label>
@@ -1941,13 +2106,16 @@ function createStepBasics(pref) {
   </div>`;
 }
 function createStepMode() {
-  return `<div class="eyebrow" style="text-align:center;margin-bottom:8px">PARTY TYPE</div>
+  return `${onbStepIndicator("mode")}
+  <div class="eyebrow" style="text-align:center;margin-bottom:8px">PARTY TYPE</div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px">
     <button class="slate-row" data-act="onb-pick-mode" data-mode="personal" style="padding:16px">
+      <span class="mode-icon"><svg viewBox="0 0 24 24">${MODE_ICONS.personal}</svg></span>
       <span class="st"><b style="font-family:'Bricolage Grotesque',sans-serif;font-size:1.02rem">Personal goals</b>
         <div class="hint" style="margin-top:3px">Everyone adds their own tasks and goals to one shared list.</div></span>
     </button>
     <button class="slate-row" data-act="onb-pick-mode" data-mode="themed" style="padding:16px">
+      <span class="mode-icon"><svg viewBox="0 0 24 24">${MODE_ICONS.themed}</svg></span>
       <span class="st"><b style="font-family:'Bricolage Grotesque',sans-serif;font-size:1.02rem">Themed, AI-generated</b>
         <div class="hint" style="margin-top:3px">Describe your group's focus and Claude builds a tailored task list — you review it first.</div></span>
     </button>
@@ -1956,11 +2124,13 @@ function createStepMode() {
 }
 function createStepTheme() {
   const err = S.aiGen.status === "error" ? aiErrorCopy(S.aiGen.error) : null;
-  return `<div class="eyebrow" style="text-align:center;margin-bottom:8px">DESCRIBE YOUR GROUP</div>
+  return `${onbStepIndicator("theme")}
+  <div class="eyebrow" style="text-align:center;margin-bottom:8px">DESCRIBE YOUR GROUP</div>
   <div class="card">
     <label class="field"><span class="label">What's this party for?</span>
       <textarea id="f-theme" rows="3" maxlength="300" placeholder="e.g. We're a book club trying to read more and discuss thoughtfully">${esc(S.onbDraft.theme)}</textarea></label>
     <p class="hint">A sentence or two is plenty.${S.sampleAvailable === false ? " AI generation isn't available here — add your own below once the party's created." : ""}</p>
+    ${S.sampleAvailable === false ? "" : taskCountPicker()}
     ${S.aiGen.status === "loading" ? `<div class="empty">Thinking…</div>` : ""}
     ${err ? `<div class="alert urgent"><span class="ai">⚠️</span><div class="at">${esc(err.text)}</div></div>` : ""}
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
@@ -1972,7 +2142,8 @@ function createStepTheme() {
   </div>`;
 }
 function createStepReview() {
-  return `<div class="eyebrow" style="text-align:center;margin-bottom:8px">REVIEW YOUR TASKS</div>${taskReviewPanel("onboarding")}`;
+  return `${onbStepIndicator("review")}
+  <div class="eyebrow" style="text-align:center;margin-bottom:8px">REVIEW YOUR TASKS</div>${taskReviewPanel("onboarding")}`;
 }
 function taskReviewPanel(kind) {
   const tasks = S.aiGen.tasks || [];
@@ -1988,13 +2159,31 @@ function taskReviewPanel(kind) {
     ${grouped.map((g) => `
       <div class="cat-h"><h3>${esc(g.cat)}</h3><span class="n">${g.tasks.length}</span><span class="ln"></span></div>
       <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
-        ${g.tasks.map((t) => `<div class="ai-row" data-id="${t.id}" data-source="${t.source || "ai"}" data-maxperday="${t.maxPerDay || ""}" style="display:flex;gap:6px;align-items:center">
+        ${g.tasks.map((t) => {
+          const freq = taskFreq(t);
+          const type = freq ? freq.type : "";
+          const isCooldown = type === "cooldown";
+          const cdHours = isCooldown ? freq.hours : 48;
+          const cdInDays = cdHours % 24 === 0;
+          return `<div class="ai-row" data-id="${t.id}" data-source="${t.source || "ai"}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
           <input class="ai-name" value="${esc(t.name)}" style="flex:1 1 150px" />
           <input class="ai-cat" value="${esc(t.cat)}" style="width:100px" />
           <input class="ai-pts" type="number" min="${MIN_AI_PTS}" max="${MAX_AI_PTS}" value="${t.points}" style="width:60px" />
-          <button class="flagbtn ${t.maxPerDay ? "on" : ""}" data-act="ai-toggle-daily" data-id="${t.id}" title="Toggle a once-per-day limit">1/day</button>
+          <select class="ai-freq-type" data-act="ai-freq-type-change" style="width:90px">
+            <option value="" ${!type ? "selected" : ""}>No limit</option>
+            <option value="day" ${type === "day" ? "selected" : ""}>Per day</option>
+            <option value="week" ${type === "week" ? "selected" : ""}>Per week</option>
+            <option value="cooldown" ${isCooldown ? "selected" : ""}>Cooldown</option>
+          </select>
+          <input class="ai-freq-n" type="number" min="1" max="${type === "week" ? 7 : 5}" title="Times" value="${freq && !isCooldown ? freq.limit : 1}" style="width:44px;${isCooldown ? "display:none" : ""}" />
+          <input class="ai-freq-hrs" type="number" min="1" max="999" title="Cooldown amount" value="${isCooldown ? (cdInDays ? cdHours / 24 : cdHours) : 2}" style="width:48px;${isCooldown ? "" : "display:none"}" />
+          <select class="ai-freq-unit" style="width:56px;${isCooldown ? "" : "display:none"}">
+            <option value="1" ${isCooldown && !cdInDays ? "selected" : ""}>hrs</option>
+            <option value="24" ${!isCooldown || cdInDays ? "selected" : ""}>days</option>
+          </select>
           <button class="flagbtn" data-act="ai-remove-row" data-id="${t.id}" aria-label="Remove">✕</button>
-        </div>`).join("")}
+        </div>`;
+        }).join("")}
       </div>`).join("") || '<div class="empty">No tasks yet — add one below.</div>'}
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       <input type="text" id="ai-new-name" placeholder="Add a task…" style="flex:1 1 150px" />
@@ -2002,6 +2191,7 @@ function taskReviewPanel(kind) {
       <input type="number" id="ai-new-pts" placeholder="Pts" value="10" style="width:60px" />
       <button class="btn ghost sm" data-act="ai-add-row">Add</button>
     </div>
+    ${S.sampleAvailable === false || (isRegen && (S.party.themeGenCount || 0) >= MAX_AI_GENERATIONS) ? "" : taskCountPicker()}
     <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
       ${isRegen ? `<button class="btn ghost sm" data-act="close-modal">Cancel</button>` : `<button class="btn ghost sm" data-act="onb-back">‹ Edit description</button>`}
       ${isRegen && (S.party.themeGenCount || 0) >= MAX_AI_GENERATIONS ? "" : `<button class="btn ghost sm" data-act="${isRegen ? "regen-again" : "onb-theme-regenerate"}">Regenerate ↻</button>`}
@@ -2010,13 +2200,36 @@ function taskReviewPanel(kind) {
     </div>
   </div>`;
 }
+function readFreqFromCtForm() {
+  const sel = $("#ct-freq");
+  if (!sel || !sel.value) return null;
+  if (sel.value === "cooldown") {
+    const n = clamp(Math.round(+(($("#ct-freq-hours") || {}).value || 0)) || 1, 1, 999);
+    const unit = +(($("#ct-freq-unit") || {}).value) || 1;
+    return { type: "cooldown", hours: clamp(n * unit, 1, 999 * 24) };
+  }
+  const [type, limitStr] = sel.value.split(":");
+  return { type, limit: clamp(Math.round(+limitStr) || 1, 1, type === "week" ? 7 : 5) };
+}
+function readFreqFromRow(row) {
+  const typeSel = row.querySelector(".ai-freq-type");
+  const type = typeSel ? typeSel.value : "";
+  if (!type) return null;
+  if (type === "cooldown") {
+    const n = clamp(Math.round(+((row.querySelector(".ai-freq-hrs") || {}).value || 0)) || 1, 1, 999);
+    const unit = +((row.querySelector(".ai-freq-unit") || {}).value) || 1;
+    return { type: "cooldown", hours: clamp(n * unit, 1, 999 * 24) };
+  }
+  const limit = clamp(Math.round(+((row.querySelector(".ai-freq-n") || {}).value || 0)) || 1, 1, type === "week" ? 7 : 5);
+  return { type, limit };
+}
 function readReviewRowsFromDOM() {
   return [...document.querySelectorAll(".ai-row")].map((row) => {
     const name = ((row.querySelector(".ai-name") || {}).value || "").trim().slice(0, 60);
     const cat = ((row.querySelector(".ai-cat") || {}).value || "").trim().slice(0, 28) || "General";
     const pts = clamp(Math.round(+((row.querySelector(".ai-pts") || {}).value || 0)), MIN_AI_PTS, MAX_AI_PTS);
-    const maxPerDay = row.dataset.maxperday ? clamp(Math.round(+row.dataset.maxperday), 1, 5) : null;
-    return { id: row.dataset.id, name, points: pts, cat, addedBy: S.pid, source: row.dataset.source || "ai", maxPerDay };
+    const freq = readFreqFromRow(row);
+    return { id: row.dataset.id, name, points: pts, cat, addedBy: S.pid, source: row.dataset.source || "ai", freq };
   }).filter((t) => t.name);
 }
 
@@ -2049,13 +2262,16 @@ function renderOnboard() {
     : step === "mode" ? createStepMode()
     : step === "theme" ? createStepTheme()
     : createStepReview();
+  const hero = step === "basics"
+    ? `<div class="hero">
+        <div class="kicker">A productivity accountability game</div>
+        <h1>Receipts</h1>
+        <p>Do real tasks with your friends. Log them with photo proof. Climb the board together.</p>
+      </div>`
+    : `<div class="hero compact"><h1>Receipts</h1></div>`;
   app.innerHTML = `
   <div class="gate">
-    <div class="hero">
-      <div class="kicker">A productivity accountability game</div>
-      <h1>Receipts</h1>
-      <p>Do real tasks with your friends. Log them with photo proof. Climb the board together.</p>
-    </div>
+    ${hero}
     ${step === "basics" ? `<div class="seg" style="margin-bottom:16px">
       <button data-act="onb-mode" data-mode="create" aria-current="true">Start a party</button>
       <button data-act="onb-mode" data-mode="join" aria-current="false">Join a party</button>
@@ -2200,6 +2416,25 @@ function playerCard(memberId, size) {
   </div>`;
 }
 
+/* First-visit "how this party works" card, shown once at the top of HQ then dismissed for good —
+   nothing explains the core mechanics (photo required, weekly reset, punishment vote) anywhere
+   after a party exists today; this is the in-context version of the pre-party howItWorksBlock(). */
+function hasSeenWelcome(code) { return localStorage.getItem("rcpt:welcomed:" + code) === "1"; }
+function markWelcomeSeen(code) { localStorage.setItem("rcpt:welcomed:" + code, "1"); }
+function welcomeCard() {
+  return `<section class="block" style="margin-top:14px">
+    <div class="card how-welcome">
+      <span class="eyebrow">Welcome</span>
+      <h2 style="font-size:1.1rem;margin:4px 0 8px">How this party works</h2>
+      <ol style="padding-left:18px;margin:0;font-size:0.88rem;color:var(--ink-2)">
+        <li style="margin-bottom:6px">Log a task with a <b>photo as proof</b> — required every time.</li>
+        <li style="margin-bottom:6px">The board resets weekly. <b>Lowest scorer gets a punishment</b> the party votes on.</li>
+        <li>Anything that looks faked can be <b>voided</b> by the party's creator.</li>
+      </ol>
+      <button class="btn sm" style="margin-top:12px" data-act="dismiss-welcome">Got it →</button>
+    </div>
+  </section>`;
+}
 /* ---------- HQ ---------- */
 function viewHQ() {
   markSeen(S.party.code); // rendering HQ means the viewer is actually looking at it — clears the badge
@@ -2245,6 +2480,7 @@ function viewHQ() {
   const docCount = estimatedDocCount();
 
   return `
+    ${hasSeenWelcome(S.party.code) ? "" : welcomeCard()}
     <section class="block" style="margin-top:14px" data-tilt>
       ${playerCard(S.pid, "big")}
     </section>
@@ -2354,7 +2590,14 @@ function viewHQ() {
             ${S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-punish-gen">Generate punishments with AI</button>` : ""}
             <button class="btn ghost sm" data-act="open-parties">Switch parties</button>
             <button class="btn ghost sm" data-act="leave-party">Leave this party</button>
+            ${S.pid === partyOwnerId() && !S.confirmDeleteParty ? `<button class="btn ghost sm" data-act="delete-party">Delete this party</button>` : ""}
           </div>
+          ${S.pid === partyOwnerId() && S.confirmDeleteParty ? `
+            <div class="alert urgent" style="margin-top:10px"><span class="ai">⚠️</span><div class="at">Permanently delete this party for everyone? Every task, photo, and purchase is gone. This can't be undone.</div></div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button class="btn ghost sm" data-act="cancel-delete-party" ${S.deletingParty ? "disabled" : ""}>Cancel</button>
+              <button class="btn heat sm" data-act="confirm-delete-party" ${S.deletingParty ? "disabled" : ""}>${S.deletingParty ? "Deleting…" : "Confirm — delete party"}</button>
+            </div>` : ""}
         </div>
       </details>
     </section>`;
@@ -2678,9 +2921,27 @@ function viewLog() {
           <label class="field" style="flex:1 1 170px;margin:0"><span class="label">Task</span><input type="text" id="ct-name" maxlength="48" placeholder="Walk the dog" /></label>
           <label class="field" style="width:132px;margin:0"><span class="label">Category</span><input type="text" id="ct-cat" maxlength="28" placeholder="Goals" /></label>
           <label class="field" style="width:78px;margin:0"><span class="label">Points</span><input type="number" id="ct-pts" min="1" max="50" value="10" /></label>
-          <label class="field" style="width:90px;margin:0"><span class="label">Daily limit</span><input type="number" id="ct-maxday" min="1" max="5" placeholder="None" /></label>
           ${S.sampleAvailable === false ? "" : `<button type="button" class="btn ghost sm" data-act="suggest-points" title="AI-suggest points for this task">✨ Suggest</button>`}
           <button class="btn sm" data-act="add-custom">Add</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:flex-end">
+          <label class="field" style="width:124px;margin:0"><span class="label">Frequency cap</span>
+            <select id="ct-freq" data-act="ct-freq-select">
+              <option value="">No limit</option>
+              <option value="day:1">1/day</option>
+              <option value="day:2">2/day</option>
+              <option value="day:3">3/day</option>
+              <option value="week:1">1/week</option>
+              <option value="week:2">2/week</option>
+              <option value="cooldown">Cooldown…</option>
+            </select>
+          </label>
+          <label class="field" id="ct-freq-cd-wrap" style="width:120px;margin:0;display:none"><span class="label">Every</span>
+            <div style="display:flex;gap:4px">
+              <input type="number" id="ct-freq-hours" min="1" max="999" value="2" style="width:56px" />
+              <select id="ct-freq-unit" style="width:58px"><option value="1">hrs</option><option value="24" selected>days</option></select>
+            </div>
+          </label>
         </div>
       </div>
       ${allTasks.length ? `
@@ -2689,11 +2950,13 @@ function viewLog() {
       ${filtered.map((g) => `
         <div class="cat-h"><h3>${esc(g.cat)}</h3><span class="n">${g.tasks.length}</span><span class="ln"></span></div>
         <div class="tgrid">${g.tasks.map((t) => {
-          const capped = dailyCapReached(S.pid, t);
-          const metaBits = [personal && t.addedBy ? "by " + memberFirstName(t.addedBy) : "", t.maxPerDay ? t.maxPerDay + "×/day" : ""].filter(Boolean);
+          const freq = taskFreq(t);
+          const capped = freqCapReached(S.pid, t);
+          const metaBits = [personal && t.addedBy ? "by " + memberFirstName(t.addedBy) : "", freqBadge(freq)].filter(Boolean);
+          const cappedLabel = freq && freq.type === "week" ? "✓ this week" : freq && freq.type === "cooldown" ? "✓ cooling down" : "✓ today";
           return `<button class="task${capped ? " done-today" : ""}" data-act="${capped ? "task-capped" : "pick-task"}" data-id="${esc(t.id)}">
             <span class="tt">${esc(t.name)}${metaBits.length ? `<span class="by">${esc(metaBits.join(" · "))}</span>` : ""}</span>
-            <span class="pv">${capped ? "✓ today" : "+" + t.points}</span>
+            <span class="pv">${capped ? cappedLabel : "+" + t.points}</span>
           </button>`;
         }).join("")}</div>
       `).join("") || '<div class="empty">Nothing matches that.</div>'}
@@ -3098,6 +3361,20 @@ document.addEventListener("change", async (e) => {
     try { S.draftPhoto = await readPhoto(file); render(); }
     catch { toast("Couldn't read that image"); }
   }
+  if (el.dataset.act === "ct-freq-select") {
+    const wrap = document.getElementById("ct-freq-cd-wrap");
+    if (wrap) wrap.style.display = el.value === "cooldown" ? "" : "none";
+  }
+  if (el.dataset.act === "ai-freq-type-change") {
+    const row = el.closest(".ai-row");
+    const nInp = row && row.querySelector(".ai-freq-n");
+    const hrsInp = row && row.querySelector(".ai-freq-hrs");
+    const unitSel = row && row.querySelector(".ai-freq-unit");
+    const isCooldown = el.value === "cooldown";
+    if (nInp) { nInp.style.display = isCooldown ? "none" : ""; nInp.max = el.value === "week" ? 7 : 5; }
+    if (hrsInp) hrsInp.style.display = isCooldown ? "" : "none";
+    if (unitSel) unitSel.style.display = isCooldown ? "" : "none";
+  }
 });
 document.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-act]");
@@ -3126,6 +3403,13 @@ document.addEventListener("click", async (e) => {
     if (d.mode === "personal") { await finishCreate(); return; }
     S.onbStep = "theme"; renderOnboard(); return;
   }
+  if (a === "dismiss-welcome") { markWelcomeSeen(S.party.code); render(); return; }
+  if (a === "pick-task-count") {
+    const ta = $("#f-theme");
+    if (ta) S.onbDraft.theme = ta.value; // capture in-progress typing before this re-render
+    S.onbDraft.taskCount = clamp(+d.n, MIN_AI_TASK_COUNT, MAX_AI_TASK_COUNT);
+    render(); return;
+  }
   if (a === "onb-theme-skip") {
     S.onbDraft.theme = ($("#f-theme") && $("#f-theme").value || "").trim();
     S.aiGen = { status: "idle", tasks: [], error: null };
@@ -3136,10 +3420,11 @@ document.addEventListener("click", async (e) => {
       ? ($("#f-theme") && $("#f-theme").value || "").trim()
       : S.onbDraft.theme;
     if (a === "onb-theme-generate") { if (!themeText) return toast("Describe your group first"); S.onbDraft.theme = themeText; }
+    const count = clamp(S.onbDraft.taskCount || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASK_COUNT);
     S.aiGen = { status: "loading", tasks: S.aiGen.tasks || [], error: null };
     render();
     const existing = (S.party && S.party.customTasks || []).map((t) => t.name);
-    const res = await generateTasksWithAI(themeText, existing);
+    const res = await generateTasksWithAI(themeText, existing, count);
     if (res.ok) {
       S.aiGen = { status: "done", tasks: res.tasks, error: null };
       if (a === "onb-theme-generate") S.onbStep = "review";
@@ -3158,16 +3443,12 @@ document.addEventListener("click", async (e) => {
     S.aiGen.tasks = readReviewRowsFromDOM().filter((t) => t.id !== d.id);
     render(); return;
   }
-  if (a === "ai-toggle-daily") {
-    S.aiGen.tasks = readReviewRowsFromDOM().map((t) => t.id === d.id ? { ...t, maxPerDay: t.maxPerDay ? null : 1 } : t);
-    render(); return;
-  }
   if (a === "ai-add-row") {
     const nameV = ($("#ai-new-name").value || "").trim();
     if (!nameV) return toast("Name the task");
     const catV = ($("#ai-new-cat").value || "").trim().slice(0, 28) || "General";
     const ptsV = clamp(Math.round(+$("#ai-new-pts").value || 10), MIN_AI_PTS, MAX_AI_PTS);
-    S.aiGen.tasks = [...readReviewRowsFromDOM(), { id: "custom__" + rid(), name: nameV, points: ptsV, cat: catV, addedBy: S.pid, source: "manual", maxPerDay: null }];
+    S.aiGen.tasks = [...readReviewRowsFromDOM(), { id: "custom__" + rid(), name: nameV, points: ptsV, cat: catV, addedBy: S.pid, source: "manual", freq: null }];
     render(); return;
   }
   if (a === "open-regen") {
@@ -3245,12 +3526,16 @@ document.addEventListener("click", async (e) => {
   if (a === "pick-task") {
     const t = (S.party.customTasks || []).find((x) => x.id === d.id);
     if (!t) return;
-    if (dailyCapReached(S.pid, t)) return toast("Already logged today — resets at midnight");
+    if (freqCapReached(S.pid, t)) return toast(freqWaitMessage(S.pid, t));
     S.modal = { type: "log", task: { ...t, cat: t.cat || "Custom" } };
     S.draftPhoto = null; S.draftNote = "";
     render(); return;
   }
-  if (a === "task-capped") { toast("Already logged today — resets at midnight"); return; }
+  if (a === "task-capped") {
+    const t = (S.party.customTasks || []).find((x) => x.id === d.id);
+    toast(t ? freqWaitMessage(S.pid, t) : "Already logged");
+    return;
+  }
   if (a === "scrim") { if (e.target === el) { S.modal = null; S.draftPhoto = null; S.draftNote = ""; render(); } return; }
   if (a === "close-modal") { S.modal = null; S.draftPhoto = null; S.draftNote = ""; render(); return; }
   if (a === "pick-photo") { const inp = $("#photo-input"); if (inp) { inp.dataset.act = "photo-file"; inp.click(); } return; }
@@ -3283,6 +3568,9 @@ document.addEventListener("click", async (e) => {
 
   if (a === "confirm-end-season") { S.confirmEndSeason = true; render(); return; }
   if (a === "cancel-end-season") { S.confirmEndSeason = false; render(); return; }
+  if (a === "delete-party") { S.confirmDeleteParty = true; render(); return; }
+  if (a === "cancel-delete-party") { S.confirmDeleteParty = false; render(); return; }
+  if (a === "confirm-delete-party") { await deleteParty(); return; }
   if (a === "end-season") { const inp = $("#season-name"); endSeason(inp ? inp.value : ""); return; }
 
   if (a === "suggest-points") {
@@ -3302,11 +3590,9 @@ document.addEventListener("click", async (e) => {
     const pts = clamp(Math.round(+$("#ct-pts").value || 0), 1, 50);
     const catInp = $("#ct-cat");
     const cat = ((catInp && catInp.value) || "").trim().slice(0, 28) || "Goals";
-    const maxDayInp = $("#ct-maxday");
-    const maxDayRaw = maxDayInp ? Math.round(+maxDayInp.value) : NaN;
-    const maxPerDay = Number.isFinite(maxDayRaw) && maxDayRaw > 0 ? clamp(maxDayRaw, 1, 5) : null;
+    const freq = readFreqFromCtForm();
     if (!nameV) return toast("Name the task");
-    await savePartyPatch({ customTasks: [...(S.party.customTasks || []), { id: "custom__" + rid(), name: nameV, points: pts, cat, addedBy: S.pid, maxPerDay }] });
+    await savePartyPatch({ customTasks: [...(S.party.customTasks || []), { id: "custom__" + rid(), name: nameV, points: pts, cat, addedBy: S.pid, freq }] });
     toast("Task added"); return;
   }
   if (a === "del-custom") {
@@ -3353,13 +3639,8 @@ document.addEventListener("click", async (e) => {
     toast("Saved"); return;
   }
   if (a === "switch-party") {
-    S.subs.forEach((u) => { try { u(); } catch {} });
-    S.subs = []; localStorage.removeItem("rcpt:lastParty");
-    resetActiveParty();
-    S.onbStep = "basics"; S.onbPartyMode = "personal"; S.onbDraft = { partyName: "", yourName: "", theme: "" };
-    S.aiGen = { status: "idle", tasks: [], error: null };
-    S.punGen = { status: "idle", severity: "", items: [], error: null };
-    S.onbMode = "join"; S.modal = null; render(); return;
+    teardownToIntro(S.party.code, "join");
+    return;
   }
   if (a === "switch-to-party") {
     if (S.party && d.code === S.party.code) { S.modal = null; render(); return; }
@@ -3387,13 +3668,7 @@ document.addEventListener("click", async (e) => {
       S.switchingParty = true; render();
       enterParty(remaining[0].code);
     } else {
-      S.subs.forEach((u) => { try { u(); } catch {} });
-      S.subs = []; localStorage.removeItem("rcpt:lastParty");
-      resetActiveParty();
-      S.onbStep = "basics"; S.onbPartyMode = "personal"; S.onbDraft = { partyName: "", yourName: "", theme: "" };
-      S.aiGen = { status: "idle", tasks: [], error: null };
-      S.punGen = { status: "idle", severity: "", items: [], error: null };
-      S.onbMode = "join"; render();
+      teardownToIntro(code, "join");
     }
     return;
   }
