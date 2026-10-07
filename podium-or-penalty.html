@@ -104,17 +104,19 @@
   .codechip button:hover, .iconbtn:hover { color: var(--ink); border-color: var(--volt); }
 
   /* ticker */
-  .ticker { display: flex; align-items: center; gap: 10px; overflow: hidden; border-bottom: 1px solid var(--edge); background: rgba(8,12,22,0.6); padding-left: 12px; }
-  .ticker-live { display: flex; align-items: center; gap: 5px; flex: none; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 0.62rem; letter-spacing: 0.14em; color: var(--heat); }
+  .ticker { display: flex; align-items: center; gap: 14px; overflow: hidden; border-bottom: 1px solid var(--edge); background: rgba(8,12,22,0.7); padding: 10px 14px; }
+  .ticker-live { display: flex; align-items: center; gap: 6px; flex: none; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.14em; color: var(--heat); }
   .ticker-viewport { flex: 1 1 auto; min-width: 0; overflow: hidden; }
-  .ticker-track { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; padding: 6px 0; animation: tick 40s linear infinite; }
+  .ticker-track { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; padding: 2px 0; animation: tick 50s linear infinite; }
   .ticker:hover .ticker-track { animation-play-state: paused; }
   @keyframes tick { to { transform: translateX(-50%); } }
-  .ticker-item { display: inline-flex; align-items: center; gap: 6px; font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--ink-2); padding: 4px 10px 4px 4px; border-radius: 999px; background: rgba(111,163,224,0.05); border: 1px solid var(--edge); }
-  .ticker-item .av { width: 20px; height: 20px; }
-  .ticker-item b { color: var(--ink); }
+  .ticker-item { display: inline-flex; align-items: center; gap: 10px; font-family: "JetBrains Mono", monospace; font-size: 0.74rem; color: var(--ink-2); padding: 6px 18px 6px 6px; border-radius: 14px; background: rgba(111,163,224,0.06); border: 1px solid var(--edge); }
+  .ticker-photo { width: 46px; height: 46px; border-radius: 9px; object-fit: cover; flex: none; cursor: zoom-in; background: var(--surface); }
+  .ticker-item .av { width: 32px; height: 32px; flex: none; }
+  .ticker-meta { display: inline-flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+  .ticker-item b { color: var(--ink); font-size: 0.82rem; }
   .ticker-item .tk { color: var(--ink-2); }
-  .ticker-item .v { color: var(--gain); font-weight: 700; }
+  .ticker-item .v { color: var(--gain); font-weight: 700; font-size: 0.86rem; }
   .ticker-item .x { color: var(--heat); }
 
   /* ---------------- dock ---------------- */
@@ -2324,7 +2326,13 @@ const DOCK_ICONS = {
 };
 function tickerHtml() {
   const items = S.log.slice(0, 14).filter((e) => !isVoid(e.id));
-  const chip = (e) => `<span class="ticker-item">${av(e, 20)}<b>${esc(firstName(e.memberName))}</b><span class="tk">${esc(e.taskName)}</span><span class="v">+${e.points}</span></span>`;
+  const chip = (e) => `<span class="ticker-item"${e.photo ? ` data-act="lightbox" data-id="${esc(e.id)}"` : ""}>
+    ${e.photo ? `<img class="ticker-photo" src="${e.photo}" alt="" />` : av(e, 32)}
+    <span class="ticker-meta">
+      <span><b>${esc(firstName(e.memberName))}</b> <span class="tk">${esc(e.taskName)}</span></span>
+      <span class="v">+${e.points}</span>
+    </span>
+  </span>`;
   const one = items.length ? items.map(chip).join("") : `<span class="ticker-item" style="color:var(--ink-3)">Nothing logged yet — be the first.</span>`;
   return `<div class="ticker"><span class="ticker-live"><span class="dotlive"></span>LIVE</span><div class="ticker-viewport"><div class="ticker-track">${one}${one}</div></div></div>`;
 }
