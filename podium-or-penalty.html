@@ -77,14 +77,6 @@
   :focus-visible { outline: 2px solid var(--volt); outline-offset: 2px; border-radius: 4px; }
   img { max-width: 100%; }
 
-  .kicker {
-    font-family: "JetBrains Mono", monospace; font-weight: 500; text-transform: uppercase;
-    letter-spacing: 0.22em; font-size: 0.62rem; color: var(--ink-3);
-  }
-  .eyebrow {
-    font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.12em; font-size: 0.64rem; color: var(--ink-3);
-  }
 
   /* ---------------- shell (social-first rebuild) ---------------- */
   .app-shell { min-height: 100vh; }
@@ -195,7 +187,6 @@
   section.block { margin-top: 26px; }
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
   .head h2 { font-size: 1.5rem; }
-  .head .eyebrow { margin-bottom: 3px; }
   .empty { text-align: center; color: var(--ink-3); padding: 26px 14px; font-size: 0.9rem; }
   .hint { font-size: 0.8rem; color: var(--ink-3); margin: 6px 0 0; }
   .rule { height: 1px; background: var(--edge); margin: 18px 0; }
@@ -639,32 +630,28 @@
   .gate { max-width: 460px; margin: 6vh auto 0; animation: enter 0.5s ease both; }
   .gate .hero { text-align: center; margin-bottom: 22px; }
   .gate .hero h1 {
-    font-family: "Anton", sans-serif; font-weight: 400; font-size: clamp(3.4rem, 17vw, 5.6rem); line-height: 0.85;
-    margin: 12px 0 8px; letter-spacing: 0.02em;
-    background: linear-gradient(120deg, #fff 8%, var(--volt) 52%, var(--gain) 92%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
+    font-family: "Anton", sans-serif; font-weight: 400; font-size: 2.3rem; line-height: 0.95;
+    margin: 0 0 8px; letter-spacing: 0.01em; color: var(--ink);
   }
-  .gate .hero p { color: var(--ink-2); max-width: 38ch; margin: 0 auto; font-size: 0.94rem; }
-  .gate .how { margin-top: 20px; font-size: 0.88rem; color: var(--ink-2); }
+  .gate .hero p { color: var(--ink-dim); max-width: 38ch; margin: 0 auto; font-size: 0.94rem; }
+  .gate .how { margin-top: 20px; font-size: 0.88rem; color: var(--ink-dim); }
   .gate .how ol { padding-left: 18px; margin: 8px 0 0; }
   .gate .how li { margin-bottom: 6px; }
   .gate .hero.compact { margin-bottom: 16px; }
-  .gate .hero.compact h1 { font-size: 1.6rem; line-height: 1; margin: 0; letter-spacing: 0; }
+  .gate .hero.compact h1 { font-size: 1.5rem; line-height: 1; margin: 0; letter-spacing: 0; }
   .step-dots { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 22px; }
-  .step-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-family: "JetBrains Mono", monospace; font-size: 0.66rem; font-weight: 700; color: var(--ink-3); border: 1px solid var(--edge-hi); background: var(--surface-2); flex: none; transition: all 0.2s; }
-  .step-dot.on { background: var(--g-volt); color: #04121f; border-color: transparent; }
-  .step-dot.done { color: var(--gain); border-color: var(--gain); }
-  .step-label { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.64rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; }
+  .step-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-family: "JetBrains Mono", monospace; font-size: 0.66rem; font-weight: 700; color: var(--ink-faint); border: 1px solid var(--line); background: var(--surface-ds); flex: none; transition: all 0.2s; }
+  .step-dot.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .step-dot.done { color: var(--success); border-color: var(--success); }
+  .step-label { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.64rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.04em; }
   .step-label.on { color: var(--ink); }
-  .step-rule { width: 14px; height: 1px; background: var(--edge-hi); flex: none; }
-  .mode-icon { width: 38px; height: 38px; border-radius: 10px; background: var(--surface); border: 1px solid var(--edge-hi); display: grid; place-items: center; flex: none; color: var(--volt); }
-  .mode-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  .how-welcome { position: relative; overflow: hidden; }
-  .how-welcome::before { content: ""; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(111,163,224,0.08), transparent 60%); pointer-events: none; }
+  .step-rule { width: 14px; height: 1px; background: var(--line); flex: none; }
+  .mode-icon { width: 24px; height: 24px; display: grid; place-items: center; flex: none; color: var(--ink-dim); }
+  .mode-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .chip-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
-  .chip { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--edge-hi); background: var(--chip); padding: 0; transition: transform 0.12s; }
+  .chip { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); background: var(--chip); padding: 0; transition: transform 0.12s; }
   .chip:hover { transform: scale(1.15); }
-  .chip.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 12px var(--chip); }
+  .chip.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface-ds), 0 0 0 4px var(--chip); }
   .av-picker { display: flex; gap: 15px; align-items: center; }
   .av-picker .ctrl { flex: 1; }
   .locker-strip { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1995,7 +1982,7 @@ function render() {
   S.anim = false;
 }
 function renderSplash() {
-  app.innerHTML = `<div class="gate"><div class="hero"><div class="kicker">Prove what you get done</div><h1>Receipts</h1><p>Connecting…</p></div></div>`;
+  app.innerHTML = `<div class="gate"><div class="hero"><h1>Receipts</h1><p>Connecting…</p></div></div>`;
 }
 function postRender() {
   requestAnimationFrame(() => {
@@ -2103,7 +2090,6 @@ function createStepBasics(pref) {
 }
 function createStepMode() {
   return `${onbStepIndicator("mode")}
-  <div class="eyebrow" style="text-align:center;margin-bottom:8px">PARTY TYPE</div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px">
     <button class="slate-row" data-act="onb-pick-mode" data-mode="personal" style="padding:16px">
       <span class="mode-icon"><svg viewBox="0 0 24 24">${MODE_ICONS.personal}</svg></span>
@@ -2121,7 +2107,6 @@ function createStepMode() {
 function createStepTheme() {
   const err = S.aiGen.status === "error" ? aiErrorCopy(S.aiGen.error) : null;
   return `${onbStepIndicator("theme")}
-  <div class="eyebrow" style="text-align:center;margin-bottom:8px">DESCRIBE YOUR GROUP</div>
   <div class="card">
     <label class="field"><span class="label">What's this party for?</span>
       <textarea id="f-theme" rows="3" maxlength="300" placeholder="e.g. We're a book club trying to read more and discuss thoughtfully">${esc(S.onbDraft.theme)}</textarea></label>
@@ -2138,8 +2123,7 @@ function createStepTheme() {
   </div>`;
 }
 function createStepReview() {
-  return `${onbStepIndicator("review")}
-  <div class="eyebrow" style="text-align:center;margin-bottom:8px">REVIEW YOUR TASKS</div>${taskReviewPanel("onboarding")}`;
+  return `${onbStepIndicator("review")}${taskReviewPanel("onboarding")}`;
 }
 function taskReviewPanel(kind) {
   const tasks = S.aiGen.tasks || [];
@@ -2235,7 +2219,6 @@ function renderOnboard() {
     app.innerHTML = `
     <div class="gate">
       <div class="hero">
-        <div class="kicker">A productivity accountability game</div>
         <h1>Receipts</h1>
         <p>Do real tasks with your friends. Log them with photo proof. Climb the board together.</p>
       </div>
@@ -2260,7 +2243,6 @@ function renderOnboard() {
     : createStepReview();
   const hero = step === "basics"
     ? `<div class="hero">
-        <div class="kicker">A productivity accountability game</div>
         <h1>Receipts</h1>
         <p>Do real tasks with your friends. Log them with photo proof. Climb the board together.</p>
       </div>`
@@ -2382,7 +2364,7 @@ function renderTab() {
     default: return viewHQ();
   }
 }
-/* ---------- You (Phase 1 stub — profile header is real, sub-screens land in Phase 5) ---------- */
+/* ---------- You ---------- */
 function viewYouActivity() {
   const todayPts = S.log.filter((e) => e.memberId === S.pid && dayKey(e.ts) === dayKey(now()) && !isVoid(e.id)).reduce((s, e) => s + (e.points || 0), 0);
   const tasksAll = S.log.filter((e) => e.memberId === S.pid && !isVoid(e.id)).length;
@@ -3154,7 +3136,7 @@ function renderModal() {
     return `<div class="scrim" data-act="scrim">
       <div class="sheet" style="max-width:420px">
         <div class="card">
-          <div class="head" style="margin-bottom:8px"><div><span class="eyebrow">Switch</span><h2 style="font-size:1.3rem">Your parties</h2></div>
+          <div class="head" style="margin-bottom:8px"><h2 style="font-size:1.3rem">Your parties</h2>
             <button class="iconbtn" data-act="close-modal" aria-label="Close">✕</button></div>
           ${mine.length ? mine.map((p) => `<div class="list-row">
               <div class="fx"><b>${esc(p.name || "Unnamed party")}</b><div class="hint" style="margin:0">${esc(p.code)}${S.party && p.code === S.party.code ? " · here" : ""}</div></div>
@@ -3188,7 +3170,7 @@ function renderModal() {
     return `<div class="scrim" data-act="scrim">
       <div class="sheet" style="max-width:520px">
         <div class="card">
-          <div class="head" style="margin-bottom:8px"><div><span class="eyebrow">Stakes</span><h2 style="font-size:1.3rem">Generate punishments</h2></div>
+          <div class="head" style="margin-bottom:8px"><h2 style="font-size:1.3rem">Generate punishments</h2>
             <button class="iconbtn" data-act="close-modal" aria-label="Close">✕</button></div>
           <label class="field"><span class="label">How harsh or embarrassing should they be?</span>
             <textarea id="pg-severity" rows="2" maxlength="200" placeholder="e.g. Embarrassing but harmless — nothing that costs real money or is genuinely mean">${esc(S.punGen.severity || "")}</textarea></label>
@@ -3215,7 +3197,7 @@ function renderModal() {
     return `<div class="scrim" data-act="scrim">
       <div class="sheet" style="max-width:520px">
         <div class="card">
-          <div class="head" style="margin-bottom:8px"><div><span class="eyebrow">Regenerate</span><h2 style="font-size:1.3rem">Task list</h2></div>
+          <div class="head" style="margin-bottom:8px"><h2 style="font-size:1.3rem">Regenerate task list</h2>
             <button class="iconbtn" data-act="close-modal" aria-label="Close">✕</button></div>
           ${capped ? `<div class="alert urgent" style="margin-bottom:10px"><span class="ai">⚠️</span><div class="at">This party has used all ${MAX_AI_GENERATIONS} AI regenerations. You can still edit tasks by hand below and save.</div></div>` : ""}
           ${taskReviewPanel("regen")}
@@ -3251,7 +3233,7 @@ function renderModal() {
     return `<div class="scrim" data-act="scrim">
       <div class="sheet">
         <div class="card">
-          <div class="head" style="margin-bottom:8px"><div><span class="eyebrow">Play · Handicap</span><h2 style="font-size:1.3rem">Who gets it?</h2></div><span class="cost"><span class="coin"></span>${it.cost}</span></div>
+          <div class="head" style="margin-bottom:8px"><h2 style="font-size:1.3rem">Handicap — who gets it?</h2><span class="cost"><span class="coin"></span>${it.cost}</span></div>
           <p class="hint" style="margin:0 0 12px">Their next task is worth half for 24h. Not anonymous. Immunity or a Deflector upgrade weakens it.</p>
           <div style="display:flex;flex-direction:column;gap:7px">
             ${targets.length ? targets.map(([id, mm]) => {
