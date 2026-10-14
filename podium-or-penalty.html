@@ -202,18 +202,18 @@
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    border: 1px solid transparent; border-radius: 11px; padding: 11px 20px;
-    background: var(--g-volt); color: #04121f;
+    border: 1px solid transparent; border-radius: var(--radius-sm); padding: 11px 20px;
+    background: var(--accent); color: var(--accent-ink);
     font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.88rem;
-    box-shadow: 0 6px 16px -6px rgba(0,0,0,0.55); transition: transform 0.14s, box-shadow 0.2s, filter 0.2s;
+    box-shadow: none; transition: transform 0.14s, filter 0.2s;
   }
-  .btn:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 10px 20px -6px rgba(0,0,0,0.6); }
-  .btn:active { transform: translateY(0) scale(0.98); }
-  .btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; transform: none; }
-  .btn.ghost { background: rgba(111,163,224,0.08); color: var(--ink); border-color: var(--edge-hi); box-shadow: none; }
-  .btn.ghost:hover { background: rgba(111,163,224,0.15); border-color: var(--volt); }
-  .btn.heat { background: var(--g-heat); color: #2a0910; box-shadow: 0 6px 16px -6px rgba(0,0,0,0.55); }
-  .btn.sm { padding: 7px 13px; font-size: 0.78rem; border-radius: 9px; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn.ghost { background: none; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--line-strong); }
+  .btn.heat, .btn.danger { background: var(--danger); color: var(--accent-ink); box-shadow: none; }
+  .btn.sm { padding: 7px 13px; font-size: 0.78rem; border-radius: var(--radius-sm); }
   .btn.wide { width: 100%; }
 
   input[type=text], input[type=number], input[type=search], select, textarea {
@@ -225,15 +225,15 @@
   .field { display: block; margin-bottom: 13px; }
   .field > span:first-child { display: block; margin-bottom: 5px; }
 
-  .seg { display: flex; gap: 3px; padding: 4px; border-radius: 999px; border: 1px solid var(--edge); background: rgba(5,8,16,0.6); overflow-x: auto; scrollbar-width: none; }
+  .seg { display: flex; gap: 3px; padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: none; overflow-x: auto; scrollbar-width: none; }
   .seg::-webkit-scrollbar { display: none; }
   .seg button {
-    flex: 1; min-width: max-content; border: none; background: none; color: var(--ink-3);
+    flex: 1; min-width: max-content; border: none; background: none; color: var(--ink-dim);
     font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.76rem;
-    padding: 8px 15px; border-radius: 999px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.04em;
-    transition: all 0.16s;
+    padding: 8px 15px; border-radius: var(--radius-sm); white-space: nowrap;
+    transition: background 0.16s, color 0.16s;
   }
-  .seg button[aria-current="true"] { background: var(--g-volt); color: #04121f; }
+  .seg button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
 
   .tag {
     display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
@@ -336,34 +336,31 @@
   .pcard.big .pcard-art .av { width: 96px; height: 96px; }
   .pcard.mid .pcard-art .av { width: 66px; height: 66px; }
 
-  /* mini roster row */
-  .mini {
-    display: grid; grid-template-columns: auto auto 1fr auto; gap: 4px 12px; align-items: center;
-    padding: 12px 12px; border-radius: var(--r-sm); border: 1px solid transparent;
-    transition: background 0.18s;
-  }
-  .mini + .mini { margin-top: 4px; }
-  .mini:hover { background: rgba(111,163,224,0.05); }
-  .mini .brank { font-family: "Anton", sans-serif; font-size: 1.7rem; line-height: 0.8; color: var(--ink-3); width: 34px; text-align: center; }
-  .mini.p1 .brank { color: var(--gold); }
-  .mini .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .mini .who .n { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mini .who .meta { font-family: "JetBrains Mono", monospace; font-size: 0.62rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 8px; }
-  .mini .sc { font-family: "Anton", sans-serif; font-size: 1.5rem; text-align: right; }
-  .fbar { height: 4px; border-radius: 3px; background: rgba(5,8,16,0.7); overflow: hidden; margin-top: 2px; }
-  .fbar > i { display: block; height: 100%; border-radius: 3px; background: var(--g-volt); width: 0; transition: width 0.9s cubic-bezier(.2,.8,.2,1); }
-  .mini .fbar { grid-column: 3 / -1; }
-  .mini.me { border-color: rgba(111,163,224,0.35); background: rgba(111,163,224,0.06); }
-  .mini.hot { border-color: rgba(224,98,112,0.4); background: rgba(224,98,112,0.07); }
-  .mini.hot .fbar > i { background: var(--g-heat); }
+  /* standings row */
+  .srow { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+  .srow:last-child { border-bottom: none; }
+  .srow .rank { font-family: "Anton", sans-serif; font-size: 1.25rem; color: var(--ink-faint); width: 22px; text-align: center; flex: none; }
+  .srow.p1 .rank { color: var(--gold); }
+  .srow .body { flex: 1; min-width: 0; }
+  .srow .toprow { display: flex; align-items: center; gap: 10px; }
+  .srow .who { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .srow .n { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow .meta { font-family: "JetBrains Mono", monospace; font-size: 0.62rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 8px; margin-top: 2px; }
+  .srow .sc { font-family: "Anton", sans-serif; font-size: 1.25rem; flex: none; }
+  .srow .fbar { margin-top: 6px; }
+  .srow.me .body { position: relative; }
+  .srow.me { background: color-mix(in srgb, var(--accent) 7%, transparent); margin: 0 -10px; padding-left: 12px; padding-right: 10px; border-radius: var(--radius-sm); border-bottom-color: transparent; }
+  .srow.hot .sc { color: var(--danger); }
 
   /* quests */
-  .qrow { padding: 10px 0; border-bottom: 1px solid var(--edge); }
+  .qrow { padding: 10px 0; border-bottom: 1px solid var(--line); }
   .qrow:last-child { border-bottom: none; }
-  .qrow.done .qtop span:first-child { color: var(--gain); }
+  .qrow.done .qtop span:first-child { color: var(--success); }
   .qtop { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88rem; }
   .qreward { font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--gold); white-space: nowrap; }
-  .qrow.done .fbar > i { background: var(--g-gain); }
+  .fbar { height: 4px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 2px; }
+  .fbar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); width: 0; transition: width 0.9s cubic-bezier(.2,.8,.2,1); }
+  .qrow.done .fbar > i { background: var(--success); }
 
   /* achievements / titles */
   .spip.tier-bronze { color: #d69a5c; border-color: rgba(214,154,92,0.4); }
@@ -393,24 +390,6 @@
   .award-row:last-child { border-bottom: none; }
   .award-row b { font-family: "Bricolage Grotesque", sans-serif; }
 
-  /* podium */
-  .podium { display: grid; grid-template-columns: 1fr 1.14fr 1fr; gap: 10px; align-items: end; margin-bottom: 16px; }
-  .podium .slot.s1 { transform: translateY(-10px); }
-  @media (max-width: 560px) { .podium { grid-template-columns: 1fr; } .podium .slot.s1 { transform: none; order: -1; } }
-
-  /* hotseat slab */
-  .hotseat {
-    border: 1px solid rgba(224,98,112,0.45); border-radius: var(--r);
-    background: linear-gradient(135deg, rgba(224,98,112,0.14), rgba(224,98,112,0.03));
-    padding: 15px; margin-top: 12px; position: relative; overflow: hidden;
-  }
-  .hotseat::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, transparent 0 10px, rgba(224,98,112,0.05) 10px 20px); pointer-events: none; }
-  .hotseat-h { display: flex; align-items: center; gap: 8px; }
-  .hotseat-h .lbl { font-family: "Anton", sans-serif; font-size: 1.1rem; color: var(--heat); letter-spacing: 0.04em; }
-  .hotseat-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
-  .hotseat-row .who { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 160px; }
-  .hotseat-row .who .n { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 1.1rem; }
-  .hotseat-row .who small { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.66rem; color: var(--ink-2); }
 
   /* vitals */
   .vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px,1fr)); gap: 8px; }
@@ -496,8 +475,8 @@
   .void-stamp { display: inline-block; font-family: "Anton", sans-serif; font-size: 0.7rem; letter-spacing: 0.12em; color: var(--heat); border: 2px solid var(--heat); border-radius: 5px; padding: 1px 7px; transform: rotate(-5deg); animation: stamp 0.3s cubic-bezier(.2,1.4,.4,1) both; }
   @keyframes stamp { from { transform: rotate(-5deg) scale(2.2); opacity: 0; } }
   .fchips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-  .fchips button { border: 1px solid var(--edge-hi); background: rgba(5,8,16,0.4); color: var(--ink-2); border-radius: 999px; font-size: 0.74rem; padding: 6px 13px; font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; }
-  .fchips button.on { background: var(--g-volt); color: #04121f; border-color: transparent; }
+  .fchips button { border: 1px solid var(--line); background: none; color: var(--ink-dim); border-radius: 999px; font-size: 0.74rem; padding: 6px 13px; font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; }
+  .fchips button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 
   /* ---------------- task list ---------------- */
   .cat-rail { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; margin-bottom: 12px; }
@@ -712,7 +691,7 @@
     --accent-bright:var(--volt); --glow:var(--volt); --turf:var(--gain); --void:var(--heat);
     --radius:var(--r); --radius-sm:var(--r-sm);
   }
-  .card{ position:relative; background:var(--surface); backdrop-filter:blur(14px); border:1px solid var(--edge); border-radius:var(--r); padding:18px; box-shadow:0 1px 0 rgba(255,255,255,0.04) inset, 0 22px 44px -32px rgba(0,0,0,0.9); }
+  .card{ position:relative; background:var(--surface-ds); border:1px solid var(--line); border-radius:var(--radius-md); padding:18px; }
   .section-head{ display:flex; align-items:flex-end; justify-content:space-between; gap:14px; margin-bottom:14px; flex-wrap:wrap; }
   .section-head h2{ font-size:1.4rem; }
   .label{ font-family:"Bricolage Grotesque",sans-serif; font-weight:700; text-transform:uppercase; letter-spacing:0.12em; font-size:0.64rem; color:var(--ink-3); }
@@ -2759,48 +2738,42 @@ function viewStandings() {
         ${[["all", "Everything"], ["mine", "Just me"], ["photo", "With proof"], ["void", "Voided"]].map(([k, l]) => `<button class="${f === k ? "on" : ""}" data-act="act-filter" data-f="${k}">${l}</button>`).join("")}
       </div>
       <p class="hint" style="margin:-4px 0 12px">${amOwner ? "As the party's creator, you can void a task that looks faked — open it below." : "The party's creator can void a task that looks faked."}</p>
-      ${list.length ? list.map((it) => renderFeedItem(it, { showActions: true })).join("") : '<div class="empty card">Nothing here yet.</div>'}`;
+      ${list.length ? list.map((it) => renderFeedItem(it, { showActions: true })).join("") : '<div class="empty-feed">Nothing here yet.</div>'}`;
   } else {
-    const showPodium = board.length >= 3 && anyPts;
-    const top3 = showPodium ? board.slice(0, 3) : [];
-    const podium = showPodium ? `<div class="podium">${[1, 0, 2].map((i) => {
-      const r = top3[i]; if (!r) return "<div></div>";
-      return `<div class="slot s${i + 1}">${playerCard(r.id, "mid")}</div>`;
-    }).join("")}</div>` : "";
-    const rest = board.slice(showPodium ? 3 : 0).map((r) => {
+    const rows = board.map((r) => {
       const last = board.length > 1 && anyPts && r.rank === maxRank;
       const hc = r.m.handicap && r.m.handicap.until > now();
-      const cls = ["mini", r.rank === 1 ? "p1" : "", r.id === S.pid ? "me" : "", last ? "hot" : ""].filter(Boolean).join(" ");
+      const cls = ["srow", r.rank === 1 ? "p1" : "", r.id === S.pid ? "me" : "", last ? "hot" : ""].filter(Boolean).join(" ");
       return `<div class="${cls}">
-        <span class="brank">${r.rank}</span>
-        <div class="who">${av(r.m, 26)}<div style="min-width:0"><div class="n">${nm(r.m)}</div>
-          <div class="meta"><span>${r.count} task${r.count === 1 ? "" : "s"}</span>${r.streak >= 3 ? `<span>🔥${r.streak}</span>` : ""}${hc ? '<span style="color:var(--heat)">handicap</span>' : ""}</div></div></div>
-        <span class="sc">${r.pts}</span>
-        <span class="fbar"><i data-w="${Math.round((r.pts / max) * 100)}%"></i></span>
+        <span class="rank">${r.rank}</span>
+        <div class="body">
+          <div class="toprow">
+            <div class="who">${av(r.m, 30)}<div style="min-width:0"><div class="n">${nm(r.m)}</div>
+              <div class="meta"><span>${r.count} task${r.count === 1 ? "" : "s"}</span>${r.streak >= 3 ? `<span>🔥${r.streak}</span>` : ""}${hc ? '<span style="color:var(--danger)">handicap</span>' : ""}</div></div></div>
+            <span class="sc">${r.pts}</span>
+          </div>
+          <div class="fbar"><i data-w="${Math.round((r.pts / max) * 100)}%"></i></div>
+        </div>
       </div>`;
     }).join("");
 
     const low = lowScorer(sel);
     const v = S.punishments[sel === "overall" ? "overall" : sel];
-    let hot = "";
-    if (v && v.phase === "final") hot = `<div class="hotseat"><div class="hotseat-h"><span class="lbl">VERDICT</span></div>
-      <div class="hotseat-row"><div class="who">${av(v, 32)}<div><div class="n">${esc(v.targetName)}</div><small>owes: ${esc(v.winner ? v.winner.text : "")}</small></div></div>
-      <button class="btn ghost sm" data-act="tab" data-tab="vote">Details</button></div></div>`;
-    else if (v && (v.phase === "nominate" || v.phase === "vote")) hot = `<div class="hotseat"><div class="hotseat-h"><span class="lbl">${v.phase === "nominate" ? "NOMINATIONS OPEN" : "SEALED VOTE"}</span></div>
-      <div class="hotseat-row"><div class="who">${av(v, 32)}<div><div class="n">${esc(v.targetName)}</div><small>${v.phase === "nominate" ? Object.keys(v.nominations || {}).length : Object.keys(v.ballots || {}).length}/${memberCount()} in</small></div></div>
-      <button class="btn heat sm" data-act="tab" data-tab="vote">${voteNeedsMe() ? "Your move →" : "Follow →"}</button></div></div>`;
-    else if (low) hot = `<div class="hotseat"><div class="hotseat-h"><span class="lbl">HOT SEAT</span></div>
-      <div class="hotseat-row"><div class="who">${av(low.m, 32)}<div><div class="n">${esc(low.m.name)}</div><small>${low.drawn ? "tied for last" : "lowest"} ${sel === "overall" ? "all time" : "this week"} · ${low.pts} pts</small></div></div>
-      <button class="btn heat sm" data-act="tab" data-tab="vote">Call the vote →</button></div></div>`;
+    let notice = "";
+    if (v && v.phase === "final") notice = `<div class="notices"><div class="notice"><span><b>${esc(v.targetName)}</b> owes: ${esc(v.winner ? v.winner.text : "")}</span><button class="notice-go" data-act="tab" data-tab="vote">Details</button></div></div>`;
+    else if (v && (v.phase === "nominate" || v.phase === "vote")) {
+      const inCount = v.phase === "nominate" ? Object.keys(v.nominations || {}).length : Object.keys(v.ballots || {}).length;
+      notice = `<div class="notices"><div class="notice urgent"><span>${v.phase === "nominate" ? "Nominations open" : "Sealed vote"} for <b>${esc(v.targetName)}</b> · ${inCount}/${memberCount()} in</span><button class="notice-go" data-act="tab" data-tab="vote">${voteNeedsMe() ? "Your move" : "Follow"}</button></div></div>`;
+    }
+    else if (low) notice = `<div class="notices"><div class="notice"><span><b>${esc(low.m.name)}</b> ${low.drawn ? "tied for last" : "lowest"} ${sel === "overall" ? "all time" : "this week"} · ${low.pts} pts</span><button class="notice-go" data-act="tab" data-tab="vote">Call the vote</button></div></div>`;
 
-    panel = `${podium}
-      ${rest ? `<div class="card">${rest}</div>` : (podium ? "" : '<div class="card"><div class="empty">No standings yet — log something.</div></div>')}
-      ${hot}`;
+    panel = `${rows ? `<div style="border-top:1px solid var(--line)">${rows}</div>` : '<div class="empty-feed">No standings yet — log something.</div>'}
+      ${notice}`;
   }
 
   return `
     <section class="block" style="margin-top:14px">
-      <div class="head"><div><span class="eyebrow">The league</span><h2>Standings</h2></div>
+      <div class="head"><h2>Standings</h2>
         <select data-act="period" style="width:auto;min-width:140px">${opts}</select></div>
       <div class="seg" style="max-width:280px;margin-bottom:16px">
         <button data-act="board-view" data-v="board" aria-current="${view === "board"}">Table</button>
@@ -2808,7 +2781,7 @@ function viewStandings() {
       </div>
       ${panel}
     </section>
-    ${view === "board" ? leagueStatsSection(sel) + hallOfFameSection() : ""}`;
+    ${view === "board" ? leagueStatsSection(sel) : ""}`;
 }
 /* Vote tab: extracted from viewStandings' old "vote" sub-view (relocation only — voteBox()/
    punishSection() logic is unchanged) so voting/punishment has real top-level screen space. */
