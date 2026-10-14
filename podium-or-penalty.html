@@ -7,29 +7,47 @@
 
 <style>
   :root {
-    --bg: #06090f;
+    /* ---- legacy tokens: kept verbatim so not-yet-rebuilt screens keep rendering correctly
+       during the phased rebuild. Each is deleted only once every rule referencing it has been
+       migrated to the new design-system tokens below. Do not add new rules against these. ---- */
     --bg-2: #090d18;
     --surface: #10162530;
     --surface-solid: #121a2b;
     --surface-2: #0c1220;
     --edge: #1e2942;
     --edge-hi: #33425f;
-    --ink: #eef2fb;
     --ink-2: #9aa8c8;
     --ink-3: #7c8bab;
     --volt: #6fa3e0;
     --surge: #3f5fb0;
     --gain: #4fc98a;
-    --gold: #e0b35c;
     --heat: #e06270;
     --plasma: #a78bd8;
     --r: 16px;
     --r-sm: 10px;
-    color-scheme: dark;
     --g-volt: linear-gradient(135deg, #6fa3e0, #3f5fb0);
     --g-heat: linear-gradient(135deg, #e06270, #d6835a);
     --g-gold: linear-gradient(135deg, #e8cf9a, #d1933f);
     --g-gain: linear-gradient(135deg, #4fc98a, #4fa8c2);
+
+    /* ---- design system (social-first rebuild). Every new rule uses only these. ---- */
+    --bg: #0b0c0f;
+    --surface-ds: #121316;
+    --surface-raised: #17181c;
+    --line: #24262b;
+    --line-strong: #33353c;
+    --ink: #f4f4f2;
+    --ink-dim: #9a9a9f;
+    --ink-faint: #68686d;
+    --accent: #5b8def;
+    --accent-ink: #ffffff;
+    --danger: #e0626f;
+    --success: #4fc98a;
+    --gold: #d8a84e;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
@@ -68,103 +86,105 @@
     letter-spacing: 0.12em; font-size: 0.64rem; color: var(--ink-3);
   }
 
-  /* ---------------- shell ---------------- */
-  .stage { max-width: 1040px; margin: 0 auto; padding: 12px 16px calc(132px + env(safe-area-inset-bottom)); }
-  .chrome {
+  /* ---------------- shell (social-first rebuild) ---------------- */
+  .app-shell { min-height: 100vh; }
+  .app-header {
     position: sticky; top: 0; z-index: 30;
-    background: linear-gradient(180deg, rgba(6,9,15,0.94), rgba(6,9,15,0.6));
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid var(--edge);
+    background: rgba(11,12,15,0.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
   }
-  .chrome-in { max-width: 1040px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 12px; }
-  .bug { display: flex; align-items: center; gap: 9px; font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; letter-spacing: -0.03em; font-size: 1.15rem; }
-  .bug .dotlive { width: 7px; height: 7px; border-radius: 50%; background: var(--heat); box-shadow: 0 0 10px var(--heat); animation: blink 1.6s steps(1) infinite; }
-  @keyframes blink { 50% { opacity: 0.25; } }
-  .bug .mark { background: linear-gradient(100deg, #fff, var(--volt) 55%, var(--gain)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .bug .party { font-family: "JetBrains Mono", monospace; font-weight: 500; font-size: 0.72rem; color: var(--ink-2); padding-left: 9px; border-left: 1px solid var(--edge-hi); text-transform: uppercase; letter-spacing: 0.06em; }
-  .chrome-r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-  .wallet {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px;
-    border-radius: 999px; border: 1px solid rgba(224,179,92,0.4);
-    background: linear-gradient(135deg, rgba(224,179,92,0.16), rgba(242,166,58,0.08));
-    font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 0.84rem; color: var(--gold);
-  }
-  .wallet .coin { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff2cf, #eaa233); flex: none; }
-  .codechip {
-    display: inline-flex; align-items: center; gap: 7px; padding: 5px 6px 5px 12px; border-radius: 999px;
-    border: 1px solid var(--edge-hi); background: rgba(63,95,176,0.1); font-size: 0.8rem;
-  }
-  .codechip b { font-family: "JetBrains Mono", monospace; font-weight: 700; letter-spacing: 0.24em; color: var(--volt); }
-  .codechip-code { font-family: "JetBrains Mono", monospace; font-weight: 700; letter-spacing: 0.24em; color: var(--volt); background: none; border: none; padding: 0; cursor: pointer; }
-  .codechip-code:hover { color: var(--ink); }
-  .codechip button, .iconbtn {
-    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; padding: 0;
-    border: 1px solid var(--edge-hi); background: rgba(6,10,20,0.6); color: var(--ink-2); font-size: 0.8rem;
-  }
-  .codechip button:hover, .iconbtn:hover { color: var(--ink); border-color: var(--volt); }
+  .app-header-in { max-width: 640px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 6px; }
+  .wordmark { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 1.05rem; color: var(--ink); letter-spacing: -0.01em; }
+  .party-switch { display: flex; align-items: center; gap: 3px; background: none; border: none; color: var(--ink-dim); font-size: 0.86rem; padding: 5px 7px; border-radius: var(--radius-sm); font-family: "Manrope", sans-serif; }
+  .party-switch:hover { color: var(--ink); background: var(--surface-raised); }
+  .party-switch-name { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .party-switch .chev, .you-row .chev, .back-row svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .create-btn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--ink); }
+  .create-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .create-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 
-  /* ticker */
-  .ticker { display: flex; align-items: center; gap: 14px; overflow: hidden; border-bottom: 1px solid var(--edge); background: rgba(8,12,22,0.7); padding: 10px 14px; }
-  .ticker-live { display: flex; align-items: center; gap: 6px; flex: none; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.14em; color: var(--heat); }
+  /* ticker — slimmed; full redesign lands with Home in a later pass */
+  .ticker { display: flex; align-items: center; gap: 10px; overflow: hidden; border-top: 1px solid var(--line); padding: 8px 14px; max-width: 640px; margin: 0 auto; }
+  .ticker-live { display: flex; align-items: center; gap: 5px; flex: none; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 0.6rem; letter-spacing: 0.1em; color: var(--ink-faint); }
+  /* live-activity pulse — one of the two glow exceptions in the whole app */
+  .dotlive { width: 6px; height: 6px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 8px var(--danger); animation: blink 1.6s steps(1) infinite; flex: none; }
+  @keyframes blink { 50% { opacity: 0.25; } }
   .ticker-viewport { flex: 1 1 auto; min-width: 0; overflow: hidden; }
-  .ticker-track { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; padding: 2px 0; animation: tick 50s linear infinite; }
+  .ticker-track { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; padding: 2px 0; animation: tick 50s linear infinite; }
   .ticker:hover .ticker-track { animation-play-state: paused; }
   @keyframes tick { to { transform: translateX(-50%); } }
-  .ticker-item { display: inline-flex; align-items: center; gap: 10px; font-family: "JetBrains Mono", monospace; font-size: 0.74rem; color: var(--ink-2); padding: 6px 18px 6px 6px; border-radius: 14px; background: rgba(111,163,224,0.06); border: 1px solid var(--edge); }
-  .ticker-photo { width: 46px; height: 46px; border-radius: 9px; object-fit: cover; flex: none; cursor: zoom-in; background: var(--surface); }
-  .ticker-item .av { width: 32px; height: 32px; flex: none; }
-  .ticker-meta { display: inline-flex; flex-direction: column; gap: 2px; line-height: 1.3; }
-  .ticker-item b { color: var(--ink); font-size: 0.82rem; }
-  .ticker-item .tk { color: var(--ink-2); }
-  .ticker-item .v { color: var(--gain); font-weight: 700; font-size: 0.86rem; }
-  .ticker-item .x { color: var(--heat); }
+  .ticker-item { display: inline-flex; align-items: center; gap: 8px; font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: var(--ink-dim); }
+  .ticker-photo { width: 32px; height: 32px; border-radius: var(--radius-sm); object-fit: cover; flex: none; cursor: zoom-in; background: var(--surface-ds); }
+  .ticker-item .av { width: 26px; height: 26px; flex: none; }
+  .ticker-meta { display: inline-flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+  .ticker-item b { color: var(--ink); font-size: 0.74rem; }
+  .ticker-item .tk { color: var(--ink-dim); }
+  .ticker-item .v { color: var(--success); font-weight: 700; font-size: 0.74rem; }
+  .ticker-item .x { color: var(--danger); }
 
-  /* ---------------- dock ---------------- */
-  .dock {
-    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 40;
-    display: flex; align-items: flex-end; gap: 2px; padding: 7px;
-    border-radius: 22px; border: 1px solid var(--edge-hi);
-    background: linear-gradient(180deg, rgba(18,26,43,0.9), rgba(10,14,24,0.92));
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    box-shadow: 0 20px 50px -18px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.03) inset;
-    max-width: calc(100vw - 24px);
+  /* ---------------- nav: bottom bar (mobile) / left rail (desktop) ---------------- */
+  .app-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: flex; justify-content: space-around;
+    background: var(--bg); border-top: 1px solid var(--line);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   }
-  .dock-btn {
-    position: relative; border: none; background: none; color: var(--ink-3);
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    padding: 9px 14px 6px; border-radius: 15px; min-width: 58px;
-    font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.6rem;
-    text-transform: uppercase; letter-spacing: 0.05em; transition: color 0.18s;
+  .nav-btn {
+    position: relative; flex: 1; max-width: 110px; border: none; background: none; color: var(--ink-faint);
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 0.64rem;
+    font-family: "Bricolage Grotesque", sans-serif; font-weight: 700;
   }
-  .dock-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.18s; }
-  .dock-btn:hover { color: var(--ink-2); }
-  .dock-btn[aria-current="true"] { color: var(--volt); }
-  .dock-btn[aria-current="true"] svg { transform: translateY(-1px); }
-  .dock-btn[aria-current="true"]::before {
-    content: ""; position: absolute; inset: 4px; border-radius: 12px;
-    background: radial-gradient(60% 90% at 50% 0%, rgba(111,163,224,0.2), transparent 75%);
-  }
-  .dock-btn .flag { position: absolute; top: 4px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--heat); animation: blink 1.4s steps(1) infinite; }
-  .dock-fab { align-self: center; margin: -20px 6px 0; padding: 0; }
-  .dock-fab .core {
-    width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
-    background: var(--g-volt); color: #04121f;
-    box-shadow: 0 10px 22px -6px rgba(0,0,0,0.6), 0 0 0 5px rgba(8,12,22,0.9);
-    transition: transform 0.18s;
-  }
-  .dock-fab svg { width: 25px; height: 25px; stroke: #04121f; stroke-width: 2.6; }
-  .dock-fab:hover .core { transform: translateY(-2px) scale(1.05); }
+  .nav-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-btn[aria-current="true"] { color: var(--accent); }
+  .nav-dot { position: absolute; top: 2px; right: 26%; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); }
+  .nav-dot.urgent { background: var(--danger); }
 
-  /* ---------------- alert strip ---------------- */
-  .alert-strip {
-    width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 16px;
-    border: none; border-top: 1px solid rgba(224,98,112,0.35); text-align: left;
-    background: linear-gradient(90deg, rgba(224,98,112,0.18), rgba(224,98,112,0.05));
-    font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.8rem; color: var(--ink);
+  .app-main { max-width: 640px; margin: 0 auto; padding: 14px 16px calc(84px + env(safe-area-inset-bottom)); }
+
+  /* compat: small utility classes still used by not-yet-rebuilt screens (Shop/Arsenal/modals) */
+  .wallet { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; border-radius: 999px; border: 1px solid var(--line); font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 0.84rem; color: var(--gold); }
+  .wallet .coin { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff2cf, #eaa233); flex: none; }
+  .iconbtn { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); background: none; color: var(--ink-dim); font-size: 0.8rem; }
+  .iconbtn:hover { color: var(--ink); border-color: var(--line-strong); }
+
+  /* ---------------- You ---------------- */
+  .you-header { display: flex; align-items: center; gap: 14px; padding: 10px 0 18px; }
+  .you-id h1 { font-size: 1.3rem; }
+  .you-id .hint { margin-top: 2px; }
+  .you-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; margin-bottom: 20px; }
+  .you-stat { background: var(--surface-ds); padding: 12px 8px; text-align: center; }
+  .you-stat .num { font-size: 1.3rem; line-height: 1; }
+  .you-stat.gold .num { color: var(--gold); }
+  .you-stat .l { font-family: "JetBrains Mono", monospace; font-size: 0.6rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; display: block; }
+  .you-rows { border-top: 1px solid var(--line); }
+  .you-row { width: 100%; display: flex; align-items: center; justify-content: space-between; background: none; border: none; border-bottom: 1px solid var(--line); padding: 14px 2px; color: var(--ink); font-size: 0.94rem; text-align: left; }
+  .you-row:hover { color: var(--accent); }
+  .you-row .chev { color: var(--ink-faint); }
+  .back-row { display: flex; align-items: center; gap: 6px; background: none; border: none; color: var(--ink-dim); font-size: 0.86rem; padding: 6px 2px 14px; font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; }
+  .back-row:hover { color: var(--ink); }
+  .you-subpage h2 { font-size: 1.15rem; margin-bottom: 8px; }
+
+  /* ---------------- Home: notices + empty state ---------------- */
+  .notices { display: flex; flex-direction: column; gap: 1px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
+  .notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; background: var(--surface-ds); font-size: 0.86rem; }
+  .notice + .notice { border-top: 1px solid var(--line); }
+  .notice.urgent { background: color-mix(in srgb, var(--danger) 14%, var(--surface-ds)); }
+  .notice-go { flex: none; background: var(--accent); color: var(--accent-ink); border: none; border-radius: var(--radius-sm); padding: 6px 12px; font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.78rem; }
+  .empty-feed { padding: 48px 10px; text-align: center; color: var(--ink-faint); font-size: 0.92rem; }
+
+  @media (min-width: 880px) {
+    .app-shell { display: grid; grid-template-columns: 220px 1fr; max-width: 1000px; margin: 0 auto; }
+    .app-header { grid-column: 2; }
+    .app-nav {
+      grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 0; align-self: start; height: 100vh;
+      flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 2px;
+      background: none; border-top: none; border-right: 1px solid var(--line); padding: 20px 10px;
+    }
+    .nav-btn { flex-direction: row; justify-content: flex-start; gap: 12px; max-width: none; font-size: 0.92rem; padding: 10px 12px; border-radius: var(--radius-md); }
+    .nav-btn:hover { background: var(--surface-raised); }
+    .nav-dot { top: 8px; right: 10px; }
+    .app-main { grid-column: 2; }
   }
-  .alert-strip .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--heat); box-shadow: 0 0 10px var(--heat); flex: none; animation: blink 1.3s steps(1) infinite; }
-  .alert-strip span:nth-child(2) { flex: 1; }
-  .alert-strip .go { color: var(--heat); font-family: "JetBrains Mono", monospace; }
 
   /* ---------------- panels / bits ---------------- */
   .panel {
@@ -676,9 +696,8 @@
 
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 620px) { .grid-2 { grid-template-columns: 1fr; } }
-  @media (max-width: 560px) {
-    .bug .party { display: none; }
-    .stage { padding-left: 12px; padding-right: 12px; }
+  @media (max-width: 380px) {
+    .party-switch-name { max-width: 24vw; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::after, *::before { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
@@ -1089,7 +1108,7 @@ function makeLocal() {
 const S = {
   backend: null, ready: false, pid: null, switchingParty: false, sampleAvailable: null,
   party: null, members: {}, log: [], flags: {}, punishments: {}, purchases: [], reactions: {}, seasons: {}, comments: {},
-  tab: "hq", periodSel: THIS_WEEK, actFilter: "all", boardView: "board", shopSeg: "frames", logCat: "all",
+  tab: "home", youPage: null, periodSel: THIS_WEEK, actFilter: "all", boardView: "board", shopSeg: "frames", logCat: "all",
   subs: [], anim: true,
   onbMode: "create",
   onbStep: "basics", onbPartyMode: "personal", onbDraft: { partyName: "", yourName: "", theme: "", taskCount: 15 },
@@ -1921,7 +1940,7 @@ function resetActiveParty() {
   S.purchases = []; S.reactions = {}; S.seasons = {}; S.comments = {};
   S.rivalA = null; S.rivalB = null; S.confirmEndSeason = false;
   S.confirmDeleteParty = false; S.deletingParty = false;
-  S.boardView = "board"; S.actFilter = "all"; S.logCat = "all"; S.shopSeg = "frames";
+  S.boardView = "board"; S.actFilter = "all"; S.logCat = "all"; S.shopSeg = "frames"; S.youPage = null;
   _questCache = {}; _expandedComments = new Set();
 }
 /* Shared unsubscribe-and-reset-to-the-gate-screen teardown — used by switch-party, leave-party
@@ -1951,7 +1970,7 @@ function enterParty(code) {
   resetActiveParty(); // clears the outgoing party's data before the new one's first snapshot lands,
                        // so a switch never flashes stale data (S.switchingParty covers the gap itself)
   localStorage.setItem("rcpt:lastParty", code);
-  S.tab = "hq"; S.periodSel = THIS_WEEK; S.anim = true;
+  S.tab = "home"; S.youPage = null; S.periodSel = THIS_WEEK; S.anim = true;
   _seenFeedIds = new Set();
   const b = S.backend;
   S.subs.push(b.watchParty(code, (p) => {
@@ -2316,13 +2335,19 @@ function voteNeedsMe() {
 }
 
 /* ---------- app shell ---------- */
-const DOCK_ICONS = {
-  hq: '<rect x="3" y="4" width="8" height="8" rx="1.5"/><rect x="13" y="4" width="8" height="5" rx="1.5"/><rect x="13" y="12" width="8" height="8" rx="1.5"/><rect x="3" y="15" width="8" height="5" rx="1.5"/>',
+/* One stroke-icon set for the whole app: 24x24 viewBox, ~2px stroke, round caps — no icon ever
+   sits inside a colored rounded square, color/state is carried by the icon's own stroke color. */
+const NAV_ICONS = {
+  home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>',
   standings: '<path d="M4 20V9M10 20V4M16 20v-8M20 20H2"/>',
   vote: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
-  log: '<path d="M12 5v14M5 12h14"/>',
+  you: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-4 4-6 7-6s5.8 2 7 6"/>',
+  create: '<path d="M12 5v14M5 12h14"/>',
   shop: '<path d="M4 8h16l-1.2 12H5.2L4 8Z"/><path d="M8.5 8a3.5 3.5 0 0 1 7 0"/>',
   arsenal: '<path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z"/>',
+  chevRight: '<path d="M9 6l6 6-6 6"/>',
+  chevDown: '<path d="M6 9l6 6 6-6"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
 };
 function tickerHtml() {
   const items = S.log.slice(0, 14).filter((e) => !isVoid(e.id));
@@ -2338,36 +2363,37 @@ function tickerHtml() {
 }
 function renderApp() {
   const p = S.party;
-  const myCoins = coins(S.pid);
   const need = voteNeedsMe();
   const av0 = activeVote();
-  const unseen = S.tab !== "hq" && hasUnseenActivity();
-  const tabs = [["hq", "HQ"], ["standings", "Table"], ["vote", "Vote"], ["log", "Log"], ["shop", "Shop"], ["arsenal", "Arsenal"]];
-  const strip = av0 && S.tab !== "vote" ? `<button class="alert-strip" data-act="tab" data-tab="vote">
-      <span class="pulse"></span>
-      <span>${av0.v.phase === "nominate" ? "Nominations open" : av0.v.runoff ? "Runoff vote" : "Sealed vote"} — ${esc(av0.v.targetName)}${need ? " · needs you" : ""}</span>
-      <span class="go">OPEN →</span></button>` : "";
+  const unseen = S.tab !== "home" && hasUnseenActivity();
+  const tabs = [["home", "Home"], ["standings", "Standings"], ["vote", "Vote"], ["you", "You"]];
   app.innerHTML = `
-    <div class="chrome">
-      <div class="chrome-in">
-        <div class="bug"><span class="dotlive"></span><span class="mark">Receipts</span><span class="party">${esc(p.name)}</span></div>
-        <div class="chrome-r">
-          <span class="wallet" data-act="tab" data-tab="shop"><span class="coin"></span><span data-count="${myCoins}">${myCoins}</span></span>
-          <span class="codechip"><button class="codechip-code" data-act="open-parties" title="Switch parties">${esc(p.code)}</button><button data-act="copy-code" aria-label="Copy code">⧉</button></span>
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="app-header-in">
+          <span class="wordmark">Receipts</span>
+          <button class="party-switch" data-act="open-parties" title="Switch parties">
+            <span class="party-switch-name">${esc(p.name)}</span>
+            <svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevDown}</svg>
+          </button>
+          <span style="flex:1"></span>
+          <button class="create-btn" data-act="tab" data-tab="log" aria-label="Log a task">
+            <svg viewBox="0 0 24 24">${NAV_ICONS.create}</svg>
+          </button>
         </div>
-      </div>
-      ${tickerHtml()}
-      ${strip}
+        ${S.tab === "home" ? tickerHtml() : ""}
+      </header>
+      <nav class="app-nav">${tabs.map(([id, l]) => `
+        <button class="nav-btn" data-act="tab" data-tab="${id}" aria-current="${S.tab === id}" aria-label="${l}">
+          <svg viewBox="0 0 24 24">${NAV_ICONS[id]}</svg>
+          <span class="nav-label">${l}</span>
+          ${(id === "vote" && (need || av0)) || (id === "home" && unseen) ? `<span class="nav-dot${id === "vote" && need ? " urgent" : ""}"></span>` : ""}
+        </button>`).join("")}
+      </nav>
+      <main class="app-main">
+        <div class="tabpage${S.anim ? " anim" : ""}">${renderTab()}</div>
+      </main>
     </div>
-    <div class="stage">
-      <div class="tabpage${S.anim ? " anim" : ""}">${renderTab()}</div>
-    </div>
-    <nav class="dock">${tabs.map(([id, l]) => {
-      if (id === "log") return `<button class="dock-fab" data-act="tab" data-tab="log" aria-label="Log a task"><span class="core"><svg viewBox="0 0 24 24">${DOCK_ICONS.log}</svg></span></button>`;
-      return `<button class="dock-btn" data-act="tab" data-tab="${id}" aria-current="${S.tab === id}" aria-label="${l}">
-        <svg viewBox="0 0 24 24">${DOCK_ICONS[id]}</svg><span>${l}</span>
-        ${(id === "vote" && need) || (id === "hq" && unseen) ? '<span class="flag"></span>' : ""}</button>`;
-    }).join("")}</nav>
     ${S.modal ? renderModal() : ""}
     ${S.lightbox ? renderLightbox() : ""}`;
 }
@@ -2378,8 +2404,156 @@ function renderTab() {
     case "log": return viewLog();
     case "shop": return viewShop();
     case "arsenal": return viewArsenal();
+    case "you": return viewYou();
     default: return viewHQ();
   }
+}
+/* ---------- You (Phase 1 stub — profile header is real, sub-screens land in Phase 5) ---------- */
+function viewYouActivity() {
+  const todayPts = S.log.filter((e) => e.memberId === S.pid && dayKey(e.ts) === dayKey(now()) && !isVoid(e.id)).reduce((s, e) => s + (e.points || 0), 0);
+  const tasksAll = S.log.filter((e) => e.memberId === S.pid && !isVoid(e.id)).length;
+  return `<div class="you-stats" style="margin-bottom:16px">
+      <div class="you-stat"><span class="num">${todayPts}</span><span class="l">Today</span></div>
+      <div class="you-stat"><span class="num">${tasksAll}</span><span class="l">Tasks logged</span></div>
+    </div>
+    <div class="panel">
+      <span class="label">Last ${Math.min(8, knownWeeks().length)} weeks</span>
+      <div style="margin-top:8px">${sparklineSVG(S.pid, 8)}</div>
+    </div>`;
+}
+function viewYouAchievements() {
+  const me = S.members[S.pid] || {};
+  const earned = earnedAchievements(S.pid);
+  return `<span class="label">Trophy wall</span>
+    <div class="you-rows" style="margin:8px 0 20px">
+      ${achievementCounts().map((r) => `<div class="list-row">
+        ${av(r.m, 28)}
+        <div class="fx"><b>${nm(r.m)}</b>${r.id === S.pid ? ' <span class="hint" style="margin:0">you</span>' : ""}
+          <div style="margin-top:3px">${r.earned.length ? r.earned.slice(0, 6).map((a) => `<span class="spip tier-${a.tier}" title="${esc(a.name)}" style="margin-right:3px">🏅</span>`).join("") : `<span class="hint" style="margin:0">no badges yet</span>`}</div></div>
+        <span class="num" style="font-size:1.1rem;color:var(--gold)">${r.earned.length}</span>
+      </div>`).join("")}
+    </div>
+    <span class="label">Your trophy case (${earned.length}/${ACHIEVEMENTS.length})</span>
+    <div class="you-rows" style="margin-top:8px">
+      ${ACHIEVEMENTS.map((a) => {
+        const got = a.check(S.pid);
+        const equipped = me.equip && me.equip.title === a.id;
+        return `<div class="list-row">
+          <span class="spip tier-${a.tier}" style="${got ? "" : "opacity:.35"}">🏅</span>
+          <div class="fx"><b>${esc(a.name)}</b><div class="hint" style="margin:0">${esc(a.desc)}</div></div>
+          ${got ? `<button class="buy ${equipped ? "on" : "equip"}" style="width:auto" data-act="set-title" data-id="${a.id}">${equipped ? "✓ Title" : "Set as title"}</button>` : `<span class="hint" style="margin:0">locked</span>`}
+        </div>`;
+      }).join("")}
+    </div>`;
+}
+function viewYouObjectives() {
+  const quests = questProgress(S.pid, THIS_WEEK);
+  return `<div class="you-rows">
+    ${quests.map((q) => `<div class="qrow ${q.done ? "done" : ""}">
+      <div class="qtop"><span>${q.done ? "✓ " : ""}${esc(q.label)}</span><span class="qreward">+${q.reward} coins</span></div>
+      <div class="fbar"><i data-w="${Math.round(Math.min(1, q.have / q.need) * 100)}%"></i></div>
+      <div class="hint" style="margin:2px 0 0">${Math.min(q.have, q.need)} / ${q.need}</div>
+    </div>`).join("")}
+  </div>`;
+}
+function viewYouParty() {
+  const members = Object.entries(S.members).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+  const docCount = estimatedDocCount();
+  return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+      <span class="mono" style="font-size:1.5rem;font-weight:700;letter-spacing:.24em;color:var(--accent)">${esc(S.party.code)}</span>
+      <button class="btn ghost sm" data-act="copy-code">Copy code</button>
+    </div>
+    <div class="you-rows" style="margin-bottom:14px">
+      ${members.map(([id, m2]) => `<div class="list-row">${av(m2, 28)}<div class="fx"><b>${nm(m2)}</b>${id === S.pid ? ' <span class="hint" style="margin:0">you</span>' : ""}
+        <div class="hint" style="margin:0">${coins(id)} coins${streakFor(id) >= 3 ? " · 🔥" + streakFor(id) : ""}</div></div>
+        <span class="num" style="font-size:1.2rem;color:var(--accent)">${scoreFor(id, "overall")}</span></div>`).join("")}
+    </div>
+    <p class="hint">~${docCount.toLocaleString()} / 5,000 party records used${docCount > 4500 ? " — getting close, consider ending the season" : ""}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      ${partyMode() === "themed" && S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-regen">Regenerate tasks with AI</button>` : ""}
+      ${S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-punish-gen">Generate punishments with AI</button>` : ""}
+      <button class="btn ghost sm" data-act="open-parties">Switch parties</button>
+      <button class="btn ghost sm" data-act="leave-party">Leave this party</button>
+      ${S.pid === partyOwnerId() && !S.confirmDeleteParty ? `<button class="btn ghost sm" data-act="delete-party">Delete this party</button>` : ""}
+    </div>
+    ${S.pid === partyOwnerId() && S.confirmDeleteParty ? `
+      <div class="alert urgent" style="margin-top:10px"><span class="ai">⚠️</span><div class="at">Permanently delete this party for everyone? Every task, photo, and purchase is gone. This can't be undone.</div></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn ghost sm" data-act="cancel-delete-party" ${S.deletingParty ? "disabled" : ""}>Cancel</button>
+        <button class="btn heat sm" data-act="confirm-delete-party" ${S.deletingParty ? "disabled" : ""}>${S.deletingParty ? "Deleting…" : "Confirm — delete party"}</button>
+      </div>` : ""}`;
+}
+function viewYouSettings() {
+  const me = S.members[S.pid] || {};
+  const nColors = colorsUnlocked(S.pid) ? AV_COLORS.length : 8;
+  const eq = me.equip || {};
+  const ownedFrames = SHOP.frames.filter((f) => owns(S.pid, "frames", f.id));
+  const ownedNames = SHOP.names.filter((f) => owns(S.pid, "names", f.id));
+  const ownedFlair = SHOP.flair.filter((f) => owns(S.pid, "flair", f.id));
+  const ownedBanners = SHOP.banners.filter((f) => owns(S.pid, "banners", f.id));
+  const equipStrip = (kind, list, cur, ren) => list.length ? `<div class="field" style="margin:0 0 10px">
+      <span class="label">${{ frames: "Frame", names: "Name style", flair: "Flair", banners: "Banner" }[kind]}</span>
+      <div class="locker-strip" style="margin-top:6px">
+        <button class="buy ${!cur ? "on" : ""}" style="width:auto" data-act="equip-clear" data-kind="${kind}">None</button>
+        ${list.map((it) => `<button class="buy ${cur === it.id ? "on" : "equip"}" style="width:auto" data-act="equip" data-kind="${kind}" data-id="${it.id}">${ren(it)}</button>`).join("")}
+      </div></div>` : "";
+  return `<label class="field"><span class="label">Display name</span><input type="text" id="pf-name" maxlength="24" value="${esc(me.name)}" /></label>
+    <div class="field"><span class="label">Avatar shape &amp; colour</span>
+      <div class="av-picker">
+        <span class="av-big">${avatarSVG(me.avatarSeed ?? hashStr(me.name), me.avatarColor ?? 0, 72)}</span>
+        <div class="ctrl">
+          <button type="button" class="btn ghost sm" data-act="pf-shuffle">⟳&nbsp; Shuffle shape</button>
+          <div class="chip-row">${AV_COLORS.slice(0, nColors).map((c, i) => `<button type="button" class="chip ${me.avatarColor === i ? "on" : ""}" style="--chip:${c}" data-act="pf-color" data-i="${i}"></button>`).join("")}
+            ${!colorsUnlocked(S.pid) ? `<button type="button" class="chip" style="--chip:#2a3350;color:var(--ink-faint);font-size:.7rem" data-act="you-page" data-you="shop" title="Unlock in shop">＋</button>` : ""}</div>
+        </div>
+      </div>
+    </div>
+    ${equipStrip("frames", ownedFrames, eq.frame, (it) => it.name)}
+    ${equipStrip("names", ownedNames, eq.nameStyle, (it) => it.name)}
+    ${equipStrip("flair", ownedFlair, eq.flair, (it) => it.name)}
+    ${equipStrip("banners", ownedBanners, eq.banner, (it) => it.name)}
+    <div style="display:flex;gap:8px;margin-top:6px;align-items:center">
+      <button class="btn sm" data-act="save-profile">Save name</button>
+      <button class="btn ghost sm" data-act="you-page" data-you="shop">Shop for looks →</button>
+    </div>`;
+}
+function viewYou() {
+  const me = S.members[S.pid] || {};
+  const rows = [
+    ["activity", "My activity"], ["achievements", "Achievements"], ["objectives", "Weekly objectives"],
+    ["shop", "Shop"], ["arsenal", "Arsenal"],
+    ["hallOfFame", "Hall of Fame"], ["party", "Party"], ["settings", "Settings"],
+  ];
+  if (S.youPage) {
+    const label = rows.find((r) => r[0] === S.youPage)?.[1] || "";
+    const body = S.youPage === "shop" ? viewShop()
+      : S.youPage === "arsenal" ? viewArsenal()
+      : S.youPage === "activity" ? viewYouActivity()
+      : S.youPage === "achievements" ? viewYouAchievements()
+      : S.youPage === "objectives" ? viewYouObjectives()
+      : S.youPage === "party" ? viewYouParty()
+      : S.youPage === "settings" ? viewYouSettings()
+      : S.youPage === "hallOfFame" ? hallOfFameSection()
+      : '<div class="empty">Coming up next.</div>';
+    return `<div class="you-subpage">
+      <button class="back-row" data-act="you-back"><svg viewBox="0 0 24 24">${NAV_ICONS.back}</svg>Back</button>
+      <h2>${esc(label)}</h2>
+      ${body}
+    </div>`;
+  }
+  return `<section class="you-header" data-act="you-page" data-you="settings">
+      ${playerCard(S.pid, "big")}
+    </section>
+    <div class="you-rows">${rows.map(([id, label]) => `
+      <button class="you-row" data-act="you-page" data-you="${id}">
+        <span>${esc(label)}</span>
+        <svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg>
+      </button>`).join("")}
+      <button class="you-row" data-act="open-statement">
+        <span>My Receipt</span>
+        <svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg>
+      </button>
+    </div>`;
 }
 
 /* ---------- player card ---------- */
@@ -2429,186 +2603,35 @@ function playerCard(memberId, size) {
    after a party exists today; this is the in-context version of the pre-party howItWorksBlock(). */
 function hasSeenWelcome(code) { return localStorage.getItem("rcpt:welcomed:" + code) === "1"; }
 function markWelcomeSeen(code) { localStorage.setItem("rcpt:welcomed:" + code, "1"); }
-function welcomeCard() {
-  return `<section class="block" style="margin-top:14px">
-    <div class="card how-welcome">
-      <span class="eyebrow">Welcome</span>
-      <h2 style="font-size:1.1rem;margin:4px 0 8px">How this party works</h2>
-      <ol style="padding-left:18px;margin:0;font-size:0.88rem;color:var(--ink-2)">
-        <li style="margin-bottom:6px">Log a task with a <b>photo as proof</b> — required every time.</li>
-        <li style="margin-bottom:6px">The board resets weekly. <b>Lowest scorer gets a punishment</b> the party votes on.</li>
-        <li>Anything that looks faked can be <b>voided</b> by the party's creator.</li>
-      </ol>
-      <button class="btn sm" style="margin-top:12px" data-act="dismiss-welcome">Got it →</button>
-    </div>
-  </section>`;
-}
-/* ---------- HQ ---------- */
+/* ---------- Home: content first — a compact notice strip (if anything needs attention), then
+   the feed. Everything that used to clutter this screen (profile stats, quests, trophy wall,
+   customize, party settings) now lives in You. ---------- */
 function viewHQ() {
-  markSeen(S.party.code); // rendering HQ means the viewer is actually looking at it — clears the badge
+  markSeen(S.party.code); // rendering Home means the viewer is actually looking at it — clears the badge
+  if (!hasSeenWelcome(S.party.code) && !S.modal) S.modal = { type: "welcome" };
   const me = S.members[S.pid] || {};
-  const rowsAll = ranked("overall");
-  const rk = rowsAll.find((x) => x.id === S.pid);
-  const st = streakFor(S.pid);
   const bal = coins(S.pid);
-  const todayPts = S.log.filter((e) => e.memberId === S.pid && dayKey(e.ts) === dayKey(now()) && !isVoid(e.id)).reduce((s, e) => s + (e.points || 0), 0);
-  const tasksAll = S.log.filter((e) => e.memberId === S.pid && !isVoid(e.id)).length;
 
-  // alerts
-  const alerts = [];
+  const notices = [];
   const av0 = activeVote();
-  if (av0 && voteNeedsMe()) alerts.push(`<div class="alert urgent"><span class="ai">🗳️</span><div class="at"><b>${av0.v.phase === "nominate" ? "Nominate a punishment" : "Cast your ballot"}</b> for ${esc(av0.v.targetName)} — the vote's waiting on you</div><button class="btn heat sm" data-act="tab" data-tab="standings">Go</button></div>`);
-  else if (av0) alerts.push(`<div class="alert"><span class="ai">🗳️</span><div class="at">Vote in progress for <b>${esc(av0.v.targetName)}</b></div><button class="btn ghost sm" data-act="tab" data-tab="standings">View</button></div>`);
-  if (me.handicap && me.handicap.until > now()) alerts.push(`<div class="alert urgent"><span class="ai">🎯</span><div class="at"><b>${esc(me.handicap.byName)}</b> handicapped you — next task worth ${Math.round((me.handicap.pct ?? 0.5) * 100)}% for ${hoursLeft(me.handicap.until)}</div></div>`);
-  if (me.pendingDouble || me.pendingTriple) alerts.push(`<div class="alert gain"><span class="ai">✦</span><div class="at"><b>${me.pendingTriple ? "3×" : "2×"} charge ready</b> — it fires on your next logged task</div><button class="btn sm" data-act="tab" data-tab="log">Log</button></div>`);
+  if (av0 && voteNeedsMe()) notices.push({ text: `<b>${av0.v.phase === "nominate" ? "Nominate a punishment" : "Cast your ballot"}</b> for ${esc(av0.v.targetName)}`, tab: "vote", cta: "Vote", urgent: true });
+  if (me.handicap && me.handicap.until > now()) notices.push({ text: `<b>${esc(me.handicap.byName)}</b> handicapped you — next task worth ${Math.round((me.handicap.pct ?? 0.5) * 100)}% for ${hoursLeft(me.handicap.until)}`, urgent: true });
+  if (me.pendingDouble || me.pendingTriple) notices.push({ text: `<b>${me.pendingTriple ? "3×" : "2×"} charge ready</b> on your next task`, tab: "log", cta: "Log" });
   SHOP.upgrades.forEach((u) => {
     const lvl = upgradeLevel(S.pid, u.id);
-    if (lvl < u.levels.length && bal >= u.levels[lvl].cost) alerts.push(`<div class="alert gain"><span class="ai">▲</span><div class="at">You can afford <b>${esc(u.name)}</b> Lv ${lvl + 1} (${u.levels[lvl].val})</div><button class="btn ghost sm" data-act="tab" data-tab="arsenal">Arsenal</button></div>`);
+    if (lvl < u.levels.length && bal >= u.levels[lvl].cost) notices.push({ text: `You can afford <b>${esc(u.name)}</b> Lv ${lvl + 1}`, you: "arsenal", cta: "Arsenal" });
   });
 
-  const pulse = combinedFeed(15);
+  const pulse = combinedFeed(30);
   const pulseHtml = pulse.map((item) => renderFeedItem(item, { isNew: item.t === "task" && !_seenFeedIds.has(item.data.id) })).join("");
   pulse.forEach((item) => { if (item.t === "task") _seenFeedIds.add(item.data.id); });
-  const members = Object.entries(S.members).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
-  const nColors = colorsUnlocked(S.pid) ? AV_COLORS.length : 8;
-  const eq = me.equip || {};
-  const ownedFrames = SHOP.frames.filter((f) => owns(S.pid, "frames", f.id));
-  const ownedNames = SHOP.names.filter((f) => owns(S.pid, "names", f.id));
-  const ownedFlair = SHOP.flair.filter((f) => owns(S.pid, "flair", f.id));
-  const ownedBanners = SHOP.banners.filter((f) => owns(S.pid, "banners", f.id));
-  const equipStrip = (kind, list, cur, ren) => list.length ? `<div class="field" style="margin:0 0 10px">
-      <span class="label">${{ frames: "Frame", names: "Name style", flair: "Flair", banners: "Banner" }[kind]}</span>
-      <div class="locker-strip" style="margin-top:6px">
-        <button class="buy ${!cur ? "on" : ""}" style="width:auto" data-act="equip-clear" data-kind="${kind}">None</button>
-        ${list.map((it) => `<button class="buy ${cur === it.id ? "on" : "equip"}" style="width:auto" data-act="equip" data-kind="${kind}" data-id="${it.id}">${ren(it)}</button>`).join("")}
-      </div></div>` : "";
-
-  const quests = questProgress(S.pid, THIS_WEEK);
-  const earned = earnedAchievements(S.pid);
-  const docCount = estimatedDocCount();
 
   return `
-    ${hasSeenWelcome(S.party.code) ? "" : welcomeCard()}
-    <section class="block" style="margin-top:14px" data-tilt>
-      ${playerCard(S.pid, "big")}
-    </section>
-    <section class="block">
-      <div class="vitals">
-        <div class="vital"><div class="v">${rk ? "#" + rk.rank : "—"}</div><div class="l">Rank</div></div>
-        <div class="vital"><div class="v heat">${st}${st >= 3 ? "🔥" : ""}</div><div class="l">Streak</div></div>
-        <div class="vital"><div class="v gain" data-count="${todayPts}">${todayPts}</div><div class="l">Today</div></div>
-        <div class="vital"><div class="v" data-count="${tasksAll}">${tasksAll}</div><div class="l">Tasks</div></div>
-        <div class="vital"><div class="v gold" data-count="${bal}">${bal}</div><div class="l">Coins</div></div>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-        <button class="btn" style="flex:1;min-width:160px" data-act="tab" data-tab="log">＋ Log a task</button>
-        <button class="btn ghost sm" data-act="tab" data-tab="standings">Standings</button>
-        <button class="btn ghost sm" data-act="tab" data-tab="arsenal">Arsenal</button>
-      </div>
-    </section>
-    ${alerts.length ? `<section class="block"><span class="label">Needs your attention</span>${alerts.join("")}</section>` : ""}
-    <section class="block">
-      <div class="head" style="margin-bottom:8px"><span class="label">Party pulse</span><button class="btn ghost sm" data-act="open-statement">Print my week →</button></div>
-      ${pulseHtml || '<div class="empty card">Nothing logged yet — be the first.</div>'}
-      ${pulse.length ? `<button class="btn ghost sm wide" data-act="tab" data-tab="standings" style="margin-top:4px">See all activity →</button>` : ""}
-    </section>
-    <section class="block">
-      <div class="panel">
-        <span class="label">Last ${Math.min(8, knownWeeks().length)} weeks</span>
-        <div style="margin-top:8px">${sparklineSVG(S.pid, 8)}</div>
-      </div>
-    </section>
-    <section class="block">
-      <span class="label">This week's objectives</span>
-      <div class="card" style="margin-top:8px">
-        ${quests.map((q) => `<div class="qrow ${q.done ? "done" : ""}">
-          <div class="qtop"><span>${q.done ? "✓ " : ""}${esc(q.label)}</span><span class="qreward">+${q.reward} coins</span></div>
-          <div class="fbar"><i data-w="${Math.round(Math.min(1, q.have / q.need) * 100)}%"></i></div>
-          <div class="hint" style="margin:2px 0 0">${Math.min(q.have, q.need)} / ${q.need}</div>
-        </div>`).join("")}
-      </div>
-    </section>
-    <section class="block">
-      <span class="label">Trophy wall</span>
-      <div class="card" style="margin-top:8px">
-        ${achievementCounts().map((r) => `<div class="list-row">
-          ${av(r.m, 28)}
-          <div class="fx"><b>${nm(r.m)}</b>${r.id === S.pid ? ' <span class="hint" style="margin:0">you</span>' : ""}
-            <div style="margin-top:3px">${r.earned.length ? r.earned.slice(0, 6).map((a) => `<span class="spip tier-${a.tier}" title="${esc(a.name)}" style="margin-right:3px">🏅</span>`).join("") : `<span class="hint" style="margin:0">no badges yet</span>`}</div></div>
-          <span class="num" style="font-size:1.1rem;color:var(--gold)">${r.earned.length}</span>
-        </div>`).join("")}
-      </div>
-    </section>
-    <section class="block">
-      <span class="label">Customise</span>
-      <div class="card" style="margin-top:8px">
-        <label class="field"><span class="label">Display name</span><input type="text" id="pf-name" maxlength="24" value="${esc(me.name)}" /></label>
-        <div class="field"><span class="label">Avatar shape &amp; colour</span>
-          <div class="av-picker">
-            <span class="av-big">${avatarSVG(me.avatarSeed ?? hashStr(me.name), me.avatarColor ?? 0, 72)}</span>
-            <div class="ctrl">
-              <button type="button" class="btn ghost sm" data-act="pf-shuffle">⟳&nbsp; Shuffle shape</button>
-              <div class="chip-row">${AV_COLORS.slice(0, nColors).map((c, i) => `<button type="button" class="chip ${me.avatarColor === i ? "on" : ""}" style="--chip:${c}" data-act="pf-color" data-i="${i}"></button>`).join("")}
-                ${!colorsUnlocked(S.pid) ? `<button type="button" class="chip" style="--chip:#2a3350;color:var(--ink-3);font-size:.7rem" data-act="tab" data-tab="shop" title="Unlock in shop">＋</button>` : ""}</div>
-            </div>
-          </div>
-        </div>
-        ${equipStrip("frames", ownedFrames, eq.frame, (it) => it.name)}
-        ${equipStrip("names", ownedNames, eq.nameStyle, (it) => it.name)}
-        ${equipStrip("flair", ownedFlair, eq.flair, (it) => it.name)}
-        ${equipStrip("banners", ownedBanners, eq.banner, (it) => it.name)}
-        <div style="display:flex;gap:8px;margin-top:6px;align-items:center">
-          <button class="btn sm" data-act="save-profile">Save name</button>
-          <button class="btn ghost sm" data-act="tab" data-tab="shop">Shop for looks →</button>
-        </div>
-      </div>
-    </section>
-    <section class="block">
-      <details>
-        <summary class="label">Trophy case (${earned.length}/${ACHIEVEMENTS.length})</summary>
-        <div class="card" style="margin-top:8px">
-          ${ACHIEVEMENTS.map((a) => {
-            const got = a.check(S.pid);
-            const equipped = me.equip && me.equip.title === a.id;
-            return `<div class="list-row">
-              <span class="spip tier-${a.tier}" style="${got ? "" : "opacity:.35"}">🏅</span>
-              <div class="fx"><b>${esc(a.name)}</b><div class="hint" style="margin:0">${esc(a.desc)}</div></div>
-              ${got ? `<button class="buy ${equipped ? "on" : "equip"}" style="width:auto" data-act="set-title" data-id="${a.id}">${equipped ? "✓ Title" : "Set as title"}</button>` : `<span class="hint" style="margin:0">locked</span>`}
-            </div>`;
-          }).join("")}
-        </div>
-      </details>
-    </section>
-    <section class="block">
-      <details>
-        <summary class="label">Party &amp; invite</summary>
-        <div class="card" style="margin-top:8px">
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <span class="mono" style="font-size:1.7rem;font-weight:700;letter-spacing:.28em;color:var(--volt)">${esc(S.party.code)}</span>
-            <button class="btn ghost sm" data-act="copy-code">Copy code</button>
-          </div>
-          <div class="rule"></div>
-          ${members.map(([id, m2]) => `<div class="list-row">${av(m2, 28)}<div class="fx"><b>${nm(m2)}</b>${id === S.pid ? ' <span class="hint" style="margin:0">you</span>' : ""}
-            <div class="hint" style="margin:0">${coins(id)} coins${streakFor(id) >= 3 ? " · 🔥" + streakFor(id) : ""}</div></div>
-            <span class="num" style="font-size:1.2rem;color:var(--volt)">${scoreFor(id, "overall")}</span></div>`).join("")}
-          <div class="rule"></div>
-          <p class="hint">~${docCount.toLocaleString()} / 5,000 party records used${docCount > 4500 ? " — getting close, consider ending the season" : ""}</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            ${partyMode() === "themed" && S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-regen">Regenerate tasks with AI</button>` : ""}
-            ${S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-punish-gen">Generate punishments with AI</button>` : ""}
-            <button class="btn ghost sm" data-act="open-parties">Switch parties</button>
-            <button class="btn ghost sm" data-act="leave-party">Leave this party</button>
-            ${S.pid === partyOwnerId() && !S.confirmDeleteParty ? `<button class="btn ghost sm" data-act="delete-party">Delete this party</button>` : ""}
-          </div>
-          ${S.pid === partyOwnerId() && S.confirmDeleteParty ? `
-            <div class="alert urgent" style="margin-top:10px"><span class="ai">⚠️</span><div class="at">Permanently delete this party for everyone? Every task, photo, and purchase is gone. This can't be undone.</div></div>
-            <div style="display:flex;gap:8px;margin-top:8px">
-              <button class="btn ghost sm" data-act="cancel-delete-party" ${S.deletingParty ? "disabled" : ""}>Cancel</button>
-              <button class="btn heat sm" data-act="confirm-delete-party" ${S.deletingParty ? "disabled" : ""}>${S.deletingParty ? "Deleting…" : "Confirm — delete party"}</button>
-            </div>` : ""}
-        </div>
-      </details>
-    </section>`;
+    ${notices.length ? `<div class="notices">${notices.map((n) => `<div class="notice${n.urgent ? " urgent" : ""}">
+      <span>${n.text}</span>
+      ${n.tab ? `<button class="notice-go" data-act="tab" data-tab="${n.tab}">${n.cta}</button>` : n.you ? `<button class="notice-go" data-act="you-page" data-you="${n.you}">${n.cta}</button>` : ""}
+    </div>`).join("")}</div>` : ""}
+    ${pulseHtml || `<div class="empty-feed">Nothing logged yet — be the first.</div>`}`;
 }
 /* The one shared "post card" for every scrollable feed in the app — HQ's homepage preview and
    Standings→Activity's full scroll both render through this, so browsing anyone's tasks anywhere
@@ -2853,6 +2876,7 @@ function hallOfFameSection() {
           ${awardRow("Biggest spender", preview.awards.biggestSpender, "n")}
           ${!preview.awards.champion ? '<div class="empty">Nobody has scored this season yet.</div>' : ""}
         </div>
+        ${S.pid === partyOwnerId() ? `
         <div class="rule"></div>
         <label class="field" style="margin-bottom:8px"><span class="label">Season name (optional)</span><input type="text" id="season-name" maxlength="40" placeholder="Autumn Grind" /></label>
         ${S.confirmEndSeason
@@ -2860,6 +2884,7 @@ function hallOfFameSection() {
              <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost sm" data-act="cancel-end-season">Cancel</button><button class="btn heat sm" data-act="end-season">Confirm — end season</button></div>`
           : `<button class="btn ghost sm" data-act="confirm-end-season">End season & archive →</button>`}
         <p class="hint">Snapshots the standings into history below. Doesn't delete anything — every task and photo stays in the party record.</p>
+        ` : `<p class="hint" style="margin-top:8px">Only ${nm(S.members[partyOwnerId()] || {})} (party leader) can end the season.</p>`}
       </div>
       ${seasons.length ? `<div class="card" style="margin-top:8px"><span class="label">Past seasons</span><div style="margin-top:6px">
         ${seasons.map((s) => `<div class="list-row"><span class="pill gold">S${s.number}</span><div class="fx"><b>${esc(s.name)}</b>
@@ -3221,6 +3246,21 @@ function renderModal() {
       </div>
     </div>`;
   }
+  if (m.type === "welcome") {
+    return `<div class="scrim" data-act="scrim">
+      <div class="sheet" style="max-width:420px">
+        <div class="card">
+          <h2 style="font-size:1.2rem;margin-bottom:10px">How this party works</h2>
+          <ol style="padding-left:18px;margin:0;font-size:0.92rem;color:var(--ink-dim);line-height:1.5">
+            <li style="margin-bottom:8px">Log a task with a <b style="color:var(--ink)">photo as proof</b> — required every time.</li>
+            <li style="margin-bottom:8px">The board resets weekly. <b style="color:var(--ink)">Lowest scorer gets a punishment</b> the party votes on.</li>
+            <li>Anything that looks faked can be <b style="color:var(--ink)">voided</b> by the party's creator.</li>
+          </ol>
+          <button class="btn wide" style="margin-top:16px" data-act="dismiss-welcome">Got it</button>
+        </div>
+      </div>
+    </div>`;
+  }
   if (m.type === "punish-gen") {
     const list = S.punGen.items || [];
     const err = S.punGen.status === "error" ? aiErrorCopy(S.punGen.error, "punishments") : null;
@@ -3411,7 +3451,7 @@ document.addEventListener("click", async (e) => {
     if (d.mode === "personal") { await finishCreate(); return; }
     S.onbStep = "theme"; renderOnboard(); return;
   }
-  if (a === "dismiss-welcome") { markWelcomeSeen(S.party.code); render(); return; }
+  if (a === "dismiss-welcome") { markWelcomeSeen(S.party.code); S.modal = null; render(); return; }
   if (a === "pick-task-count") {
     const ta = $("#f-theme");
     if (ta) S.onbDraft.theme = ta.value; // capture in-progress typing before this re-render
@@ -3520,7 +3560,20 @@ document.addEventListener("click", async (e) => {
     enterParty(code); return;
   }
 
-  if (a === "tab") { S.tab = d.tab; S.anim = true; render(); scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (a === "tab") {
+    // Redirect map: old deep-links still pass the pre-rebuild tab names (hq/log/shop/arsenal) —
+    // this is the one place that translates them into the new 4-destination IA so every existing
+    // "jump to X" call site (alerts, shortcut buttons) keeps working without being rewritten.
+    const YOU_PAGES = { shop: "shop", arsenal: "arsenal" };
+    // "log" stays a real (if temporary) top-level S.tab value until Phase 2 replaces it with the
+    // create sheet — keeps task-logging fully functional during the rebuild instead of going dead.
+    const dest = d.tab === "hq" ? "home" : d.tab;
+    if (dest in YOU_PAGES) { S.tab = "you"; S.youPage = YOU_PAGES[dest]; }
+    else { S.tab = dest; }
+    S.anim = true; render(); scrollTo({ top: 0, behavior: "smooth" }); return;
+  }
+  if (a === "you-page") { S.youPage = d.you; render(); scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (a === "you-back") { S.youPage = null; render(); return; }
   if (a === "act-filter") { S.actFilter = d.f; render(); return; }
   if (a === "board-view") { S.boardView = d.v; S.anim = true; render(); return; }
   if (a === "log-cat") { S.logCat = d.c; render(); return; }
