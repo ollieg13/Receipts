@@ -555,46 +555,44 @@
   .module-row b { color: var(--ink); font-family: "JetBrains Mono", monospace; }
 
   /* ---------------- vote box ---------------- */
-  .votebox { border: 1px solid var(--edge); border-radius: var(--r); overflow: hidden; background: var(--surface); }
-  .votebox .vh { padding: 12px 15px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--edge); background: rgba(224,98,112,0.06); }
-  .votebox .vh .lbl { font-family: "Anton", sans-serif; letter-spacing: 0.04em; color: var(--heat); font-size: 0.95rem; }
+  .votebox { border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-ds); }
+  .votebox .vh { padding: 12px 15px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); }
+  .votebox .vh .lbl { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.95rem; color: var(--ink); }
+  .votebox.urgent .vh .lbl { color: var(--danger); }
   .votebox .vbody { padding: 15px; }
   .target { display: flex; align-items: center; gap: 12px; margin-bottom: 13px; }
   .target .nm { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 1.05rem; }
-  .target .nm small { display: block; font-family: "JetBrains Mono", monospace; font-weight: 400; font-size: 0.66rem; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
-  .phase-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 4px 0 8px; }
-  .phase-label .eyebrow { color: var(--volt); }
+  .target .nm small { display: block; font-family: "JetBrains Mono", monospace; font-weight: 400; font-size: 0.66rem; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+  .phase-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 4px 0 8px; font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 0.9rem; }
   .voter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .vchip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px; border: 1px solid var(--edge); border-radius: 999px; font-family: "JetBrains Mono", monospace; font-size: 0.66rem; color: var(--ink-3); background: rgba(5,8,16,0.4); }
+  .vchip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px; border: 1px solid var(--line); border-radius: 999px; font-family: "JetBrains Mono", monospace; font-size: 0.66rem; color: var(--ink-faint); background: none; }
   .vchip .av { width: 18px; height: 18px; }
-  .vchip.done { color: var(--gain); border-color: rgba(79,201,138,0.4); background: rgba(79,201,138,0.08); }
+  .vchip.done { color: var(--success); border-color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); }
   .slate { display: flex; flex-direction: column; gap: 7px; margin: 8px 0 13px; }
-  .slate-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; text-align: left; background: var(--surface-2); border: 1px solid var(--edge); border-radius: var(--r-sm); padding: 11px 13px; color: var(--ink); transition: border-color 0.15s, background 0.15s; }
-  .slate-row:hover { border-color: var(--edge-hi); }
-  .slate-row.picked { border-color: var(--volt); background: rgba(111,163,224,0.1); }
-  .slate-row .tk { color: var(--ink-3); font-size: 1rem; }
-  .slate-row.picked .tk { color: var(--volt); }
+  .slate-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; text-align: left; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 11px 13px; color: var(--ink); transition: border-color 0.15s, background 0.15s; }
+  .slate-row:hover { border-color: var(--line-strong); }
+  .slate-row.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .slate-row .tk { color: var(--ink-faint); font-size: 1rem; }
+  .slate-row.picked .tk { color: var(--accent); }
   .slate-row .st { flex: 1; min-width: 140px; font-size: 0.9rem; }
-  .slate-row .ct { font-family: "Anton", sans-serif; font-size: 0.95rem; color: var(--ink-2); }
-  .slate-row .sbar { flex-basis: 100%; height: 5px; border-radius: 3px; background: rgba(5,8,16,0.7); overflow: hidden; }
-  .slate-row .sbar > i { display: block; height: 100%; background: var(--g-heat); border-radius: 3px; width: 0; transition: width 0.7s cubic-bezier(.2,.8,.2,1); }
-  .verdict { background: var(--surface-2); border-left: 3px solid var(--heat); padding: 13px 15px; border-radius: 6px; font-size: 1rem; }
-  .verdict .eyebrow { display: block; margin-bottom: 3px; }
+  .slate-row .ct { font-family: "Anton", sans-serif; font-size: 0.95rem; color: var(--ink-dim); }
+  .slate-row .sbar { flex-basis: 100%; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .slate-row .sbar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; width: 0; transition: width 0.7s cubic-bezier(.2,.8,.2,1); }
+  .verdict { background: var(--surface-raised); border-left: 3px solid var(--danger); padding: 13px 15px; border-radius: 6px; font-size: 1rem; }
   .vote-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-  .nom-form { background: var(--surface-2); border: 1px solid var(--edge); border-radius: var(--r-sm); padding: 13px; margin: 10px 0; display: flex; flex-direction: column; gap: 9px; }
-  .or-line { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-family: "JetBrains Mono", monospace; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; }
-  .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--edge); }
+  .nom-form { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 13px; margin: 10px 0; display: flex; flex-direction: column; gap: 9px; }
+  .or-line { display: flex; align-items: center; gap: 10px; color: var(--ink-faint); font-family: "JetBrains Mono", monospace; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   .nom-list { margin: 10px 0; display: flex; flex-direction: column; gap: 5px; }
-  .nom-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; background: var(--surface-2); border: 1px solid var(--edge); border-radius: 7px; font-size: 0.88rem; }
+  .nom-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 7px; font-size: 0.88rem; }
   .results { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-  .res-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: center; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--edge); background: var(--surface-2); font-size: 0.86rem; }
-  .res-row.win { border-color: var(--heat); background: rgba(224,98,112,0.1); }
+  .res-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: center; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface-raised); font-size: 0.86rem; }
+  .res-row.win { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
   .res-row .ct { font-family: "Anton", sans-serif; }
-  .res-row .sbar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(5,8,16,0.7); overflow: hidden; }
-  .res-row .sbar > i { display: block; height: 100%; width: 0; background: var(--ink-3); transition: width 0.7s ease; }
-  .res-row.win .sbar > i { background: var(--g-heat); }
-  .appeal { margin-top: 12px; background: var(--surface-2); border-left: 3px solid var(--surge); padding: 11px 14px; border-radius: 6px; font-size: 0.92rem; font-style: italic; }
-  .appeal .eyebrow { display: block; margin-bottom: 3px; font-style: normal; }
+  .res-row .sbar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .res-row .sbar > i { display: block; height: 100%; width: 0; background: var(--ink-faint); transition: width 0.7s ease; }
+  .res-row.win .sbar > i { background: var(--danger); }
+  .appeal { margin-top: 12px; background: var(--surface-raised); border-left: 3px solid var(--accent); padding: 11px 14px; border-radius: 6px; font-size: 0.92rem; font-style: italic; }
   .pool-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--edge); }
   .pool-row:last-of-type { border-bottom: none; }
   .pool-row .tx { flex: 1; font-size: 0.9rem; }
@@ -696,8 +694,8 @@
   .section-head h2{ font-size:1.4rem; }
   .label{ font-family:"Bricolage Grotesque",sans-serif; font-weight:700; text-transform:uppercase; letter-spacing:0.12em; font-size:0.64rem; color:var(--ink-3); }
   .pill{ display:inline-flex; align-items:center; gap:5px; font-family:"JetBrains Mono",monospace; font-size:0.62rem; padding:3px 9px; border-radius:999px; border:1px solid var(--edge-hi); color:var(--ink-2); text-transform:uppercase; letter-spacing:0.05em; }
-  .pill.void{ color:var(--heat); border-color:rgba(224,98,112,0.4); background:rgba(224,98,112,0.09); }
-  .pill.gain{ color:var(--gain); border-color:rgba(79,201,138,0.4); background:rgba(79,201,138,0.08); }
+  .pill.void{ color:var(--danger); border-color:var(--danger); background:color-mix(in srgb, var(--danger) 10%, transparent); }
+  .pill.gain{ color:var(--success); border-color:var(--success); background:color-mix(in srgb, var(--success) 10%, transparent); }
   .btn.danger{ background:var(--g-heat); color:#2a0910; box-shadow:0 6px 16px -6px rgba(0,0,0,0.55); }
   .si-cost,.cost{ display:inline-flex; align-items:center; gap:4px; font-family:"JetBrains Mono",monospace; font-weight:700; font-size:0.8rem; color:var(--gold); }
   .si-cost .cn{ width:12px; height:12px; border-radius:50%; background:radial-gradient(circle at 34% 30%,#fff2cf,#eaa233); }
@@ -2789,7 +2787,7 @@ function viewVote() {
   const showP = activeVote() ? activeVote().k : THIS_WEEK;
   return `
     <section class="block" style="margin-top:14px">
-      <div class="head"><div><span class="eyebrow">Accountability</span><h2>Vote</h2></div></div>
+      <div class="head"><h2>Vote</h2></div>
       ${voteBox(showP)}
       ${showP === THIS_WEEK && S.punishments["overall"] ? `<div style="margin-top:12px">${voteBox("overall")}</div>` : ""}
       ${punishSection()}
@@ -3015,7 +3013,7 @@ function voteBox(period) {
     const nomIds = Object.keys(v.nominations || {});
     const pool = S.party.punishmentPool || [];
     body = `<div class="target">${av(v, 40)}<div class="nm">${esc(v.targetName)}<small>vote opened by ${esc(v.openedBy)}${v.round > 1 ? " · round " + v.round : ""}</small></div></div>
-      <div class="phase-label"><span class="eyebrow">Step 1 · Nominate</span><span class="hint" style="margin:0">${nomIds.length}/${mc} in</span></div>
+      <div class="phase-label"><span>Nominate</span><span class="hint" style="margin:0">${nomIds.length}/${mc} in</span></div>
       ${memberChips(nomIds, v.targetId)}
       <div class="nom-form">
         <span class="label">Your nomination</span>
@@ -3045,7 +3043,7 @@ function voteBox(period) {
     const sealed = !allVoted(v);
     const mx = Math.max(1, ...opts.map((o) => counts[o.key]));
     body = `<div class="target">${av(v, 40)}<div class="nm">${esc(v.targetName)}<small>${v.runoff ? "runoff — top options only" : "sealed approval vote"}</small></div></div>
-      <div class="phase-label"><span class="eyebrow">Step 2 · ${v.runoff ? "Runoff" : "Approve"}</span><span class="hint" style="margin:0">${votedIds.length}/${mc} voted</span></div>
+      <div class="phase-label"><span>${v.runoff ? "Runoff" : "Approve"}</span><span class="hint" style="margin:0">${votedIds.length}/${mc} voted</span></div>
       ${memberChips(votedIds, v.targetId)}
       <p class="hint" style="margin:8px 0">Tick every punishment you'd accept. Results hidden until everyone's in.</p>
       <div class="slate">${opts.map((o) => {
@@ -3070,20 +3068,21 @@ function voteBox(period) {
     const mx = Math.max(1, ...opts.map((o) => res[o.key] || 0));
     const iAmTarget = v.targetId === S.pid;
     body = `<div class="target">${av(v, 40)}<div class="nm">${esc(v.targetName)}<small>decided ${ago(v.decidedAt || Date.now())}${v.runoff ? " · after a runoff" : ""}</small></div></div>
-      <div class="verdict"><span class="eyebrow">The punishment</span>${esc(v.winner ? v.winner.text : "")}<div class="hint" style="margin-top:3px">${v.winner ? v.winner.count + " of " + mc + " approved" : ""}</div></div>
-      <div class="results"><span class="eyebrow">Full result</span>
+      <div class="verdict"><span class="label">The punishment</span>${esc(v.winner ? v.winner.text : "")}<div class="hint" style="margin-top:3px">${v.winner ? v.winner.count + " of " + mc + " approved" : ""}</div></div>
+      <div class="results"><span class="label">Full result</span>
         ${opts.map((o) => `<div class="res-row ${v.winner && o.key === v.winner.key ? "win" : ""}">
           <span class="st">${esc(o.text)}</span><span class="ct">${res[o.key] || 0}</span>
           <span class="sbar"><i data-w="${Math.round(((res[o.key] || 0) / mx) * 100)}%"></i></span></div>`).join("")}</div>
-      ${v.appeal ? `<div class="appeal"><span class="eyebrow">${esc(v.appeal.by)}'s appeal</span>“${esc(v.appeal.text)}”</div>` : ""}
-      ${iAmTarget && !v.appeal ? `<div class="nom-form" style="margin-top:12px"><span class="label">Say your piece <span style="color:var(--ink-3)">(one appeal, not binding)</span></span>
+      ${v.appeal ? `<div class="appeal"><span class="label">${esc(v.appeal.by)}'s appeal</span>“${esc(v.appeal.text)}”</div>` : ""}
+      ${iAmTarget && !v.appeal ? `<div class="nom-form" style="margin-top:12px"><span class="label">Say your piece <span style="color:var(--ink-faint)">(one appeal, not binding)</span></span>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="appeal-${period}" maxlength="240" placeholder="Plead your case…" style="flex:1 1 200px" />
         <button class="btn sm" data-act="post-appeal" data-period="${period}">Post</button></div></div>` : ""}
       <div class="vote-foot"><span style="flex:1"></span>
         <button class="btn ghost sm" data-act="reopen-vote" data-period="${period}">Re-open</button>
         <button class="btn ghost sm" data-act="cancel-vote" data-period="${period}">Clear</button></div>`;
   }
-  return `<div class="votebox"><div class="vh"><span class="lbl">${title}</span>${pill}</div><div class="vbody">${body}</div></div>`;
+  const urgent = v && (v.phase === "nominate" ? !(v.nominations || {})[S.pid] : v.phase === "vote" ? !(v.ballots || {})[S.pid] : false);
+  return `<div class="votebox${urgent ? " urgent" : ""}"><div class="vh"><span class="lbl">${title}</span>${pill}</div><div class="vbody">${body}</div></div>`;
 }
 
 /* ---------- Shop (cosmetics) ---------- */
