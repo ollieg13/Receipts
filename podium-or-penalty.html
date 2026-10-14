@@ -2352,7 +2352,7 @@ function renderApp() {
             <svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevDown}</svg>
           </button>
           <span style="flex:1"></span>
-          <button class="create-btn" data-act="tab" data-tab="log" aria-label="Log a task">
+          <button class="create-btn" data-act="open-create" aria-label="Log a task">
             <svg viewBox="0 0 24 24">${NAV_ICONS.create}</svg>
           </button>
         </div>
@@ -2376,7 +2376,6 @@ function renderTab() {
   switch (S.tab) {
     case "standings": return viewStandings();
     case "vote": return viewVote();
-    case "log": return viewLog();
     case "shop": return viewShop();
     case "arsenal": return viewArsenal();
     case "you": return viewYou();
@@ -2387,6 +2386,7 @@ function renderTab() {
 function viewYouActivity() {
   const todayPts = S.log.filter((e) => e.memberId === S.pid && dayKey(e.ts) === dayKey(now()) && !isVoid(e.id)).reduce((s, e) => s + (e.points || 0), 0);
   const tasksAll = S.log.filter((e) => e.memberId === S.pid && !isVoid(e.id)).length;
+  const mine = S.log.filter((e) => e.memberId === S.pid && e.weekKey === THIS_WEEK);
   return `<div class="you-stats" style="margin-bottom:16px">
       <div class="you-stat"><span class="num">${todayPts}</span><span class="l">Today</span></div>
       <div class="you-stat"><span class="num">${tasksAll}</span><span class="l">Tasks logged</span></div>
@@ -2394,7 +2394,13 @@ function viewYouActivity() {
     <div class="panel">
       <span class="label">Last ${Math.min(8, knownWeeks().length)} weeks</span>
       <div style="margin-top:8px">${sparklineSVG(S.pid, 8)}</div>
-    </div>`;
+    </div>
+    <span class="label" style="display:block;margin:20px 0 8px">Your week</span>
+    ${mine.length ? `<div class="you-rows">${mine.map((e) => `<div class="list-row">
+        <div class="fx"><b>${esc(e.taskName)}</b> <span class="hint" style="margin:0">· ${ago(e.ts)}${e.photo ? " · 📷" : ""}${e.mods && e.mods.length ? " · " + e.mods.map((x) => ({ handicap: "½", golden: "+25%", double: "2×", triple: "3×", momentum: "▲" }[x])).join(" ") : ""}</span></div>
+        ${isVoid(e.id) ? '<span class="void-stamp">void</span>' : `<span class="num" style="color:var(--success)">+${e.points}</span>`}
+        <button class="flagbtn" data-act="del-entry" data-id="${e.id}">Delete</button>
+      </div>`).join("")}</div>` : '<div class="empty-feed">Nothing logged this week yet.</div>'}`;
 }
 function viewYouAchievements() {
   const me = S.members[S.pid] || {};
@@ -2456,7 +2462,45 @@ function viewYouParty() {
       <div style="display:flex;gap:8px;margin-top:8px">
         <button class="btn ghost sm" data-act="cancel-delete-party" ${S.deletingParty ? "disabled" : ""}>Cancel</button>
         <button class="btn heat sm" data-act="confirm-delete-party" ${S.deletingParty ? "disabled" : ""}>${S.deletingParty ? "Deleting…" : "Confirm — delete party"}</button>
-      </div>` : ""}`;
+      </div>` : ""}
+    <div class="rule"></div>
+    ${viewYouTaskList()}`;
+}
+function viewYouTaskList() {
+  const allTasks = S.party.customTasks || [];
+  const amOwner = S.pid === partyOwnerId();
+  return `<span class="label" style="display:block;margin-bottom:8px">Add a task everyone can log</span>
+    <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:flex-end">
+      <label class="field" style="flex:1 1 170px;margin:0"><span class="label">Task</span><input type="text" id="ct-name" maxlength="48" placeholder="Walk the dog" /></label>
+      <label class="field" style="width:132px;margin:0"><span class="label">Category</span><input type="text" id="ct-cat" maxlength="28" placeholder="Goals" /></label>
+      <label class="field" style="width:78px;margin:0"><span class="label">Points</span><input type="number" id="ct-pts" min="1" max="50" value="10" /></label>
+      ${S.sampleAvailable === false ? "" : `<button type="button" class="btn ghost sm" data-act="suggest-points" title="AI-suggest points for this task">✨ Suggest</button>`}
+      <button class="btn sm" data-act="add-custom">Add</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:flex-end">
+      <label class="field" style="width:124px;margin:0"><span class="label">Frequency cap</span>
+        <select id="ct-freq" data-act="ct-freq-select">
+          <option value="">No limit</option>
+          <option value="day:1">1/day</option>
+          <option value="day:2">2/day</option>
+          <option value="day:3">3/day</option>
+          <option value="week:1">1/week</option>
+          <option value="week:2">2/week</option>
+          <option value="cooldown">Cooldown…</option>
+        </select>
+      </label>
+      <label class="field" id="ct-freq-cd-wrap" style="width:120px;margin:0;display:none"><span class="label">Every</span>
+        <div style="display:flex;gap:4px">
+          <input type="number" id="ct-freq-hours" min="1" max="999" value="2" style="width:56px" />
+          <select id="ct-freq-unit" style="width:58px"><option value="1">hrs</option><option value="24" selected>days</option></select>
+        </div>
+      </label>
+    </div>
+    <span class="label" style="display:block;margin-bottom:8px">The task list (${allTasks.length})</span>
+    ${allTasks.length ? `<div class="you-rows">${allTasks.map((t) => `<div class="list-row"><div class="fx"><b>${esc(t.name)}</b>
+        <span class="hint" style="margin:0">${esc(t.cat || "Goals")} · +${t.points}${t.addedBy ? " · added by " + esc(memberFirstName(t.addedBy)) : ""}</span></div>
+        ${(t.addedBy === S.pid || amOwner) ? `<button class="flagbtn" data-act="del-custom" data-id="${t.id}">Remove</button>` : ""}
+      </div>`).join("")}</div>` : '<div class="empty-feed">No tasks yet — be the first to add something worth doing.</div>'}`;
 }
 function viewYouSettings() {
   const me = S.members[S.pid] || {};
@@ -2894,100 +2938,6 @@ function groupTasksByCategory(tasks) {
 function firstName(n) { return String(n || "").trim().split(/\s+/)[0] || "?"; }
 function memberFirstName(id) { return firstName(S.members[id] && S.members[id].name); }
 
-function viewLog() {
-  const q = S.logQ.toLowerCase().trim();
-  const cat = S.logCat;
-  const allTasks = S.party.customTasks || [];
-  const amOwner = S.pid === partyOwnerId();
-  let groups = groupTasksByCategory(allTasks);
-  if (cat !== "all") groups = groups.filter((g) => g.cat === cat);
-  const filtered = groups.map((g) => ({ cat: g.cat, tasks: g.tasks.filter((t) => !q || t.name.toLowerCase().includes(q) || g.cat.toLowerCase().includes(q)) })).filter((g) => g.tasks.length);
-  const mine = S.log.filter((e) => e.memberId === S.pid && e.weekKey === THIS_WEEK);
-  const wkPts = scoreFor(S.pid, THIS_WEEK);
-  const me = S.members[S.pid] || {};
-  const { mult, mods } = computeMult(me, S.pid);
-  const modName = { handicap: "handicap ½", golden: "golden hour +25%", momentum: "momentum +" + upgradeLevel(S.pid, "momentum") * 4 + "%", double: "2× charge", triple: "3× charge" };
-  const cats = ["all", ...groupTasksByCategory(allTasks).map((g) => g.cat)];
-  const personal = partyMode() === "personal";
-
-  return `
-    <section class="block" style="margin-top:14px">
-      <div class="head"><div><span class="eyebrow">Proof of work</span><h2>Log a task</h2></div>
-        <span class="pill gain">${wkPts} pts this week</span></div>
-      ${mult !== 1 ? `<div class="card" style="padding:12px 14px;margin-bottom:12px;border-color:${mult < 1 ? "rgba(224,98,112,.4)" : "rgba(79,201,138,.4)"}">
-        <span class="label">Next task multiplier</span>
-        <div style="margin-top:3px"><b class="num" style="font-size:1.3rem;color:${mult < 1 ? "var(--heat)" : "var(--gain)"}">×${Math.round(mult * 100) / 100}</b>
-        &nbsp;<span class="hint" style="margin:0">${mods.map((x) => modName[x]).join(" · ")}</span></div></div>` : ""}
-      <div class="card" style="margin-bottom:12px">
-        <span class="label">Add a task everyone can log</span>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:flex-end">
-          <label class="field" style="flex:1 1 170px;margin:0"><span class="label">Task</span><input type="text" id="ct-name" maxlength="48" placeholder="Walk the dog" /></label>
-          <label class="field" style="width:132px;margin:0"><span class="label">Category</span><input type="text" id="ct-cat" maxlength="28" placeholder="Goals" /></label>
-          <label class="field" style="width:78px;margin:0"><span class="label">Points</span><input type="number" id="ct-pts" min="1" max="50" value="10" /></label>
-          ${S.sampleAvailable === false ? "" : `<button type="button" class="btn ghost sm" data-act="suggest-points" title="AI-suggest points for this task">✨ Suggest</button>`}
-          <button class="btn sm" data-act="add-custom">Add</button>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:flex-end">
-          <label class="field" style="width:124px;margin:0"><span class="label">Frequency cap</span>
-            <select id="ct-freq" data-act="ct-freq-select">
-              <option value="">No limit</option>
-              <option value="day:1">1/day</option>
-              <option value="day:2">2/day</option>
-              <option value="day:3">3/day</option>
-              <option value="week:1">1/week</option>
-              <option value="week:2">2/week</option>
-              <option value="cooldown">Cooldown…</option>
-            </select>
-          </label>
-          <label class="field" id="ct-freq-cd-wrap" style="width:120px;margin:0;display:none"><span class="label">Every</span>
-            <div style="display:flex;gap:4px">
-              <input type="number" id="ct-freq-hours" min="1" max="999" value="2" style="width:56px" />
-              <select id="ct-freq-unit" style="width:58px"><option value="1">hrs</option><option value="24" selected>days</option></select>
-            </div>
-          </label>
-        </div>
-      </div>
-      ${allTasks.length ? `
-      <input type="search" id="log-q" placeholder="Search ${allTasks.length} task${allTasks.length === 1 ? "" : "s"}…" value="${esc(S.logQ)}" data-act="log-q" style="margin-bottom:10px" />
-      <div class="cat-rail">${cats.map((c) => `<button class="${cat === c ? "on" : ""}" data-act="log-cat" data-c="${esc(c)}">${c === "all" ? "All" : esc(c)}</button>`).join("")}</div>
-      ${filtered.map((g) => `
-        <div class="cat-h"><h3>${esc(g.cat)}</h3><span class="n">${g.tasks.length}</span><span class="ln"></span></div>
-        <div class="tgrid">${g.tasks.map((t) => {
-          const freq = taskFreq(t);
-          const capped = freqCapReached(S.pid, t);
-          const metaBits = [personal && t.addedBy ? "by " + memberFirstName(t.addedBy) : "", freqBadge(freq)].filter(Boolean);
-          const cappedLabel = freq && freq.type === "week" ? "✓ this week" : freq && freq.type === "cooldown" ? "✓ cooling down" : "✓ today";
-          return `<button class="task${capped ? " done-today" : ""}" data-act="${capped ? "task-capped" : "pick-task"}" data-id="${esc(t.id)}">
-            <span class="tt">${esc(t.name)}${metaBits.length ? `<span class="by">${esc(metaBits.join(" · "))}</span>` : ""}</span>
-            <span class="pv">${capped ? cappedLabel : "+" + t.points}</span>
-          </button>`;
-        }).join("")}</div>
-      `).join("") || '<div class="empty">Nothing matches that.</div>'}
-      ` : `<div class="empty">No tasks yet — be the first to add something worth doing.
-        ${partyMode() === "themed" && amOwner && S.sampleAvailable !== false ? `<div style="margin-top:10px"><button class="btn sm" data-act="open-regen">Generate tasks with AI →</button></div>` : ""}</div>`}
-    </section>
-    <section class="block">
-      <span class="label">Your week</span>
-      <div class="card" style="margin-top:8px">
-        ${mine.length ? mine.map((e) => `<div class="list-row">
-          <div class="fx"><b>${esc(e.taskName)}</b> <span class="hint" style="margin:0">· ${ago(e.ts)}${e.photo ? " · 📷" : ""}${e.mods && e.mods.length ? " · " + e.mods.map((x) => ({ handicap: "½", golden: "+25%", double: "2×", triple: "3×", momentum: "▲" }[x])).join(" ") : ""}</span></div>
-          ${isVoid(e.id) ? '<span class="void-stamp">void</span>' : `<span class="num" style="color:var(--gain)">+${e.points}</span>`}
-          <button class="flagbtn" data-act="del-entry" data-id="${e.id}">Delete</button>
-        </div>`).join("") : '<div class="empty">Nothing logged this week yet.</div>'}
-      </div>
-    </section>
-    ${allTasks.length ? `<section class="block">
-      <details>
-        <summary class="label">Manage the task list (${allTasks.length})</summary>
-        <div class="card" style="margin-top:8px">
-          ${allTasks.map((t) => `<div class="list-row"><div class="fx"><b>${esc(t.name)}</b>
-            <span class="hint" style="margin:0">${esc(t.cat || "Goals")} · +${t.points}${t.addedBy ? " · added by " + esc(memberFirstName(t.addedBy)) : ""}</span></div>
-            ${(t.addedBy === S.pid || amOwner) ? `<button class="flagbtn" data-act="del-custom" data-id="${t.id}">Remove</button>` : ""}
-          </div>`).join("")}
-        </div>
-      </details>
-    </section>` : ""}`;
-}
 /* ---------- vote box + member chips (unchanged logic) ---------- */
 function memberChips(doneIds, targetId) {
   return `<div class="voter-chips">${Object.entries(S.members).map(([id, m]) => {
@@ -3317,6 +3267,47 @@ function renderModal() {
       </div>
     </div>`;
   }
+  if (m.type === "create") {
+    const q = S.logQ.toLowerCase().trim();
+    const cat = S.logCat;
+    const allTasks = S.party.customTasks || [];
+    const amOwner = S.pid === partyOwnerId();
+    let groups = groupTasksByCategory(allTasks);
+    if (cat !== "all") groups = groups.filter((g) => g.cat === cat);
+    const filtered = groups.map((g) => ({ cat: g.cat, tasks: g.tasks.filter((x) => !q || x.name.toLowerCase().includes(q) || g.cat.toLowerCase().includes(q)) })).filter((g) => g.tasks.length);
+    const me = S.members[S.pid] || {};
+    const { mult, mods } = computeMult(me, S.pid);
+    const modName = { handicap: "handicap ½", golden: "golden hour +25%", momentum: "momentum +" + upgradeLevel(S.pid, "momentum") * 4 + "%", double: "2× charge", triple: "3× charge" };
+    const cats = ["all", ...groupTasksByCategory(allTasks).map((g) => g.cat)];
+    const personal = partyMode() === "personal";
+    return `<div class="scrim" data-act="scrim">
+      <div class="sheet" style="max-width:480px">
+        <div class="card">
+          <div class="head" style="margin-bottom:8px"><h2 style="font-size:1.2rem">Log a task</h2>
+            <button class="iconbtn" data-act="close-modal" aria-label="Close">✕</button></div>
+          ${mult !== 1 ? `<p class="hint" style="margin:-4px 0 10px">Next task: <b style="color:${mult < 1 ? "var(--danger)" : "var(--success)"}">×${Math.round(mult * 100) / 100}</b> — ${mods.map((x) => modName[x]).join(" · ")}</p>` : ""}
+          ${allTasks.length ? `
+          <input type="search" id="log-q" placeholder="Search ${allTasks.length} task${allTasks.length === 1 ? "" : "s"}…" value="${esc(S.logQ)}" data-act="log-q" style="margin-bottom:10px" />
+          <div class="cat-rail">${cats.map((c) => `<button class="${cat === c ? "on" : ""}" data-act="log-cat" data-c="${esc(c)}">${c === "all" ? "All" : esc(c)}</button>`).join("")}</div>
+          <div style="max-height:46vh;overflow-y:auto;margin:0 -2px">${filtered.map((g) => `
+            <div class="cat-h"><h3>${esc(g.cat)}</h3><span class="n">${g.tasks.length}</span><span class="ln"></span></div>
+            <div class="tgrid">${g.tasks.map((x) => {
+              const freq = taskFreq(x);
+              const capped = freqCapReached(S.pid, x);
+              const metaBits = [personal && x.addedBy ? "by " + memberFirstName(x.addedBy) : "", freqBadge(freq)].filter(Boolean);
+              const cappedLabel = freq && freq.type === "week" ? "✓ this week" : freq && freq.type === "cooldown" ? "✓ cooling down" : "✓ today";
+              return `<button class="task${capped ? " done-today" : ""}" data-act="${capped ? "task-capped" : "pick-task"}" data-id="${esc(x.id)}">
+                <span class="tt">${esc(x.name)}${metaBits.length ? `<span class="by">${esc(metaBits.join(" · "))}</span>` : ""}</span>
+                <span class="pv">${capped ? cappedLabel : "+" + x.points}</span>
+              </button>`;
+            }).join("")}</div>
+          `).join("") || '<div class="empty">Nothing matches that.</div>'}</div>
+          ` : `<div class="empty">No tasks yet — be the first to add something worth doing.
+            ${partyMode() === "themed" && amOwner && S.sampleAvailable !== false ? `<div style="margin-top:10px"><button class="btn sm" data-act="open-regen">Generate tasks with AI →</button></div>` : `<div style="margin-top:10px"><button class="btn ghost sm" data-act="goto-party-tasks">Add a task in Party →</button></div>`}</div>`}
+        </div>
+      </div>
+    </div>`;
+  }
   if (m.type !== "log") return "";
   const t = m.task;
   const me = S.members[S.pid] || {};
@@ -3535,14 +3526,15 @@ document.addEventListener("click", async (e) => {
     // Redirect map: old deep-links still pass the pre-rebuild tab names (hq/log/shop/arsenal) —
     // this is the one place that translates them into the new 4-destination IA so every existing
     // "jump to X" call site (alerts, shortcut buttons) keeps working without being rewritten.
+    if (d.tab === "log") { S.modal = { type: "create" }; render(); return; }
     const YOU_PAGES = { shop: "shop", arsenal: "arsenal" };
-    // "log" stays a real (if temporary) top-level S.tab value until Phase 2 replaces it with the
-    // create sheet — keeps task-logging fully functional during the rebuild instead of going dead.
     const dest = d.tab === "hq" ? "home" : d.tab;
     if (dest in YOU_PAGES) { S.tab = "you"; S.youPage = YOU_PAGES[dest]; }
     else { S.tab = dest; }
     S.anim = true; render(); scrollTo({ top: 0, behavior: "smooth" }); return;
   }
+  if (a === "open-create") { S.modal = { type: "create" }; render(); return; }
+  if (a === "goto-party-tasks") { S.modal = null; S.tab = "you"; S.youPage = "party"; render(); return; }
   if (a === "you-page") { S.youPage = d.you; render(); scrollTo({ top: 0, behavior: "smooth" }); return; }
   if (a === "you-back") { S.youPage = null; render(); return; }
   if (a === "act-filter") { S.actFilter = d.f; render(); return; }
