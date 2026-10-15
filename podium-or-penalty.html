@@ -1215,9 +1215,10 @@ function selfId() {
 function myParties() {
   try { return JSON.parse(localStorage.getItem("rcpt:parties") || "[]"); } catch { return []; }
 }
-function rememberParty(code, name) {
+function rememberParty(code, name, mine) {
+  const prev = myParties().find((p) => p.code === code);
   const list = myParties().filter((p) => p.code !== code);
-  list.unshift({ code, name });
+  list.unshift({ code, name, mine: mine !== undefined ? !!mine : !!(prev && prev.mine) });
   localStorage.setItem("rcpt:parties", JSON.stringify(list.slice(0, 20)));
 }
 function forgetParty(code) {
@@ -2030,7 +2031,27 @@ async function deleteParty() {
     return;
   }
   _deletingPartyCode = null;
+  cleanupAccountsFor(code);
   teardownToIntro(code, "create");
+}
+function cleanupAccountsFor(code) {
+  forgetParty(code);
+  saveAccounts(accounts().filter((a) => !(a.party === code && a.id.startsWith("demo_"))).map((a) => (a.party === code ? { ...a, party: null, partyName: "" } : a)));
+}
+/* Delete a party you own without having to open it first (from the party switcher). */
+async function deletePartyByCode(code) {
+  if (S.party && S.party.code === code) { S.modal = null; await deleteParty(); return; }
+  const p = await S.backend.loadParty(code).catch(() => null);
+  if (!p) { cleanupAccountsFor(code); S.modal = { type: "parties" }; render(); return toast("That party was already gone"); }
+  if (p.ownerId !== S.pid) { S.modal = { type: "parties" }; render(); return toast("Only the party's creator can delete it"); }
+  S.modal = { type: "parties", busy: code }; render();
+  try {
+    await S.backend.saveParty(code, { ...p, deleted: true, deletedAt: Date.now() });
+    await S.backend.deleteParty(code);
+  } catch { S.modal = { type: "parties" }; render(); return toast("Couldn't finish deleting — try again"); }
+  cleanupAccountsFor(code);
+  S.modal = { type: "parties" }; render();
+  toast("Party deleted");
 }
 
 /* ============================ subscriptions ============================ */
@@ -2133,7 +2154,7 @@ function enterParty(code) {
       teardownToIntro(code, "join");
       return;
     }
-    S.switchingParty = false; S.party = p; if (p) rememberParty(code, p.name); render();
+    S.switchingParty = false; S.party = p; if (p) rememberParty(code, p.name, p.ownerId === S.pid); render();
   }));
   S.subs.push(b.watchMembers(code, (m) => { S.members = m; if (m[S.pid]) rememberAccount(S.pid, m[S.pid]); render(); }));
   S.subs.push(b.watchLog(code, (l) => { S.log = l; render(); }));
@@ -2831,7 +2852,7 @@ function viewYouEditProfile() {
 }
 function viewYouSettings() {
   const me = S.members[S.pid] || {};
-  const pref = themePref(), P = getPrefs();
+  const pref = themePref(), P = getPrefs(), isOwner = S.pid === partyOwnerId();
   const sw = (key, on) => `<button class="sw" role="switch" aria-checked="${on}" data-act="${key === "demolive" ? "toggle-demo-live" : "toggle-pref"}" data-k="${key}"></button>`;
   const link = (label, act, extra, sub) => `<button class="you-row" data-act="${act}" ${extra || ""}><span>${label}${sub ? `<span class="sub" style="display:block;font-size:.76rem;color:var(--ink-dim)">${sub}</span>` : ""}</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>`;
   return `<div class="set-sec">Your account</div>
@@ -2846,6 +2867,12 @@ function viewYouSettings() {
     <div class="you-rows">
       <div class="set-row"><span>Autoplay videos<span class="sub">Play clips silently as you scroll</span></span>${sw("autoplay", P.autoplay)}</div>
       <div class="set-row"><span>Live ticker<span class="sub">The scrolling strip of recent posts on Home</span></span>${sw("ticker", P.ticker)}</div>
+    </div>
+    <div class="set-sec">Party</div>
+    <div class="you-rows">
+      ${isOwner && !S.party.demoSeeded && !S.party.demo ? link("Fill with demo activity", "open-fill-demo", "", "Add fake teammates and five weeks of posts to show it off") : ""}
+      ${isOwner ? `<button class="you-row" data-act="goto-delete-party" style="color:var(--danger)"><span>Delete this party</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>`
+        : `<button class="you-row" data-act="leave-party"><span>Leave this party</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>`}
     </div>
     ${S.party.demo ? `<div class="set-sec">Demo tools</div>
     <div class="you-rows">
@@ -3626,8 +3653,11 @@ function renderModal() {
             <button class="iconbtn" data-act="close-modal" aria-label="Close">✕</button></div>
           ${mine.length ? mine.map((p) => `<div class="list-row">
               <div class="fx"><b>${esc(p.name || "Unnamed party")}</b><div class="hint" style="margin:0">${esc(p.code)}${S.party && p.code === S.party.code ? " · here" : ""}</div></div>
-              ${S.party && p.code === S.party.code ? `<span class="pill volt">here</span>` : `<button class="btn ghost sm" data-act="switch-to-party" data-code="${esc(p.code)}">Switch</button>`}
-              ${!S.party || p.code !== S.party.code ? `<button class="flagbtn" data-act="leave-party" data-code="${esc(p.code)}" aria-label="Remove ${esc(p.name || p.code)}">✕</button>` : ""}
+              ${m.confirmDel === p.code
+                ? `<button class="btn ghost sm" data-act="cancel-del-party">Keep</button><button class="btn danger sm" data-act="confirm-del-party" data-code="${esc(p.code)}" ${m.busy ? "disabled" : ""}>${m.busy === p.code ? "Deleting…" : "Delete forever"}</button>`
+                : `${S.party && p.code === S.party.code ? `<span class="pill volt">here</span>` : `<button class="btn ghost sm" data-act="switch-to-party" data-code="${esc(p.code)}">Switch</button>`}
+              ${p.mine ? `<button class="flagbtn" style="color:var(--danger)" data-act="ask-del-party" data-code="${esc(p.code)}" aria-label="Delete ${esc(p.name || p.code)}">Delete</button>` : ""}
+              ${(!S.party || p.code !== S.party.code) && !p.mine ? `<button class="flagbtn" data-act="leave-party" data-code="${esc(p.code)}" aria-label="Remove ${esc(p.name || p.code)}">✕</button>` : ""}`}
             </div>`).join("") : '<div class="empty">Just this one so far.</div>'}
           <div class="rule"></div>
           <button class="btn ghost wide" data-act="switch-party">Join or create another party →</button>
@@ -3795,6 +3825,21 @@ function renderModal() {
           `).join("") || '<div class="empty">Nothing matches that.</div>'}</div>
           ` : `<div class="empty">No tasks yet — be the first to add something worth doing.
             ${partyMode() === "themed" && amOwner && S.sampleAvailable !== false ? `<div style="margin-top:10px"><button class="btn sm" data-act="open-regen">Generate tasks with AI →</button></div>` : `<div style="margin-top:10px"><button class="btn ghost sm" data-act="goto-party-tasks">Add a task in Party →</button></div>`}</div>`}
+        </div>
+      </div>
+    </div>`;
+  }
+  if (m.type === "fill-demo") {
+    const busy = !!S.demoBusy;
+    return `<div class="scrim" data-act="${busy ? "noop" : "scrim"}">
+      <div class="sheet" style="max-width:400px">
+        <div class="card">
+          <h2 style="font-size:1.15rem">Fill ${esc(S.party.name)} with demo activity?</h2>
+          <p class="hint" style="margin:10px 0">Adds 11 fake teammates and about five weeks of posts, photos, clips, likes, comments, punishment verdicts and a past season. Your own profile and tasks stay as they are — you become the team captain.</p>
+          <p class="hint" style="margin:0 0 14px;color:var(--danger)">This is written into the real shared party. The only way to take it back out is to delete the party.</p>
+          <p class="hint fill-status" style="margin:0 0 10px;min-height:1.2em">${busy ? esc(S.demoBusy) : ""}</p>
+          <button class="btn wide" data-act="confirm-fill-demo" ${busy ? "disabled" : ""}>${busy ? "Working…" : "Add demo activity"}</button>
+          <button class="btn ghost wide" style="margin-top:8px" data-act="close-modal" ${busy ? "disabled" : ""}>Cancel</button>
         </div>
       </div>
     </div>`;
@@ -4169,6 +4214,13 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (a === "load-demo") { await loadDemo(); return; }
+  if (a === "noop") return;
+  if (a === "open-fill-demo") { S.modal = { type: "fill-demo" }; render(); return; }
+  if (a === "confirm-fill-demo") { await loadDemo({ into: true }); return; }
+  if (a === "goto-delete-party") { S.tab = "you"; S.youPage = "party"; S.confirmDeleteParty = true; render(); scrollTo({ top: 0 }); return; }
+  if (a === "ask-del-party") { S.modal = { type: "parties", confirmDel: d.code }; render(); return; }
+  if (a === "cancel-del-party") { S.modal = { type: "parties" }; render(); return; }
+  if (a === "confirm-del-party") { await deletePartyByCode(d.code); return; }
   if (a === "open-logout") { S.modal = { type: "logout" }; render(); return; }
   if (a === "confirm-logout") { logout(); return; }
   if (a === "goto-login") { localStorage.setItem("rcpt:session", "out"); S.loggedOut = true; render(); return; }
@@ -4408,32 +4460,55 @@ async function makeDemoClip(emoji, c1, c2) {
     return poster.length + video.length <= MEDIA_BUDGET ? { poster, video } : null;
   } catch { return null; }
 }
-async function loadDemo() {
+function demoKind(name) {
+  const n = name.toLowerCase();
+  if (/throw|disc|huck|flick|backhand|forehand/.test(n)) return "throw";
+  if (/sprint|agility|run|conditioning|cardio/.test(n)) return "sprint";
+  if (/lift|gym|strength|weight/.test(n)) return "gym";
+  if (/film|video|study|review|learn/.test(n)) return "film";
+  if (/stretch|yoga|mobility|recover/.test(n)) return "stretch";
+  if (/sleep|rest/.test(n)) return "sleep";
+  if (/meal|eat|nutrition|food|cook/.test(n)) return "meal";
+  if (/core|ab|plank/.test(n)) return "core";
+  return "practice";
+}
+async function loadDemo(opts) {
   if (S.demoBusy) return;
-  const step = (t) => { S.demoBusy = t; if (S.loggedOut) renderLogin(); };
-  const roster = () => DEMO_ROSTER.map((r) => ({ id: "demo_" + r.key, ...r }));
+  const into = !!(opts && opts.into);
+  const WID = into ? S.pid : "demo_wes", WNAME = into ? (S.members[S.pid] || {}).name || "Captain" : "Wes Hartley";
+  const code = into ? S.party.code : DEMO_CODE, pname = into ? S.party.name : DEMO_NAME;
+  const step = (t) => { S.demoBusy = t; if (S.loggedOut) renderLogin(); const el = document.querySelector(".fill-status"); if (el) el.textContent = t; };
+  const roster = () => DEMO_ROSTER.map((r) => ({ id: r.key === "wes" ? WID : "demo_" + r.key, ...r, name: r.key === "wes" ? WNAME : r.name }));
   const addAccounts = () => {
-    const list = accounts().filter((a) => !a.id.startsWith("demo_"));
-    roster().forEach((r) => list.push({ id: r.id, name: r.name, seed: r.seed, color: r.color, party: DEMO_CODE, partyName: DEMO_NAME }));
+    const ids = new Set(roster().map((r) => r.id)), list = accounts().filter((a) => !ids.has(a.id));
+    roster().filter((r) => !(into && r.key === "wes")).forEach((r) => list.push({ id: r.id, name: r.name, seed: r.seed, color: r.color, party: code, partyName: pname }));
     saveAccounts(list);
   };
   try {
     step("Setting up the team…");
-    const b = S.backend, code = DEMO_CODE;
-    const existing = await b.loadParty(code).catch(() => null);
-    if (existing && !existing.deleted) { addAccounts(); rememberParty(code, DEMO_NAME); markWelcomeSeen(code); S.demoBusy = ""; await loginAs("demo_wes"); return; }
+    const b = S.backend;
+    if (into) {
+      if (S.party.demoSeeded) { S.demoBusy = ""; return toast("This party already has the demo activity"); }
+      if (estimatedDocCount() > 3800) { S.demoBusy = ""; return toast("This party is too full to add the demo safely"); }
+    } else {
+      const existing = await b.loadParty(code).catch(() => null);
+      if (existing && !existing.deleted) { addAccounts(); rememberParty(code, DEMO_NAME); markWelcomeSeen(code); S.demoBusy = ""; await loginAs("demo_wes"); return; }
+    }
+    const stamp = Date.now().toString(36);
+    const TASKS = into && (S.party.customTasks || []).length ? S.party.customTasks.map((t) => ({ ...t, k: demoKind(t.name), w: t.points <= 15 ? 3 : 1 })) : DEMO_TASKS;
     const rnd = mulberry32(20261015), pick = (a) => a[Math.floor(rnd() * a.length)];
-    const wpick = () => { const tot = DEMO_TASKS.reduce((s, t) => s + t.w, 0); let r = rnd() * tot; for (const t of DEMO_TASKS) { r -= t.w; if (r <= 0) return t; } return DEMO_TASKS[0]; };
+    const wpick = () => { const tot = TASKS.reduce((s, t) => s + t.w, 0); let r = rnd() * tot; for (const t of TASKS) { r -= t.w; if (r <= 0) return t; } return TASKS[0]; };
     const R = roster(), byId = Object.fromEntries(R.map((r) => [r.id, r]));
     const t0 = Date.now(), DAY = 864e5, H = 36e5;
     const startOfDay = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
     const createdAt = t0 - 38 * DAY;
 
     step("Creating the roster…");
-    await b.saveParty(code, { name: DEMO_NAME, code, createdAt, ownerId: "demo_wes", mode: "personal", theme: "", themeGenCount: 0, demo: true,
-      punishmentPool: DEMO_PUNISHMENTS.slice(), customTasks: DEMO_TASKS.map(({ id, name, points, cat, freq }) => ({ id, name, points, cat, freq, addedBy: "demo_wes", source: "manual" })) });
-    for (const r of R) await b.saveMember(code, r.id, { name: r.name, avatarSeed: r.seed, avatarColor: r.color, joinedAt: createdAt + Math.floor(rnd() * 3 * DAY), bio: r.bio, equip: r.equip });
-    addAccounts(); rememberParty(code, DEMO_NAME);
+    if (into) await b.saveParty(code, { ...S.party, createdAt, demo: true, demoSeeded: true, ...((S.party.customTasks || []).length ? {} : { customTasks: DEMO_TASKS.map(({ id, name, points, cat, freq }) => ({ id, name, points, cat, freq, addedBy: WID, source: "manual" })) }) });
+    else await b.saveParty(code, { name: DEMO_NAME, code, createdAt, ownerId: WID, mode: "personal", theme: "", themeGenCount: 0, demo: true,
+      punishmentPool: DEMO_PUNISHMENTS.slice(), customTasks: DEMO_TASKS.map(({ id, name, points, cat, freq }) => ({ id, name, points, cat, freq, addedBy: WID, source: "manual" })) });
+    for (const r of R) { if (into && r.key === "wes") continue; await b.saveMember(code, r.id, { name: r.name, avatarSeed: r.seed, avatarColor: r.color, joinedAt: createdAt + Math.floor(rnd() * 3 * DAY), bio: r.bio, equip: r.equip }); }
+    addAccounts(); rememberParty(code, pname);
 
     // ---- posts ----
     const plan = [];
@@ -4460,7 +4535,7 @@ async function loadDemo() {
     const entries = plan.map((p, i) => {
       const e = { memberId: p.r.id, memberName: p.r.name, avatarSeed: p.r.seed, avatarColor: p.r.color, equip: p.r.equip, taskId: p.t.id, taskName: p.t.name, points: p.t.points, basePoints: p.t.points, mods: [], category: p.t.cat,
         note: rnd() < 0.7 ? pick(DEMO_CAPTIONS[p.t.k]) : "", photo: demoPhoto(p.t.k, rnd), weekKey: isoWeekKey(new Date(p.ts)), ts: p.ts };
-      return { id: "d" + (100 + i), e };
+      return { id: "d" + stamp + "_" + i, e };
     });
     // maya's newest post is a clip
     if (clipA) { const last = [...entries].reverse().find((x) => x.e.memberId === "demo_maya"); if (last) { last.e.photo = clipA.poster; last.e.video = clipA.video; last.e.note = "Handler reset drill, slowed down"; vidDone = true; } }
@@ -4507,12 +4582,12 @@ async function loadDemo() {
         (bought[r.id] = bought[r.id] || new Set()).add(kind + ":" + item);
         const row = { memberId: r.id, memberName: r.name, kind, item, cost, ts: t0 - (3 + rnd() * 15) * DAY };
         if (kind === "plays" && item === "handicap") { row.targetId = "demo_theo"; row.targetName = "Theo Park"; row.blocked = false; row.ts = t0 - 2 * DAY; }
-        await b.addPurchase(code, "p" + pi++, row);
+        await b.addPurchase(code, "p" + stamp + "_" + pi++, row);
       }
       const slot = { frame: "frames", nameStyle: "names", flair: "flair", banner: "banners", finish: "finishes" };
       const eq = {};
       Object.entries(r.equip || {}).forEach(([k, v]) => { if (k === "title" || (bought[r.id] && bought[r.id].has(slot[k] + ":" + v))) eq[k] = v; });
-      if (JSON.stringify(eq) !== JSON.stringify(r.equip || {})) { r.equip = eq; await b.saveMember(code, r.id, { name: r.name, avatarSeed: r.seed, avatarColor: r.color, joinedAt: createdAt + 1, bio: r.bio, equip: eq }); }
+      if (JSON.stringify(eq) !== JSON.stringify(r.equip || {}) || (into && r.key === "wes")) { r.equip = eq; await b.saveMember(code, r.id, into && r.key === "wes" ? { ...S.members[WID], equip: eq } : { name: r.name, avatarSeed: r.seed, avatarColor: r.color, joinedAt: createdAt + 1, bio: r.bio, equip: eq }); }
     }
 
     // ---- punishments: last week finished (with pinned footage), this week mid-vote ----
@@ -4532,23 +4607,23 @@ async function loadDemo() {
       const win = options[0];
       const footage = clipB ? { by: tid, name: tm.name, note: "Pink pinnie, zero regrets 🩷", photo: clipB.poster, video: clipB.video, ts: t0 - 30 * H }
         : { by: tid, name: tm.name, note: "Pink pinnie, zero regrets 🩷", photo: demoPhoto("practice", rnd), ts: t0 - 30 * H };
-      await b.savePunishment(code, lastWk, { phase: "final", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: pts, nominations: nm, ballots, round: 1, openedBy: "Wes Hartley", openedAt: t0 - 6 * DAY,
-        options, results, winner: { key: win.key, text: win.text, count: results[win.key] }, decidedBy: "Wes Hartley", decidedAt: t0 - 3 * DAY, votingSince: t0 - 5 * DAY, footage });
+      if (!S.punishments[lastWk]) await b.savePunishment(code, lastWk, { phase: "final", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: pts, nominations: nm, ballots, round: 1, openedBy: WNAME, openedAt: t0 - 6 * DAY,
+        options, results, winner: { key: win.key, text: win.text, count: results[win.key] }, decidedBy: WNAME, decidedAt: t0 - 3 * DAY, votingSince: t0 - 5 * DAY, footage });
       const spotId = "pun-" + lastWk;
-      await b.setReactions(code, spotId, { "❤️": Object.fromEntries(voters.slice(0, 7).map((id, i) => [id, t0 - 28 * H + i * 600000])), "😂": { demo_wes: t0 - 27 * H, demo_maya: t0 - 26 * H }, "🔥": { demo_priya: t0 - 25 * H } });
+      await b.setReactions(code, spotId, { "❤️": Object.fromEntries(voters.slice(0, 7).map((id, i) => [id, t0 - 28 * H + i * 600000])), "😂": { [WID]: t0 - 27 * H, demo_maya: t0 - 26 * H }, "🔥": { demo_priya: t0 - 25 * H } });
       await b.setComments(code, spotId, [
         { id: "sc1", authorId: "demo_maya", authorName: "Maya Chen", text: "The pinnie suits you 😂", ts: t0 - 29 * H },
-        { id: "sc2", authorId: "demo_wes", authorName: "Wes Hartley", text: "Accountability. Love to see it.", ts: t0 - 28 * H },
+        { id: "sc2", authorId: WID, authorName: WNAME, text: "Accountability. Love to see it.", ts: t0 - 28 * H },
         { id: "sc3", authorId: "demo_jordan", authorName: "Jordan Ellis", text: "Wear it Saturday too", ts: t0 - 26 * H },
       ]);
     }
     {
       const tid = "demo_sam", pts = wkScore(thisWk)[tid], tm = byId[tid];
       const voters = R.filter((r) => r.id !== tid).map((r) => r.id);
-      const nm = noms(DEMO_PUNISHMENTS.slice(2), voters.filter((id) => id !== "demo_wes").slice(0, 6));
+      const nm = noms(DEMO_PUNISHMENTS.slice(2), voters.filter((id) => id !== WID).slice(0, 6));
       const options = optsFrom(nm), ballots = {};
-      voters.filter((id) => id !== "demo_wes").slice(0, 7).forEach((id, i) => (ballots[id] = [options[i % options.length].key]));
-      await b.savePunishment(code, thisWk, { phase: "vote", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: pts, nominations: nm, ballots, round: 1, options, openedBy: "Maya Chen", openedAt: t0 - 5 * H, votingSince: t0 - 2 * H });
+      voters.filter((id) => id !== WID).slice(0, 7).forEach((id, i) => (ballots[id] = [options[i % options.length].key]));
+      if (!S.punishments[thisWk]) await b.savePunishment(code, thisWk, { phase: "vote", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: pts, nominations: nm, ballots, round: 1, options, openedBy: "Maya Chen", openedAt: t0 - 5 * H, votingSince: t0 - 2 * H });
     }
 
     // ---- older verdicts, so Past verdicts and the Hall of Fame have history ----
@@ -4557,8 +4632,8 @@ async function loadDemo() {
       const nm = noms([text, DEMO_PUNISHMENTS[1]], voters.slice(0, 6)), options = optsFrom(nm), ballots = {}, results = {};
       options.forEach((o) => (results[o.key] = 0));
       voters.forEach((id) => { ballots[id] = [options[0].key]; results[options[0].key]++; });
-      await b.savePunishment(code, wk, { phase: "final", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: wkScore(wk)[tid] || 0, nominations: nm, ballots, round: 1, openedBy: "Wes Hartley", openedAt: t0 - (ago * 7 + 0.5) * DAY,
-        options, results, winner: { key: options[0].key, text, count: results[options[0].key] }, decidedBy: "Wes Hartley", decidedAt: t0 - (ago * 7 - 0.5) * DAY,
+      if (!S.punishments[wk]) await b.savePunishment(code, wk, { phase: "final", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: wkScore(wk)[tid] || 0, nominations: nm, ballots, round: 1, openedBy: WNAME, openedAt: t0 - (ago * 7 + 0.5) * DAY,
+        options, results, winner: { key: options[0].key, text, count: results[options[0].key] }, decidedBy: WNAME, decidedAt: t0 - (ago * 7 - 0.5) * DAY,
         footage: { by: tid, name: tm.name, note, photo: demoPhoto("practice", rnd), ts: t0 - (ago * 7 - 1) * DAY } });
     }
 
@@ -4566,13 +4641,13 @@ async function loadDemo() {
     step("Archiving last season…");
     const totals = R.map((r) => ({ r, pts: Math.round(r.level * 520 + rnd() * 60) })).sort((a, b2) => b2.pts - a.pts);
     const standings = totals.map((x, i) => ({ memberId: x.r.id, name: x.r.name, avatarSeed: x.r.seed, avatarColor: x.r.color, equip: x.r.equip || null, pts: x.pts, rank: i + 1 }));
-    await b.addSeason(code, "s1", { number: 1, name: "Spring Season", startedAt: t0 - 120 * DAY, endedAt: t0 - 40 * DAY, endedBy: "Wes Hartley", standings,
+    if (!S.seasons || !S.seasons.s1) await b.addSeason(code, "s1", { number: 1, name: "Spring Season", startedAt: t0 - 120 * DAY, endedAt: t0 - 40 * DAY, endedBy: WNAME, standings,
       awards: { champion: { memberId: standings[0].memberId, name: standings[0].name, pts: standings[0].pts }, mostTasks: { memberId: "demo_maya", name: "Maya Chen", n: 71 }, mostPunished: { memberId: "demo_theo", name: "Theo Park", n: 3 }, longestStreak: { memberId: "demo_priya", name: "Priya Nair", n: 19 }, biggestSpender: { memberId: "demo_maya", name: "Maya Chen", n: 860 } } });
 
     markWelcomeSeen(code);
     S.demoBusy = "";
-    await loginAs("demo_wes");
-    toast("Demo team ready — you're Wes");
+    if (into) { S.modal = null; toast("Demo activity added to " + pname); render(); }
+    else { await loginAs("demo_wes"); toast("Demo team ready — you're Wes"); }
   } catch (err) {
     console.error(err);
     S.demoBusy = ""; toast("Couldn't build the demo team"); if (S.loggedOut) renderLogin();
