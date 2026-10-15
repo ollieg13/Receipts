@@ -1118,7 +1118,7 @@ function makeCloud(db) {
        the hundreds and a burst that large risks a resource_exhausted rejection. */
     async deleteParty(c) {
       const base = P(c);
-      const subs = ["members", "log", "flags", "punishments", "purchases", "reactions", "comments", "seasons"];
+      const subs = ["log", "flags", "punishments", "purchases", "reactions", "comments", "seasons", "members"];
       for (const sub of subs) {
         const snap = await db.collection(base + "/" + sub).get();
         for (let i = 0; i < snap.docs.length; i += 25) {
@@ -1212,17 +1212,21 @@ function selfId() {
 
 /* A person stays server-side a member of every party they've ever joined — this list is only the
    client's own memory of which ones, so the switcher has something to show. Never authoritative. */
+const partiesKey = () => (HOSTED && S.pid ? "rcpt:parties:" + S.pid : "rcpt:parties");
 function myParties() {
-  try { return JSON.parse(localStorage.getItem("rcpt:parties") || "[]"); } catch { return []; }
+  try { return JSON.parse(localStorage.getItem(partiesKey()) || "[]"); } catch { return []; }
 }
 function rememberParty(code, name, mine) {
   const prev = myParties().find((p) => p.code === code);
   const list = myParties().filter((p) => p.code !== code);
-  list.unshift({ code, name, mine: mine !== undefined ? !!mine : !!(prev && prev.mine) });
-  localStorage.setItem("rcpt:parties", JSON.stringify(list.slice(0, 20)));
+  const rec = { code, name, mine: mine !== undefined ? !!mine : !!(prev && prev.mine) };
+  list.unshift(rec);
+  localStorage.setItem(partiesKey(), JSON.stringify(list.slice(0, 20)));
+  if (HOSTED && _fb && S.pid) _fb.db.doc("users/" + S.pid + "/parties/" + code).set(rec).catch(() => {});
 }
 function forgetParty(code) {
-  localStorage.setItem("rcpt:parties", JSON.stringify(myParties().filter((p) => p.code !== code)));
+  localStorage.setItem(partiesKey(), JSON.stringify(myParties().filter((p) => p.code !== code)));
+  if (HOSTED && _fb && S.pid) _fb.db.doc("users/" + S.pid + "/parties/" + code).delete().catch(() => {});
 }
 
 /* "Notifications" in a claude.ai Artifact can't mean real OS push — there's no service-worker
@@ -2093,6 +2097,7 @@ function rememberAccount(id, m) {
 }
 function logout() {
   demoLiveStop();
+  if (HOSTED && _fb) { S.modal = null; _fb.auth.signOut(); return; }
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
   resetActiveParty();
@@ -2174,14 +2179,14 @@ async function readPhoto(file) {
   catch {
     bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
   }
-  const maxDim = 900;
+  const maxDim = HOSTED ? 1080 : 900;
   const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
   const cv = document.createElement("canvas");
   cv.width = w; cv.height = h;
   cv.getContext("2d").drawImage(bmp, 0, 0, w, h);
   let q = 0.62, url = cv.toDataURL("image/jpeg", q);
-  while (url.length > 118000 && q > 0.28) { q -= 0.09; url = cv.toDataURL("image/jpeg", q); }
+  while (url.length > (HOSTED ? 220000 : 118000) && q > 0.28) { q -= 0.09; url = cv.toDataURL("image/jpeg", q); }
   return url;
 }
 
@@ -2189,7 +2194,8 @@ async function readPhoto(file) {
 /* The db caps a document at 256 KiB, so a clip is re-encoded in the browser into a short square
    low-bitrate webm/mp4 and stored as a data URI beside a small JPEG poster. MEDIA_BUDGET is the
    combined data-URI length of poster+video that keeps the whole entry safely under that cap. */
-const MAX_VIDEO_SECS = 5, VIDEO_PX = 360, MEDIA_BUDGET = 205000;
+const HOSTED = !!window.RCPT_FIREBASE;
+const MAX_VIDEO_SECS = HOSTED ? 8 : 5, VIDEO_PX = HOSTED ? 480 : 360, MEDIA_BUDGET = HOSTED ? 600000 : 205000;
 function videoMime() {
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return "";
   return ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
@@ -2248,7 +2254,7 @@ async function processVideoFile(file, onProgress) {
   drawSquare(pc.getContext("2d"), v, VIDEO_PX);
   let q = 0.6, poster = pc.toDataURL("image/jpeg", q);
   while (poster.length > 30000 && q > 0.3) { q -= 0.1; poster = pc.toDataURL("image/jpeg", q); }
-  for (const bps of [260000, 150000, 90000]) {
+  for (const bps of (HOSTED ? [700000, 420000, 240000] : [260000, 150000, 90000])) {
     const blob = await recordClip(v, secs, bps, mime, onProgress);
     const uri = await blobToDataUri(blob);
     if (poster.length + uri.length <= MEDIA_BUDGET) { URL.revokeObjectURL(v.src); return { video: uri, poster, secs }; }
@@ -2282,7 +2288,7 @@ function entryLike(id) {
 /* ============================ render ============================ */
 function render() {
   if (!S.ready || S.switchingParty) return renderSplash();
-  if (S.loggedOut) return renderLogin();
+  if (S.loggedOut) return HOSTED ? renderHostedLogin() : renderLogin();
   if (!S.party || !S.members[S.pid]) return renderOnboard();
   const drafts = [...document.querySelectorAll(".comment-input")].filter((i) => i.value).map((i) => [i.dataset.id, i.value]);
   const ae = document.activeElement;
@@ -2341,6 +2347,7 @@ function initTilt() {
 
 /* ---------- onboarding ---------- */
 function loginLink() {
+  if (HOSTED) return "";
   return `<p class="hint" style="text-align:center;margin-top:18px">${accounts().length ? `Already have an account on this device? <button class="link-name" style="color:var(--accent)" data-act="goto-login">Log in</button>` : `<button class="link-name" style="color:var(--accent)" data-act="goto-login">Try the demo team</button>`}</p>`;
 }
 function howItWorksBlock() {
@@ -2762,7 +2769,7 @@ function viewYouParty() {
         <div class="hint" style="margin:0">${coins(id)} coins${streakFor(id) >= 3 ? " · 🔥" + streakFor(id) : ""}</div></div>
         <span class="num" style="font-size:1.2rem;color:var(--accent)">${scoreFor(id, "overall")}</span></div>`).join("")}
     </div>
-    <p class="hint">~${docCount.toLocaleString()} / 5,000 party records used${docCount > 4500 ? " — getting close, consider ending the season" : ""}</p>
+    ${HOSTED ? "" : `<p class="hint">~${docCount.toLocaleString()} / 5,000 party records used${docCount > 4500 ? " — getting close, consider ending the season" : ""}</p>`}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
       ${partyMode() === "themed" && S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-regen">Regenerate tasks with AI</button>` : ""}
       ${S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-punish-gen">Generate punishments with AI</button>` : ""}
@@ -2874,7 +2881,7 @@ function viewYouSettings() {
       ${isOwner ? `<button class="you-row" data-act="goto-delete-party" style="color:var(--danger)"><span>Delete this party</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>`
         : `<button class="you-row" data-act="leave-party"><span>Leave this party</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>`}
     </div>
-    ${S.party.demo ? `<div class="set-sec">Demo tools</div>
+    ${S.party.demo && isOwner ? `<div class="set-sec">Demo tools</div>
     <div class="you-rows">
       <div class="set-row"><span>Live activity<span class="sub">Teammates post, like and comment while you watch</span></span>${sw("demolive", S.demoLive)}</div>
       <button class="you-row" data-act="demo-burst" ${S.demoBusy ? "disabled" : ""}><span>${S.demoBusy === "burst" ? "Adding activity…" : "Add a burst of activity"}<span class="sub" style="display:block;font-size:.76rem;color:var(--ink-dim)">18 new posts, ~60 reactions, ~30 comments</span></span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>
@@ -2883,8 +2890,9 @@ function viewYouSettings() {
     <div class="you-rows">
       <button class="you-row" data-act="open-logout"><span>Switch account</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>
       <button class="you-row" data-act="open-logout" style="color:var(--danger)"><span>Log out of ${esc(firstName(me.name))}</span></button>
+      ${HOSTED ? `<button class="you-row" data-act="open-delete-account" style="color:var(--danger)"><span>Delete my account<span class="sub" style="display:block;font-size:.76rem;color:var(--ink-dim)">Removes your posts and login for good</span></span></button>` : ""}
     </div>
-    <p class="hint" style="margin-top:14px">${S.backend && S.backend.mode === "solo" ? "Solo mode — everything is stored in this browser only." : "Synced live through claude.ai. Accounts are profiles on this device, not passwords."}</p>`;
+    <p class="hint" style="margin-top:14px">${S.backend && S.backend.mode === "solo" ? "Solo mode — everything is stored in this browser only." : (HOSTED ? "Signed in as " + esc((S.user && S.user.email) || "your account") + ". Your party syncs live." : "Synced live through claude.ai. Accounts are profiles on this device, not passwords.")}</p>`;
 }
 function viewYou() {
   const me = S.members[S.pid] || {};
@@ -3844,6 +3852,18 @@ function renderModal() {
       </div>
     </div>`;
   }
+  if (m.type === "delete-account") {
+    return `<div class="scrim" data-act="${S.accountBusy ? "noop" : "scrim"}">
+      <div class="sheet" style="max-width:380px">
+        <div class="card" style="text-align:center">
+          <h2 style="font-size:1.15rem">Delete your account?</h2>
+          <p class="hint" style="margin:8px 0 16px">This removes your login, your posts, and your place in every party. It can't be undone. Parties you created have to be deleted first.</p>
+          <button class="btn danger wide" data-act="confirm-delete-account" ${S.accountBusy ? "disabled" : ""}>${S.accountBusy ? "Deleting…" : "Delete my account"}</button>
+          <button class="btn ghost wide" style="margin-top:8px" data-act="close-modal" ${S.accountBusy ? "disabled" : ""}>Cancel</button>
+        </div>
+      </div>
+    </div>`;
+  }
   if (m.type === "logout") {
     const me = S.members[S.pid] || {};
     return `<div class="scrim" data-act="scrim">
@@ -4215,12 +4235,31 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "load-demo") { await loadDemo(); return; }
   if (a === "noop") return;
+  if (a === "fb-google") {
+    const f = S.authForm; f.error = ""; f.busy = true; renderHostedLogin();
+    try { await _fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+    catch (e) {
+      if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") { try { await _fb.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider()); return; } catch {} }
+      f.error = AUTH_MSG[e.code] !== undefined ? AUTH_MSG[e.code] : "Google sign-in didn't work. Try email instead.";
+    }
+    f.busy = false; if (S.loggedOut) renderHostedLogin(); return;
+  }
+  if (a === "fb-email-submit") { await fbSubmitEmail(); return; }
+  if (a === "fb-toggle") { const f = S.authForm; f.email = ($("#fb-email").value || "").trim(); f.mode = f.mode === "signup" ? "signin" : "signup"; f.error = ""; renderHostedLogin(); return; }
+  if (a === "fb-reset") {
+    const f = S.authForm, email = ($("#fb-email").value || "").trim(); f.email = email;
+    if (!email) { f.error = "Type your email above first."; renderHostedLogin(); return; }
+    try { await _fb.auth.sendPasswordResetEmail(email); f.error = ""; renderHostedLogin(); toast("Password reset email sent"); } catch (e) { f.error = AUTH_MSG[e.code] || "Couldn't send that email."; renderHostedLogin(); }
+    return;
+  }
   if (a === "open-fill-demo") { S.modal = { type: "fill-demo" }; render(); return; }
   if (a === "confirm-fill-demo") { await loadDemo({ into: true }); return; }
   if (a === "goto-delete-party") { S.tab = "you"; S.youPage = "party"; S.confirmDeleteParty = true; render(); scrollTo({ top: 0 }); return; }
   if (a === "ask-del-party") { S.modal = { type: "parties", confirmDel: d.code }; render(); return; }
   if (a === "cancel-del-party") { S.modal = { type: "parties" }; render(); return; }
   if (a === "confirm-del-party") { await deletePartyByCode(d.code); return; }
+  if (a === "open-delete-account") { S.modal = { type: "delete-account" }; render(); return; }
+  if (a === "confirm-delete-account") { await deleteAccount(); return; }
   if (a === "open-logout") { S.modal = { type: "logout" }; render(); return; }
   if (a === "confirm-logout") { logout(); return; }
   if (a === "goto-login") { localStorage.setItem("rcpt:session", "out"); S.loggedOut = true; render(); return; }
@@ -4359,6 +4398,7 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { if (S.lightbox) { S.lightbox = null; render(); } else if (S.modal) { S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; render(); } }
+  if (e.key === "Enter" && e.target.id === "fb-pass") { e.preventDefault(); fbSubmitEmail(); return; }
   if (e.key === "Enter" && e.target.classList && e.target.classList.contains("comment-input")) {
     e.preventDefault();
     addComment(e.target.dataset.id, e.target.value);
@@ -4720,10 +4760,150 @@ function demoLiveStart() {
   }, 2200);
 }
 
+/* ============================ hosted mode (Firebase) ============================ */
+/* On the hosted site, firebase-config.js defines window.RCPT_FIREBASE. Inside claude.ai it is
+   absent, so none of this runs and the app keeps using the artifact's own db / local storage.
+   Firestore's compat API is deliberately the same shape the cloud backend already calls, so
+   makeCloud() works unchanged on top of this small shim. */
+let _fb = null;
+function loadScript(src) { return new Promise((res, rej) => { const t = document.createElement("script"); t.src = src; t.onload = res; t.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(t); }); }
+function firestoreShim(fs) {
+  const clean = (o) => JSON.parse(JSON.stringify(o));
+  const flatten = (o, prefix, out) => { for (const k of Object.keys(o)) { const v = o[k], path = prefix ? prefix + "." + k : k; if (v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length) flatten(v, path, out); else out[path] = v; } return out; };
+  return {
+    doc(path) {
+      const ref = fs.doc(path);
+      return { get: () => ref.get(), set: (d) => ref.set(clean(d)), update: (p) => ref.update(flatten(clean(p), "", {})), delete: () => ref.delete(), onSnapshot: (a, b) => ref.onSnapshot(a, b) };
+    },
+    collection(path) { return fs.collection(path); },
+  };
+}
+async function loadFirebase() {
+  const base = "https://www.gstatic.com/firebasejs/10.14.1/";
+  await loadScript(base + "firebase-app-compat.js");
+  await Promise.all([loadScript(base + "firebase-auth-compat.js"), loadScript(base + "firebase-firestore-compat.js")]);
+  firebase.initializeApp(window.RCPT_FIREBASE);
+  const auth = firebase.auth(), fs = firebase.firestore();
+  const em = window.RCPT_FIREBASE.emulator;
+  if (em) { auth.useEmulator("http://127.0.0.1:" + (em.auth || 9099)); fs.useEmulator("127.0.0.1", em.firestore || 8088); }
+  _fb = { auth, fs, db: firestoreShim(fs) };
+}
+/* Hosted mode only: remove the person's posts and memberships, then their login. */
+async function deleteAccount() {
+  const uid = S.pid, list = myParties();
+  S.accountBusy = true; render();
+  try {
+    for (const p of list) {
+      const party = await S.backend.loadParty(p.code).catch(() => null);
+      if (party && !party.deleted && party.ownerId === uid) { S.accountBusy = false; S.modal = null; render(); return toast('First delete the party you created: "' + party.name + '"'); }
+    }
+    for (const p of list) {
+      const code = p.code;
+      try {
+        const snap = await _fb.fs.collection("parties/" + code + "/log").where("memberId", "==", uid).get();
+        for (const d of snap.docs) await _fb.db.doc("parties/" + code + "/log/" + d.id).delete();
+        await _fb.db.doc("parties/" + code + "/members/" + uid).delete();
+      } catch {}
+      await _fb.db.doc("users/" + uid + "/parties/" + code).delete().catch(() => {});
+    }
+    localStorage.removeItem(partiesKey());
+    await _fb.auth.currentUser.delete();
+    S.accountBusy = false; S.modal = null;
+    toast("Your account was deleted");
+  } catch (e) {
+    S.accountBusy = false; S.modal = null; render();
+    toast(e && e.code === "auth/requires-recent-login" ? "For security, log out, log back in, then try again" : "Couldn't delete your account — try again");
+  }
+}
+async function syncMyParties() {
+  try {
+    const snap = await _fb.fs.collection("users/" + S.pid + "/parties").get();
+    const remote = snap.docs.map((d) => d.data());
+    const local = myParties();
+    const merged = [...remote, ...local.filter((l) => !remote.some((r) => r.code === l.code))];
+    localStorage.setItem(partiesKey(), JSON.stringify(merged.slice(0, 20)));
+    local.filter((l) => !remote.some((r) => r.code === l.code)).forEach((l) => _fb.db.doc("users/" + S.pid + "/parties/" + l.code).set(l).catch(() => {}));
+  } catch {}
+}
+async function onAuth(user) {
+  demoLiveStop();
+  S.subs.forEach((u) => { try { u(); } catch {} });
+  S.subs = [];
+  if (!user) {
+    resetActiveParty(); S.party = null; S.members = {}; S.pid = null; S.user = null; S.modal = null; S.lightbox = null;
+    S.loggedOut = true; S.authForm = { mode: "signin", error: "", email: (S.authForm && S.authForm.email) || "", busy: false }; render(); return;
+  }
+  S.user = { uid: user.uid, email: user.email || "", name: user.displayName || "" };
+  S.pid = user.uid; localStorage.setItem("rcpt:self", user.uid);
+  if (user.displayName && !localStorage.getItem("rcpt:name")) localStorage.setItem("rcpt:name", user.displayName.split(" ")[0]);
+  S.loggedOut = false; S.modal = null;
+  await syncMyParties();
+  const last = localStorage.getItem("rcpt:lastParty:" + user.uid);
+  const codes = [last, ...myParties().map((p) => p.code)].filter(Boolean);
+  for (const code of codes) {
+    const party = await S.backend.loadParty(code).catch(() => null);
+    if (party && !party.deleted) { S.party = party; enterParty(code); return; }
+    if (!party) forgetParty(code);
+  }
+  resetActiveParty(); S.party = null; S.members = {};
+  S.onbMode = "create"; S.onbStep = "basics"; render();
+}
+const AUTH_MSG = {
+  "auth/invalid-email": "That email address doesn't look right.",
+  "auth/missing-password": "Enter your password.",
+  "auth/weak-password": "Pick a password with at least 6 characters.",
+  "auth/email-already-in-use": "There's already an account with that email — try logging in.",
+  "auth/invalid-credential": "Wrong email or password.",
+  "auth/wrong-password": "Wrong email or password.",
+  "auth/user-not-found": "No account with that email yet — create one.",
+  "auth/too-many-requests": "Too many tries. Wait a minute and try again.",
+  "auth/network-request-failed": "Can't reach the server. Check your connection.",
+  "auth/popup-closed-by-user": "",
+  "auth/cancelled-popup-request": "",
+};
+function renderHostedLogin() {
+  const f = S.authForm || (S.authForm = { mode: "signin", error: "", email: "", busy: false });
+  const up = f.mode === "signup";
+  app.innerHTML = `<div class="gate login">
+    <div class="hero"><h1>Receipts</h1><p>Do real tasks with your friends. Log them with photo proof. Climb the board together.</p></div>
+    <button class="btn wide gbtn" data-act="fb-google" ${f.busy ? "disabled" : ""}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.4z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3C3.7 21.4 7.5 24 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a7.2 7.2 0 0 1 0-4.6v-3H1.8a12 12 0 0 0 0 10.6l3.8-3z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3C17.7 1.2 15.1 0 12 0 7.5 0 3.7 2.6 1.8 6.4l3.8 3C6.5 6.7 9 4.8 12 4.8z"/></svg>
+      Continue with Google</button>
+    <div class="or-line" style="margin:16px 0"><span>or use email</span></div>
+    <div class="card">
+      <label class="field"><span class="label">Email</span><input type="email" id="fb-email" autocomplete="email" value="${esc(f.email)}" placeholder="you@example.com" /></label>
+      <label class="field"><span class="label">Password</span><input type="password" id="fb-pass" autocomplete="${up ? "new-password" : "current-password"}" placeholder="${up ? "At least 6 characters" : "Your password"}" /></label>
+      ${f.error ? `<p class="hint" style="color:var(--danger);margin:0 0 10px">${esc(f.error)}</p>` : ""}
+      <button class="btn wide" data-act="fb-email-submit" ${f.busy ? "disabled" : ""}>${f.busy ? "One sec…" : up ? "Create account" : "Log in"}</button>
+      <p class="hint" style="text-align:center;margin:12px 0 0">${up ? "Already have an account?" : "New here?"} <button class="link-name" style="color:var(--accent)" data-act="fb-toggle">${up ? "Log in" : "Create an account"}</button>
+        ${up ? "" : ` · <button class="link-name" style="color:var(--accent)" data-act="fb-reset">Forgot password?</button>`}</p>
+    </div>
+    <p class="hint" style="text-align:center;margin-top:16px">Posts and photos are visible to the people in your party. By continuing you agree to be kind to your teammates.</p>
+  </div>`;
+}
+async function fbSubmitEmail() {
+  const f = S.authForm, email = ($("#fb-email").value || "").trim(), pass = $("#fb-pass").value || "";
+  f.email = email; f.error = ""; f.busy = true; renderHostedLogin();
+  try {
+    if (f.mode === "signup") await _fb.auth.createUserWithEmailAndPassword(email, pass);
+    else await _fb.auth.signInWithEmailAndPassword(email, pass);
+  } catch (e) { f.error = AUTH_MSG[e.code] !== undefined ? AUTH_MSG[e.code] : "Couldn't sign in. Try again."; }
+  f.busy = false; if (S.loggedOut) renderHostedLogin();
+}
+async function bootHosted() {
+  try { await loadFirebase(); }
+  catch (e) { app.innerHTML = `<div class="gate"><div class="hero"><h1>Receipts</h1><p>Couldn't reach the server. Check your connection and reload.</p></div></div>`; return; }
+  S.backend = makeCloud(_fb.db);
+  S.sampleAvailable = false;
+  S.ready = true;
+  _fb.auth.onAuthStateChanged((u) => { onAuth(u); });
+}
+
 /* ============================ boot ============================ */
 async function boot() {
-  S.pid = selfId();
   initTilt();
+  if (HOSTED) { S.pid = null; S.loggedOut = true; renderSplash(); return bootHosted(); }
+  S.pid = selfId();
   render();
   let db = null;
   try {

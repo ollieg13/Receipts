@@ -1,0 +1,80 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function partyDoc(code) { return /databases/$(database)/documents/parties/$(code); }
+    function isMember(code) {
+      return signedIn() && exists(/databases/$(database)/documents/parties/$(code)/members/$(request.auth.uid));
+    }
+    function isOwner(code) {
+      return signedIn() && get(partyDoc(code)).data.ownerId == request.auth.uid;
+    }
+    // The owner may create/write fake "demo_*" teammates (the demo-activity tool). Real people only ever write as themselves.
+    function ownsDemoId(code, id) { return id.matches('demo_.*') && isOwner(code); }
+    function modest(s) { return s is string && s.size() <= 80; }
+
+    // each user's private list of parties they've joined
+    match /users/{uid}/parties/{code} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /parties/{code} {
+      // Joining needs to look a party up by its code, but nobody can list or search parties.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid && modest(request.resource.data.name);
+      allow update: if isMember(code) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isOwner(code);
+
+      match /members/{mid} {
+        allow read: if isMember(code);
+        allow create: if signedIn() && exists(partyDoc(code))
+          && (request.auth.uid == mid || ownsDemoId(code, mid))
+          && modest(request.resource.data.name);
+        allow update: if isMember(code) && modest(request.resource.data.name) && (
+          request.auth.uid == mid
+          || ownsDemoId(code, mid)
+          // a teammate may only apply/clear a Handicap on someone
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handicap', 'immuneUntil'])
+        );
+        allow delete: if isOwner(code) || (signedIn() && request.auth.uid == mid);
+      }
+
+      match /log/{id} {
+        allow read: if isMember(code);
+        allow create: if isMember(code) && (request.resource.data.memberId == request.auth.uid || ownsDemoId(code, request.resource.data.memberId));
+        allow delete: if isMember(code) && (resource.data.memberId == request.auth.uid || isOwner(code));
+        allow update: if false;
+      }
+
+      // only the party's creator can void a post
+      match /flags/{id} {
+        allow read: if isMember(code);
+        allow write: if isOwner(code);
+      }
+
+      match /punishments/{key} {
+        allow read, write: if isMember(code);
+      }
+
+      match /purchases/{id} {
+        allow read: if isMember(code);
+        allow create: if isMember(code) && (request.resource.data.memberId == request.auth.uid || ownsDemoId(code, request.resource.data.memberId));
+        allow delete: if isOwner(code);
+      }
+
+      match /reactions/{id} {
+        allow read, write: if isMember(code);
+      }
+      match /comments/{id} {
+        allow read, write: if isMember(code);
+      }
+
+      match /seasons/{id} {
+        allow read: if isMember(code);
+        allow create, delete: if isOwner(code);
+      }
+    }
+  }
+}

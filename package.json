@@ -1,0 +1,17 @@
+{
+  "name": "receipts",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Receipts — a social accountability app for friend groups",
+  "scripts": {
+    "build": "node build.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/rules.test.mjs\"",
+    "dev": "node build.mjs --emulator && firebase emulators:start --project demo-receipts",
+    "deploy": "node build.mjs && firebase deploy"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.34.0"
+  }
+}
