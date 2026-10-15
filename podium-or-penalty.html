@@ -50,10 +50,29 @@
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --wm: "Grand Hotel", "Snell Roundhand", "Brush Script MT", cursive;
     --app-w: 430px;
+    --outer: #050505;
     color-scheme: dark;
   }
+  :root[data-theme="light"] {
+    --bg: #ffffff; --surface-ds: #fafafa; --surface-raised: #f2f2f2;
+    --line: #dbdbdb; --line-strong: #e4e4e4;
+    --ink: #262626; --ink-dim: #737373; --ink-faint: #767676;
+    --accent: #0095f6; --danger: #ed4956; --success: #1f9d57; --gold: #a8750f;
+    --bg-2: #ffffff; --surface-solid: #fafafa; --surface-2: #fafafa;
+    --edge: #dbdbdb; --edge-hi: #c7c7c7; --ink-2: #737373; --ink-3: #767676;
+    --volt: #0095f6; --heat: #ed4956; --gain: #1f9d57;
+    --outer: #efefef;
+    color-scheme: light;
+  }
+  /* things that are deliberately always-dark: collectible cards and the photo viewer */
+  .pcard, .lightbox {
+    color-scheme: dark;
+    --bg: #000; --surface-ds: #121212; --surface-solid: #121212; --surface-2: #0a0a0a;
+    --line: #262626; --line-strong: #363636; --edge: #262626; --edge-hi: #363636;
+    --ink: #f5f5f5; --ink-dim: #a8a8a8; --ink-faint: #8a8a8a; --ink-2: #a8a8a8; --ink-3: #8a8a8a;
+  }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: #050505; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--outer); }
   body {
     margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
     font-family: var(--font); font-size: 14px; line-height: 1.4;
@@ -173,7 +192,7 @@
   .btn:active { transform: scale(0.98); }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
   .btn.ghost { background: var(--line-strong); color: var(--ink); border-color: transparent; }
-  .btn.ghost:hover { background: #4a4a4a; }
+  .btn.ghost:hover { background: color-mix(in srgb, var(--ink) 14%, var(--line-strong)); }
   .btn.heat, .btn.danger { background: var(--danger); color: var(--accent-ink); box-shadow: none; }
   .btn.sm { padding: 7px 13px; font-size: 0.78rem; border-radius: var(--radius-sm); }
   .btn.wide { width: 100%; }
@@ -598,7 +617,7 @@
     background: var(--surface-solid); border: 1px solid var(--edge-hi); color: var(--ink);
     padding: 11px 20px; border-radius: 999px; font-family: var(--font); font-weight: 700; font-size: 0.84rem;
     opacity: 0; pointer-events: none; transition: opacity 0.22s, transform 0.22s;
-    box-shadow: 0 12px 40px -10px rgba(0,0,0,0.7);
+    box-shadow: 0 12px 40px -10px rgba(0,0,0,0.35);
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -609,7 +628,7 @@
   @keyframes enter { from { opacity: 0; transform: translateY(14px); } }
 
   /* ---------------- onboarding ---------------- */
-  .gate { max-width: 460px; margin: 6vh auto 0; animation: enter 0.5s ease both; }
+  .gate { max-width: 460px; margin: 0 auto; padding: 6vh 16px 48px; animation: enter 0.5s ease both; }
   .gate .hero { text-align: center; margin-bottom: 22px; }
   .gate .hero h1 {
     font-family: var(--font); font-weight: 400; font-size: 2.3rem; line-height: 0.95;
@@ -701,6 +720,7 @@
   .lb-head { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; }
   .lb-head b { font-family: var(--font); }
   .lb-sub { font-size: 0.74rem; color: var(--ink-dim); }
+  .lightbox { color: var(--ink); }
 
   /* ---------------- composer ---------------- */
   .cmp { padding: 0; overflow: hidden; }
@@ -750,6 +770,31 @@
   .spot-band .pin { margin-left: auto; color: var(--ink-dim); letter-spacing: 0.06em; }
   .spot-chip { position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--danger); color: #fff; display: grid; place-items: center; }
   .spot-chip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------------- settings ---------------- */
+  .set-sec { margin: 22px 0 6px; font-size: 0.78rem; font-weight: 700; color: var(--ink-dim); }
+  .set-sec:first-child { margin-top: 4px; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 2px; border-bottom: 1px solid var(--line); font-size: 0.94rem; }
+  .set-row .sub { display: block; font-size: 0.76rem; color: var(--ink-dim); margin-top: 1px; }
+  .set-row.danger { color: var(--danger); }
+  .sw { position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; border: none; background: var(--line-strong); padding: 0; transition: background 0.18s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); transition: transform 0.18s; }
+  .sw[aria-checked="true"] { background: var(--accent); }
+  .sw[aria-checked="true"]::after { transform: translateX(18px); }
+  .pf-bio { white-space: pre-wrap; font-size: 0.9rem; margin-top: 2px; }
+  .field textarea#pf-bio { resize: none; }
+
+  /* ---------------- login ---------------- */
+  .gate .hero h1 { font-family: var(--wm); font-weight: 400; font-size: 3.4rem; line-height: 1; margin-bottom: 6px; }
+  .gate .hero.compact h1 { font-size: 2.2rem; }
+  .acct-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+  .acct-row:last-child { border-bottom: none; }
+  .acct-main { flex: 1; display: flex; align-items: center; gap: 12px; background: none; border: none; padding: 12px 0; text-align: left; color: var(--ink); min-width: 0; }
+  .acct-av { flex: none; display: block; }
+  .acct-t { display: grid; min-width: 0; }
+  .acct-t b { font-size: 0.96rem; }
+  .acct-t span { font-size: 0.78rem; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acct-x { flex: none; width: 32px; height: 32px; background: none; border: none; color: var(--ink-faint); }
 </style>
 
 <div id="app"></div>
@@ -1132,6 +1177,18 @@ function makeLocal() {
 }
 
 /* ============================ state ============================ */
+/* ---- appearance + device preferences (never synced; they belong to this browser) ---- */
+function themePref() { return localStorage.getItem("rcpt:theme") || "system"; }
+function applyTheme() {
+  const pref = themePref();
+  const dark = pref === "dark" || (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+applyTheme();
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (themePref() === "system") applyTheme(); }); } catch {}
+function getPrefs() { try { return { autoplay: true, ticker: true, ...JSON.parse(localStorage.getItem("rcpt:prefs") || "{}") }; } catch { return { autoplay: true, ticker: true }; } }
+function setPref(k, v) { localStorage.setItem("rcpt:prefs", JSON.stringify({ ...getPrefs(), [k]: v })); }
+
 const S = {
   backend: null, ready: false, pid: null, switchingParty: false, sampleAvailable: null,
   party: null, members: {}, log: [], flags: {}, punishments: {}, purchases: [], reactions: {}, seasons: {}, comments: {},
@@ -1142,7 +1199,7 @@ const S = {
   aiGen: { status: "idle", tasks: [], error: null },
   punGen: { status: "idle", severity: "", items: [], error: null },
   draftAv: { seed: (Math.random() * 1e9) | 0, color: Math.floor(Math.random() * 8) },
-  modal: null, lightbox: null, draftPhoto: null, draftVideo: null, draftBusy: null, draftNote: "",
+  loggedOut: false, demoBusy: "", modal: null, lightbox: null, draftPhoto: null, draftVideo: null, draftBusy: null, draftNote: "",
   logQ: "", pendingBallot: {},
   rivalA: null, rivalB: null, confirmEndSeason: false,
   confirmDeleteParty: false, deletingParty: false,
@@ -2003,6 +2060,57 @@ function teardownToIntro(code, onbMode) {
   S.punGen = { status: "idle", severity: "", items: [], error: null };
   S.onbMode = onbMode; S.modal = null; render();
 }
+/* ---- accounts: profiles saved on this device (not passwords — there is no server auth here) ---- */
+function accounts() { try { return JSON.parse(localStorage.getItem("rcpt:accounts") || "[]"); } catch { return []; } }
+function saveAccounts(list) { localStorage.setItem("rcpt:accounts", JSON.stringify(list.slice(0, 40))); }
+function rememberAccount(id, m) {
+  if (!id || !m) return;
+  const list = accounts(), i = list.findIndex((a) => a.id === id);
+  const rec = { id, name: m.name, seed: m.avatarSeed ?? null, color: m.avatarColor ?? null, party: (S.party && S.party.code) || (i >= 0 ? list[i].party : null), partyName: (S.party && S.party.name) || (i >= 0 ? list[i].partyName : "") };
+  if (i >= 0) { if (JSON.stringify(list[i]) === JSON.stringify(rec)) return; list[i] = rec; } else list.push(rec);
+  saveAccounts(list);
+}
+function logout() {
+  S.subs.forEach((u) => { try { u(); } catch {} });
+  S.subs = [];
+  resetActiveParty();
+  S.party = null; S.members = {}; S.modal = null; S.lightbox = null;
+  localStorage.setItem("rcpt:session", "out");
+  S.loggedOut = true; render(); scrollTo({ top: 0 });
+}
+async function loginAs(id) {
+  localStorage.setItem("rcpt:self", id); localStorage.removeItem("rcpt:session");
+  S.pid = id; S.loggedOut = false; S.modal = null; S.onbMode = "join";
+  const last = localStorage.getItem("rcpt:lastParty:" + id) || (accounts().find((a) => a.id === id) || {}).party;
+  if (last) {
+    const party = await S.backend.loadParty(last).catch(() => null);
+    if (party) { S.party = party; enterParty(last); return; }
+  }
+  S.party = null; S.members = {}; render();
+}
+function createAccount() {
+  const id = crypto.randomUUID ? crypto.randomUUID() : rid() + rid() + rid();
+  localStorage.setItem("rcpt:self", id); localStorage.removeItem("rcpt:session");
+  S.pid = id; S.loggedOut = false; S.party = null; S.members = {};
+  S.onbMode = "create"; S.onbStep = "basics"; render();
+}
+function renderLogin() {
+  const list = accounts();
+  const cur = localStorage.getItem("rcpt:self");
+  app.innerHTML = `<div class="gate login">
+    <div class="hero"><h1>Receipts</h1><p>${list.length ? "Log in to pick up where you left off." : "Create an account to get started."}</p></div>
+    ${list.length ? `<div class="card" style="padding:6px 14px">${list.map((a) => `<div class="acct-row">
+      <button class="acct-main" data-act="login-as" data-id="${esc(a.id)}">
+        <span class="acct-av">${avatarSVG(a.seed ?? hashStr(a.name || "?"), a.color ?? 0, 48)}</span>
+        <span class="acct-t"><b>${esc(a.name)}</b><span>${esc(a.partyName || "No party yet")}${a.id === cur ? " · last used" : ""}</span></span>
+      </button>
+      <button class="acct-x" data-act="remove-account" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from this device">✕</button>
+    </div>`).join("")}</div>` : ""}
+    <button class="btn wide" style="margin-top:14px" data-act="create-account">${list.length ? "Create new account" : "Create an account"}</button>
+    <button class="btn ghost wide" style="margin-top:10px" data-act="load-demo" ${S.demoBusy ? "disabled" : ""}>${S.demoBusy ? esc(S.demoBusy) : "Try the demo — Wes's Ultimate Frisbee Team"}</button>
+    <p class="hint" style="text-align:center;margin-top:16px">Accounts are profiles saved on this device. They aren't protected by a password.</p>
+  </div>`;
+}
 /* Guards against a client's own delete-party flow racing its own watchParty subscription: writing
    the "deleted" flag (see deleteParty()) delivers through this same client's live subscription too,
    which would otherwise trigger the "someone else deleted this" teardown path immediately — before
@@ -2013,7 +2121,7 @@ function enterParty(code) {
   S.subs = [];
   resetActiveParty(); // clears the outgoing party's data before the new one's first snapshot lands,
                        // so a switch never flashes stale data (S.switchingParty covers the gap itself)
-  localStorage.setItem("rcpt:lastParty", code);
+  localStorage.setItem("rcpt:lastParty", code); localStorage.setItem("rcpt:lastParty:" + S.pid, code);
   S.tab = "home"; S.youPage = null; S.profileId = null; S.profTab = "posts"; S.periodSel = THIS_WEEK; S.anim = true;
   _seenFeedIds = new Set();
   const b = S.backend;
@@ -2026,7 +2134,7 @@ function enterParty(code) {
     }
     S.switchingParty = false; S.party = p; if (p) rememberParty(code, p.name); render();
   }));
-  S.subs.push(b.watchMembers(code, (m) => { S.members = m; render(); }));
+  S.subs.push(b.watchMembers(code, (m) => { S.members = m; if (m[S.pid]) rememberAccount(S.pid, m[S.pid]); render(); }));
   S.subs.push(b.watchLog(code, (l) => { S.log = l; render(); }));
   S.subs.push(b.watchFlags(code, (f) => { S.flags = f; render(); }));
   S.subs.push(b.watchPunishments(code, (p) => { S.punishments = p; render(); }));
@@ -2130,7 +2238,9 @@ let _vidObs = null;
 function observeVideos() {
   if (_vidObs) _vidObs.disconnect();
   const vids = document.querySelectorAll("video.post-video");
-  if (!vids.length || !("IntersectionObserver" in window)) return;
+  if (!vids.length) return;
+  if (!getPrefs().autoplay) { vids.forEach((v) => { v._manual = true; const w = v.closest(".post-photo-wrap"); if (w) w.classList.add("paused"); }); return; }
+  if (!("IntersectionObserver" in window)) return;
   _vidObs = new IntersectionObserver((ents) => ents.forEach((en) => {
     const v = en.target;
     if (en.isIntersecting && en.intersectionRatio >= 0.6) { if (!v._manual) v.play().catch(() => {}); } else v.pause();
@@ -2150,6 +2260,7 @@ function entryLike(id) {
 /* ============================ render ============================ */
 function render() {
   if (!S.ready || S.switchingParty) return renderSplash();
+  if (S.loggedOut) return renderLogin();
   if (!S.party || !S.members[S.pid]) return renderOnboard();
   const drafts = [...document.querySelectorAll(".comment-input")].filter((i) => i.value).map((i) => [i.dataset.id, i.value]);
   const ae = document.activeElement;
@@ -2207,6 +2318,9 @@ function initTilt() {
 }
 
 /* ---------- onboarding ---------- */
+function loginLink() {
+  return `<p class="hint" style="text-align:center;margin-top:18px">${accounts().length ? `Already have an account on this device? <button class="link-name" style="color:var(--accent)" data-act="goto-login">Log in</button>` : `<button class="link-name" style="color:var(--accent)" data-act="goto-login">Try the demo team</button>`}</p>`;
+}
 function howItWorksBlock() {
   return `<div class="how">
     <span class="label">How it works</span>
@@ -2413,6 +2527,7 @@ function renderOnboard() {
         <button class="btn wide" data-act="do-join">Join</button>
       </div>
       ${howItWorksBlock()}
+      ${loginLink()}
     </div>`;
     return;
   }
@@ -2435,7 +2550,7 @@ function renderOnboard() {
       <button data-act="onb-mode" data-mode="join" aria-current="false">Join a party</button>
     </div>` : ""}
     ${inner}
-    ${step === "basics" ? howItWorksBlock() : ""}
+    ${step === "basics" ? howItWorksBlock() + loginLink() : ""}
   </div>`;
 }
 
@@ -2530,7 +2645,7 @@ function renderApp() {
             <svg viewBox="0 0 24 24">${NAV_ICONS.heart}</svg>${actN ? '<span class="hdr-dot"></span>' : ""}
           </button>
         </div>
-        ${S.tab === "home" && !S.profileId ? tickerHtml() : ""}
+        ${S.tab === "home" && !S.profileId && getPrefs().ticker ? tickerHtml() : ""}
       </header>
       <nav class="app-nav">${tabs.map(([id, l]) => id === "create"
         ? `<button class="nav-btn nav-create" data-act="open-create" aria-label="New post"><svg viewBox="0 0 24 24">${NAV_ICONS.create}</svg><span class="nav-label">${l}</span></button>`
@@ -2678,7 +2793,7 @@ function viewYouTaskList() {
         ${(t.addedBy === S.pid || amOwner) ? `<button class="flagbtn" data-act="del-custom" data-id="${t.id}">Remove</button>` : ""}
       </div>`).join("")}</div>` : '<div class="empty-feed">No tasks yet — be the first to add something worth doing.</div>'}`;
 }
-function viewYouSettings() {
+function viewYouEditProfile() {
   const me = S.members[S.pid] || {};
   const nColors = colorsUnlocked(S.pid) ? AV_COLORS.length : 8;
   const eq = me.equip || {};
@@ -2693,6 +2808,7 @@ function viewYouSettings() {
         ${list.map((it) => `<button class="buy ${cur === it.id ? "on" : "equip"}" style="width:auto" data-act="equip" data-kind="${kind}" data-id="${it.id}">${ren(it)}</button>`).join("")}
       </div></div>` : "";
   return `<label class="field"><span class="label">Display name</span><input type="text" id="pf-name" maxlength="24" value="${esc(me.name)}" /></label>
+    <label class="field"><span class="label">Bio</span><textarea id="pf-bio" rows="3" maxlength="150" placeholder="Tell the team something about you">${esc(me.bio || "")}</textarea></label>
     <div class="field"><span class="label">Avatar shape &amp; colour</span>
       <div class="av-picker">
         <span class="av-big">${avatarSVG(me.avatarSeed ?? hashStr(me.name), me.avatarColor ?? 0, 72)}</span>
@@ -2708,16 +2824,41 @@ function viewYouSettings() {
     ${equipStrip("flair", ownedFlair, eq.flair, (it) => it.name)}
     ${equipStrip("banners", ownedBanners, eq.banner, (it) => it.name)}
     <div style="display:flex;gap:8px;margin-top:6px;align-items:center">
-      <button class="btn sm" data-act="save-profile">Save name</button>
+      <button class="btn sm" data-act="save-profile">Save</button>
       <button class="btn ghost sm" data-act="you-page" data-you="shop">Shop for looks →</button>
     </div>`;
+}
+function viewYouSettings() {
+  const me = S.members[S.pid] || {};
+  const pref = themePref(), P = getPrefs();
+  const sw = (key, on) => `<button class="sw" role="switch" aria-checked="${on}" data-act="toggle-pref" data-k="${key}"></button>`;
+  const link = (label, act, extra, sub) => `<button class="you-row" data-act="${act}" ${extra || ""}><span>${label}${sub ? `<span class="sub" style="display:block;font-size:.76rem;color:var(--ink-dim)">${sub}</span>` : ""}</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>`;
+  return `<div class="set-sec">Your account</div>
+    <div class="you-rows">
+      ${link("Edit profile", "you-page", 'data-you="editProfile"', esc(me.name || ""))}
+      ${link("Party", "you-page", 'data-you="party"', esc(S.party.name) + " · code " + esc(S.party.code))}
+      ${link("Switch parties", "open-parties")}
+    </div>
+    <div class="set-sec">Appearance</div>
+    <div class="seg" style="margin:6px 0 4px">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-act="set-theme" data-v="${v}" aria-current="${pref === v}">${l}</button>`).join("")}</div>
+    <div class="set-sec">Preferences</div>
+    <div class="you-rows">
+      <div class="set-row"><span>Autoplay videos<span class="sub">Play clips silently as you scroll</span></span>${sw("autoplay", P.autoplay)}</div>
+      <div class="set-row"><span>Live ticker<span class="sub">The scrolling strip of recent posts on Home</span></span>${sw("ticker", P.ticker)}</div>
+    </div>
+    <div class="set-sec">Session</div>
+    <div class="you-rows">
+      <button class="you-row" data-act="open-logout"><span>Switch account</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>
+      <button class="you-row" data-act="open-logout" style="color:var(--danger)"><span>Log out of ${esc(firstName(me.name))}</span></button>
+    </div>
+    <p class="hint" style="margin-top:14px">${S.backend && S.backend.mode === "solo" ? "Solo mode — everything is stored in this browser only." : "Synced live through claude.ai. Accounts are profiles on this device, not passwords."}</p>`;
 }
 function viewYou() {
   const me = S.members[S.pid] || {};
   const rows = [
     ["activity", "My activity"], ["achievements", "Achievements"], ["objectives", "Weekly objectives"],
     ["shop", "Shop"], ["arsenal", "Arsenal"],
-    ["hallOfFame", "Hall of Fame"], ["party", "Party"], ["settings", "Settings"],
+    ["hallOfFame", "Hall of Fame"], ["party", "Party"], ["settings", "Settings"], ["editProfile", "Edit profile"],
   ];
   if (S.youPage) {
     const label = rows.find((r) => r[0] === S.youPage)?.[1] || "";
@@ -2728,6 +2869,7 @@ function viewYou() {
       : S.youPage === "objectives" ? viewYouObjectives()
       : S.youPage === "party" ? viewYouParty()
       : S.youPage === "settings" ? viewYouSettings()
+      : S.youPage === "editProfile" ? viewYouEditProfile()
       : S.youPage === "hallOfFame" ? hallOfFameSection()
       : '<div class="empty">Coming up next.</div>';
     const ownHeader = S.youPage === "shop" || S.youPage === "arsenal";
@@ -2805,8 +2947,9 @@ function viewProfile(id, isMe) {
       </div>
     </section>
     <div class="pf-name">${nm(m)} ${titleLine(m)}</div>
+    ${m.bio ? `<div class="pf-bio">${esc(m.bio)}</div>` : ""}
     <div class="pf-meta">${rk ? "#" + rk.rank + " all time" : ""}${isMe ? " · " + coins(id) + " coins" : ""}${id === partyOwnerId() ? " · Party leader" : ""}</div>
-    ${isMe ? `<div class="pf-btns"><button class="btn ghost sm" data-act="you-page" data-you="settings">Edit profile</button><button class="btn ghost sm" data-act="open-statement">My receipt</button></div>`
+    ${isMe ? `<div class="pf-btns"><button class="btn ghost sm" data-act="you-page" data-you="editProfile">Edit profile</button><button class="btn ghost sm" data-act="open-statement">My receipt</button></div>`
       : `<div class="pf-h2h"><b>You</b> ${h2h.overallA} pts · <b>${esc(firstName(m.name))}</b> ${h2h.overallB} pts · weeks won ${h2h.aWins}–${h2h.bWins}</div>`}
     <div class="pf-tabs" role="tablist">${tabIds.map((t) => `<button class="pf-tab" role="tab" data-act="profile-tab" data-t="${t}" aria-current="${tab === t}" aria-label="${tabLabel[t]}"><svg viewBox="0 0 24 24">${tabIcon[t]}</svg></button>`).join("")}</div>
     ${body}`;
@@ -3649,6 +3792,20 @@ function renderModal() {
       </div>
     </div>`;
   }
+  if (m.type === "logout") {
+    const me = S.members[S.pid] || {};
+    return `<div class="scrim" data-act="scrim">
+      <div class="sheet" style="max-width:380px">
+        <div class="card" style="text-align:center">
+          <div style="display:flex;justify-content:center;margin-bottom:10px">${av(me, 64)}</div>
+          <h2 style="font-size:1.15rem">Log out of ${esc(me.name || "this account")}?</h2>
+          <p class="hint" style="margin:8px 0 16px">You can log back in from this device any time — your party and posts stay put.</p>
+          <button class="btn danger wide" data-act="confirm-logout">Log out</button>
+          <button class="btn ghost wide" style="margin-top:8px" data-act="close-modal">Cancel</button>
+        </div>
+      </div>
+    </div>`;
+  }
   if (m.type === "footage") {
     const v = S.punishments[m.period];
     if (!v || !v.winner) return "";
@@ -4004,6 +4161,15 @@ document.addEventListener("click", async (e) => {
     else openProfile(d.id);
     return;
   }
+  if (a === "load-demo") { await loadDemo(); return; }
+  if (a === "open-logout") { S.modal = { type: "logout" }; render(); return; }
+  if (a === "confirm-logout") { logout(); return; }
+  if (a === "goto-login") { localStorage.setItem("rcpt:session", "out"); S.loggedOut = true; render(); return; }
+  if (a === "login-as") { await loginAs(d.id); return; }
+  if (a === "create-account") { createAccount(); return; }
+  if (a === "remove-account") { saveAccounts(accounts().filter((x) => x.id !== d.id)); render(); return; }
+  if (a === "set-theme") { localStorage.setItem("rcpt:theme", d.v); applyTheme(); render(); return; }
+  if (a === "toggle-pref") { const k = d.k; setPref(k, !getPrefs()[k]); render(); return; }
   if (a === "open-activity") {
     const key = "rcpt:actseen:" + S.party.code;
     const since = +(localStorage.getItem(key) || 0);
@@ -4090,7 +4256,8 @@ document.addEventListener("click", async (e) => {
 
   if (a === "save-profile") {
     const nm = ($("#pf-name").value || "").trim() || S.members[S.pid].name;
-    await saveMyProfile({ name: nm });
+    const bio = ($("#pf-bio") ? $("#pf-bio").value : S.members[S.pid].bio || "").trim().slice(0, 150);
+    await saveMyProfile({ name: nm, bio });
     toast("Saved"); return;
   }
   if (a === "switch-party") {
@@ -4137,6 +4304,259 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+/* ============================ demo team ============================ */
+/* "Try the demo" builds a complete, realistic party through the same backend methods the real app
+   uses, so every screen has something to show: 12 players, three weeks of posts with generated
+   photos (+ two short clips), reactions, comments, cosmetics, a finished punishment with pinned
+   footage, a live vote waiting on the demo captain, and an archived season. */
+const DEMO_CODE = "WESUF";
+const DEMO_NAME = "Wes's Ultimate Frisbee Team";
+const DEMO_TASKS = [
+  { id: "d_sprint", name: "Sprint workout", points: 20, cat: "Conditioning", freq: { type: "day", limit: 1 }, k: "sprint", w: 3 },
+  { id: "d_throw", name: "Throwing session (100 throws)", points: 15, cat: "Skills", freq: { type: "day", limit: 1 }, k: "throw", w: 4 },
+  { id: "d_prac", name: "Team practice", points: 30, cat: "Team", freq: { type: "week", limit: 3 }, k: "practice", w: 2 },
+  { id: "d_core", name: "Core workout", points: 10, cat: "Conditioning", freq: { type: "day", limit: 1 }, k: "core", w: 3 },
+  { id: "d_gym", name: "Gym lifting", points: 15, cat: "Conditioning", freq: { type: "day", limit: 1 }, k: "gym", w: 3 },
+  { id: "d_run", name: "Long run", points: 18, cat: "Conditioning", freq: { type: "week", limit: 2 }, k: "run", w: 2 },
+  { id: "d_stretch", name: "Stretch & mobility", points: 8, cat: "Recovery", freq: { type: "day", limit: 1 }, k: "stretch", w: 3 },
+  { id: "d_sleep", name: "Sleep 8+ hours", points: 6, cat: "Recovery", freq: { type: "day", limit: 1 }, k: "sleep", w: 2 },
+  { id: "d_film", name: "Film review", points: 12, cat: "Game IQ", freq: { type: "week", limit: 2 }, k: "film", w: 1 },
+  { id: "d_meal", name: "Meal prep", points: 10, cat: "Recovery", freq: { type: "week", limit: 2 }, k: "meal", w: 1 },
+];
+const DEMO_CAPTIONS = {
+  sprint: ["Hill sprints before sunrise. Legs: gone.", "10 x 40m, all out", "Track was empty, ego was not", "Cutting drills done. Please clap."],
+  throw: ["Hammers and flicks at the park", "Dialed in the backhand huck today", "100 throws, 3 drops, no excuses", "Wind was brutal, hucks were worse"],
+  practice: ["Great energy tonight, zone D is clicking", "Scrimmage got spicy", "New O-line looks scary", "Practice. Pizza after. Obviously."],
+  core: ["Plank gang", "Core day. Send help.", "Twenty minutes of regret", "Abs are a social construct"],
+  gym: ["Leg day, no skipping", "New deadlift PR, don't @ me", "Shoulders for layout season", "Lifting so I can dive harder"],
+  run: ["Long easy miles along the river", "5 miles before work", "Zone 2 and a podcast", "Sunrise run, 7 miles"],
+  stretch: ["Mobility flow, hips finally open", "Foam roller and feelings", "Yoga with the cat", "Recovery day, still counts"],
+  sleep: ["8h 20m. Unbeatable.", "Early night before tournament", "Tracking sleep like it's a sport", "Phone off at 9:30"],
+  film: ["Broke down our zone D from Saturday", "Watching the pros so you don't have to", "Film club: handler resets", "Found three turnovers I caused"],
+  meal: ["Chicken, rice, repeat", "Prepped lunches for the week", "Tournament snacks sorted", "Sunday prep, 10 boxes"],
+};
+const DEMO_COMMENTS = ["Let's gooo 🔥", "Huck of the day", "Who's picking up Saturday?", "Legs are cooked just looking at this", "Beast mode", "Okay captain energy", "This is why we win", "Same time tomorrow?", "Putting this on the team wall", "Show-off 😤", "Can't believe you did that at 6am", "Respect", "I'll bring the cooler Saturday", "Cleanest form on the team", "Alright I'm getting up now"];
+const DEMO_ROSTER = [
+  { key: "wes", name: "Wes Hartley", bio: "Captain. Huck first, ask questions later. 🥏", level: 0.85, seed: 41, color: 6, equip: { frame: "circuit", nameStyle: "glow", flair: "target", banner: "midnight", title: "iron_will" }, buy: [["frames", "circuit"], ["names", "glow"], ["flair", "target"], ["banners", "midnight"], ["upgrades", "momentum"], ["upgrades", "momentum"], ["boosts", "double"]] },
+  { key: "maya", name: "Maya Chen", bio: "Handler. Break-side flicks only.", level: 0.97, seed: 12, color: 2, equip: { frame: "gold", nameStyle: "gradient", flair: "crown", banner: "aurora", finish: "gilt", title: "century_club" }, buy: [["frames", "gold"], ["names", "gradient"], ["flair", "crown"], ["banners", "aurora"], ["finishes", "gilt"], ["upgrades", "momentum"], ["upgrades", "dividend"]] },
+  { key: "jordan", name: "Jordan Ellis", bio: "Deep D. I will find your disc.", level: 0.8, seed: 87, color: 5, equip: { frame: "pulse", flair: "rocket" }, buy: [["frames", "pulse"], ["flair", "rocket"]] },
+  { key: "priya", name: "Priya Nair", bio: "Cutter. Sprint workouts at 6am.", level: 0.92, seed: 23, color: 1, equip: { frame: "ember", flair: "fire", nameStyle: "outline" }, buy: [["frames", "ember"], ["flair", "fire"], ["names", "outline"], ["upgrades", "dividend"]] },
+  { key: "marcus", name: "Marcus Bell", bio: "Layouts are free.", level: 0.7, seed: 64, color: 8, equip: { flair: "skull" }, buy: [["flair", "skull"], ["unlocks", "colors"]] },
+  { key: "tess", name: "Tess Moreno", bio: "Mixed squad MVP. Coffee > sleep.", level: 0.76, seed: 9, color: 3, equip: { banner: "sunset", nameStyle: "shimmer" }, buy: [["banners", "sunset"], ["names", "shimmer"]] },
+  { key: "diego", name: "Diego Santos", bio: "Here for the cookouts.", level: 0.6, seed: 31, color: 4, equip: { frame: "slate" }, buy: [["frames", "slate"]] },
+  { key: "kenji", name: "Kenji Mori", bio: "Short king, long hucks.", level: 0.66, seed: 76, color: 0, equip: { frame: "comet", flair: "zap" }, buy: [["frames", "comet"], ["flair", "zap"], ["plays", "handicap"]] },
+  { key: "aaliyah", name: "Aaliyah Brooks", bio: "Rookie of the year (self-nominated).", level: 0.55, seed: 52, color: 10, equip: { flair: "star" }, buy: [["flair", "star"], ["unlocks", "colors"]] },
+  { key: "sam", name: "Sam Kowalski", bio: "Stat keeper. Yes, I counted your drops.", level: 0.42, seed: 18, color: 7, equip: {}, buy: [] },
+  { key: "lena", name: "Lena Fischer", bio: "Zone defense enjoyer.", level: 0.5, seed: 95, color: 9, equip: { banner: "citrus" }, buy: [["banners", "citrus"], ["unlocks", "colors"]] },
+  { key: "theo", name: "Theo Park", bio: "Rookie. Please be gentle.", level: 0.22, seed: 60, color: 11, equip: {}, buy: [["unlocks", "colors"]] },
+];
+const DEMO_PUNISHMENTS = ["Wear the pink pinnie all tournament", "Buy the team post-game pizza", "Sing the national anthem before warmups", "Carry the cooler for a month", "Give a pirate-voice hype speech", "Run a lap in a full mascot costume"];
+
+function demoPhoto(kind, rnd) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 360;
+  const x = cv.getContext("2d");
+  const T = { throw: ["#2e7d32", "#aed581", "🥏"], practice: ["#1b5e20", "#81c784", "🥏"], sprint: ["#e65100", "#ffcc80", "🏃"], core: ["#4527a0", "#b39ddb", "💪"], gym: ["#263238", "#90a4ae", "🏋️"], run: ["#01579b", "#81d4fa", "👟"], stretch: ["#ad1457", "#f8bbd0", "🧘"], sleep: ["#1a237e", "#9fa8da", "😴"], film: ["#212121", "#78909c", "🎬"], meal: ["#bf360c", "#ffe082", "🥗"] }[kind];
+  const g = x.createLinearGradient(0, rnd() * 360, 360, rnd() * 360);
+  g.addColorStop(0, T[0]); g.addColorStop(1, T[1]);
+  x.fillStyle = g; x.fillRect(0, 0, 360, 360);
+  if (kind === "throw" || kind === "practice") {
+    x.strokeStyle = "rgba(255,255,255,.55)"; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(30, 360); x.lineTo(110, 150); x.lineTo(250, 150); x.lineTo(330, 360); x.stroke();
+    x.beginPath(); x.moveTo(60, 270); x.lineTo(300, 270); x.stroke();
+    x.fillStyle = "#fff"; x.beginPath(); x.ellipse(60 + rnd() * 240, 70 + rnd() * 70, 34, 9, rnd() * 0.5 - 0.25, 0, 7); x.fill();
+  }
+  for (let i = 0; i < 9; i++) { x.fillStyle = `rgba(255,255,255,${0.04 + rnd() * 0.09})`; x.beginPath(); x.arc(rnd() * 360, rnd() * 360, 14 + rnd() * 50, 0, 7); x.fill(); }
+  x.font = "130px serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(T[2], 180 + (rnd() - 0.5) * 60, 200 + (rnd() - 0.5) * 50);
+  const v = x.createRadialGradient(180, 180, 120, 180, 180, 260); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.35)");
+  x.fillStyle = v; x.fillRect(0, 0, 360, 360);
+  return cv.toDataURL("image/jpeg", 0.55);
+}
+async function makeDemoClip(emoji, c1, c2) {
+  const mime = videoMime();
+  if (!mime) return null;
+  try {
+    const cv = document.createElement("canvas"); cv.width = cv.height = VIDEO_PX;
+    const x = cv.getContext("2d");
+    const draw = (t) => {
+      const g = x.createLinearGradient(0, 0, VIDEO_PX, VIDEO_PX); g.addColorStop(0, c1); g.addColorStop(1, c2);
+      x.fillStyle = g; x.fillRect(0, 0, VIDEO_PX, VIDEO_PX);
+      x.fillStyle = "rgba(255,255,255,.14)"; x.beginPath(); x.arc(180 + Math.sin(t * 2) * 120, 180, 90, 0, 7); x.fill();
+      x.font = "120px serif"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText(emoji, 180 + Math.sin(t * 3) * 80, 200 - Math.abs(Math.cos(t * 4)) * 70);
+    };
+    const rec = new MediaRecorder(cv.captureStream(20), { mimeType: mime, videoBitsPerSecond: 160000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((r) => (rec.onstop = r));
+    draw(0); rec.start(200);
+    const t0 = performance.now();
+    await new Promise((res) => { const iv = setInterval(() => { const t = (performance.now() - t0) / 1000; draw(t); if (t >= 2.4) { clearInterval(iv); res(); } }, 50); });
+    rec.stop(); await stopped;
+    draw(0.3);
+    const poster = cv.toDataURL("image/jpeg", 0.6);
+    const video = await blobToDataUri(new Blob(chunks, { type: mime.split(";")[0] }));
+    return poster.length + video.length <= MEDIA_BUDGET ? { poster, video } : null;
+  } catch { return null; }
+}
+async function loadDemo() {
+  if (S.demoBusy) return;
+  const step = (t) => { S.demoBusy = t; if (S.loggedOut) renderLogin(); };
+  const roster = () => DEMO_ROSTER.map((r) => ({ id: "demo_" + r.key, ...r }));
+  const addAccounts = () => {
+    const list = accounts().filter((a) => !a.id.startsWith("demo_"));
+    roster().forEach((r) => list.push({ id: r.id, name: r.name, seed: r.seed, color: r.color, party: DEMO_CODE, partyName: DEMO_NAME }));
+    saveAccounts(list);
+  };
+  try {
+    step("Setting up the team…");
+    const b = S.backend, code = DEMO_CODE;
+    const existing = await b.loadParty(code).catch(() => null);
+    if (existing && !existing.deleted) { addAccounts(); rememberParty(code, DEMO_NAME); markWelcomeSeen(code); S.demoBusy = ""; await loginAs("demo_wes"); return; }
+    const rnd = mulberry32(20261015), pick = (a) => a[Math.floor(rnd() * a.length)];
+    const wpick = () => { const tot = DEMO_TASKS.reduce((s, t) => s + t.w, 0); let r = rnd() * tot; for (const t of DEMO_TASKS) { r -= t.w; if (r <= 0) return t; } return DEMO_TASKS[0]; };
+    const R = roster(), byId = Object.fromEntries(R.map((r) => [r.id, r]));
+    const t0 = Date.now(), DAY = 864e5, H = 36e5;
+    const startOfDay = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    const createdAt = t0 - 38 * DAY;
+
+    step("Creating the roster…");
+    await b.saveParty(code, { name: DEMO_NAME, code, createdAt, ownerId: "demo_wes", mode: "personal", theme: "", themeGenCount: 0, demo: true,
+      punishmentPool: DEMO_PUNISHMENTS.slice(), customTasks: DEMO_TASKS.map(({ id, name, points, cat, freq }) => ({ id, name, points, cat, freq, addedBy: "demo_wes", source: "manual" })) });
+    for (const r of R) await b.saveMember(code, r.id, { name: r.name, avatarSeed: r.seed, avatarColor: r.color, joinedAt: createdAt + Math.floor(rnd() * 3 * DAY), bio: r.bio, equip: r.equip });
+    addAccounts(); rememberParty(code, DEMO_NAME);
+
+    // ---- posts ----
+    const plan = [];
+    R.forEach((r) => {
+      for (let d = 20; d >= 0; d--) {
+        const streaky = r.level >= 0.8 && d <= 9;
+        if (!(streaky ? rnd() < 0.96 : rnd() < r.level * 0.5)) continue;
+        const n = rnd() < r.level * 0.25 ? 2 : 1, used = new Set();
+        for (let i = 0; i < n; i++) {
+          const t = wpick(); if (used.has(t.id)) continue; used.add(t.id);
+          let ts = d === 0 ? t0 - (1.2 + rnd() * 17) * H : startOfDay(t0 - d * DAY) + (6 + rnd() * 15) * H;
+          if (ts > t0 - 30 * 60000) ts = t0 - 40 * 60000;
+          plan.push({ r, t, ts });
+        }
+      }
+      if (r.level >= 0.5 && !plan.some((p) => p.r === r && p.ts > t0 - 20 * H)) plan.push({ r, t: wpick(), ts: t0 - (2 + rnd() * 16) * H });
+    });
+    plan.sort((a, b2) => a.ts - b2.ts);
+    step("Filming two clips…");
+    const clipA = await makeDemoClip("🥏", "#2e7d32", "#aed581");
+    const clipB = await makeDemoClip("🩷", "#ad1457", "#f48fb1");
+    let vidDone = false;
+    const entries = plan.map((p, i) => {
+      const e = { memberId: p.r.id, memberName: p.r.name, avatarSeed: p.r.seed, avatarColor: p.r.color, equip: p.r.equip, taskId: p.t.id, taskName: p.t.name, points: p.t.points, basePoints: p.t.points, mods: [], category: p.t.cat,
+        note: rnd() < 0.7 ? pick(DEMO_CAPTIONS[p.t.k]) : "", photo: demoPhoto(p.t.k, rnd), weekKey: isoWeekKey(new Date(p.ts)), ts: p.ts };
+      return { id: "d" + (100 + i), e };
+    });
+    // maya's newest post is a clip
+    if (clipA) { const last = [...entries].reverse().find((x) => x.e.memberId === "demo_maya"); if (last) { last.e.photo = clipA.poster; last.e.video = clipA.video; last.e.note = "Handler reset drill, slowed down"; vidDone = true; } }
+    let n = 0;
+    for (let i = 0; i < entries.length; i += 6) {
+      step("Posting workouts… " + Math.min(entries.length, i + 6) + "/" + entries.length);
+      await Promise.all(entries.slice(i, i + 6).map((x) => b.addEntry(code, x.id, x.e)));
+    }
+
+    // ---- reactions + comments ----
+    const others = (id) => R.filter((r) => r.id !== id);
+    const recs = [], coms = [];
+    entries.forEach((x, i) => {
+      const age = (t0 - x.e.ts) / DAY, pool = others(x.e.memberId);
+      const likeCount = Math.min(pool.length, Math.floor(rnd() * (age < 3 ? 9 : 6)));
+      const rx = {};
+      pool.sort(() => rnd() - 0.5).slice(0, likeCount).forEach((m) => {
+        const roll = rnd(), emo = roll < 0.7 ? "❤️" : roll < 0.85 ? "🔥" : roll < 0.93 ? "👏" : "💪";
+        (rx[emo] = rx[emo] || {})[m.id] = x.e.ts + Math.floor((0.2 + rnd() * 6) * H);
+      });
+      if (Object.keys(rx).length) recs.push([x.id, rx]);
+      if (rnd() < 0.42) {
+        const k = 1 + Math.floor(rnd() * 3), list = [];
+        pool.sort(() => rnd() - 0.5).slice(0, k).forEach((m, j) => list.push({ id: "c" + i + "_" + j, authorId: m.id, authorName: m.name, text: pick(DEMO_COMMENTS), ts: x.e.ts + Math.floor((0.5 + rnd() * 8 + j) * H) }));
+        coms.push([x.id, list]);
+      }
+    });
+    for (let i = 0; i < recs.length; i += 8) { step("Adding reactions…"); await Promise.all(recs.slice(i, i + 8).map(([id, d2]) => b.setReactions(code, id, d2))); }
+    for (let i = 0; i < coms.length; i += 8) { step("Adding comments…"); await Promise.all(coms.slice(i, i + 8).map(([id, d2]) => b.setComments(code, id, d2))); }
+
+    // ---- shop + arsenal ----
+    step("Stocking the shop…");
+    let pi = 0;
+    const earned = {}, spent = {};
+    entries.forEach((x) => (earned[x.e.memberId] = (earned[x.e.memberId] || 0) + x.e.points));
+    const bought = {};
+    for (const r of R) {
+      for (const [kind, item] of r.buy) {
+        const it = kind === "upgrades" ? SHOP.upgrades.find((u) => u.id === item) : SHOP_INDEX[kind + ":" + item];
+        const cost = kind === "upgrades" ? it.levels[0].cost : it.cost;
+        if ((spent[r.id] || 0) + cost > (earned[r.id] || 0) * 0.9) continue;
+        spent[r.id] = (spent[r.id] || 0) + cost;
+        (bought[r.id] = bought[r.id] || new Set()).add(kind + ":" + item);
+        const row = { memberId: r.id, memberName: r.name, kind, item, cost, ts: t0 - (3 + rnd() * 15) * DAY };
+        if (kind === "plays" && item === "handicap") { row.targetId = "demo_theo"; row.targetName = "Theo Park"; row.blocked = false; row.ts = t0 - 2 * DAY; }
+        await b.addPurchase(code, "p" + pi++, row);
+      }
+      const slot = { frame: "frames", nameStyle: "names", flair: "flair", banner: "banners", finish: "finishes" };
+      const eq = {};
+      Object.entries(r.equip || {}).forEach(([k, v]) => { if (k === "title" || (bought[r.id] && bought[r.id].has(slot[k] + ":" + v))) eq[k] = v; });
+      if (JSON.stringify(eq) !== JSON.stringify(r.equip || {})) { r.equip = eq; await b.saveMember(code, r.id, { name: r.name, avatarSeed: r.seed, avatarColor: r.color, joinedAt: createdAt + 1, bio: r.bio, equip: eq }); }
+    }
+
+    // ---- punishments: last week finished (with pinned footage), this week mid-vote ----
+    step("Settling a punishment…");
+    const wkScore = (wk) => { const m = {}; R.forEach((r) => (m[r.id] = 0)); entries.forEach((x) => { if (x.e.weekKey === wk) m[x.e.memberId] += x.e.points; }); return m; };
+    const lastWk = isoWeekKey(new Date(t0 - 7 * DAY)), thisWk = isoWeekKey(new Date(t0));
+    const lowOf = (wk) => Object.entries(wkScore(wk)).sort((a, b2) => a[1] - b[1])[0];
+    const noms = (names, pool) => { const o = {}; pool.forEach((id, i) => (o[id] = { text: names[i % names.length], source: "pool", ts: t0 - 4 * DAY + i * 60000 })); return o; };
+    const optsFrom = (nm) => { const map = new Map(); Object.entries(nm).forEach(([mid, nn]) => { if (!map.has(nn.text)) map.set(nn.text, []); map.get(nn.text).push(mid); }); return [...map.entries()].map(([text, by], i) => ({ key: "o" + i, text, by })); };
+    {
+      const tid = "demo_theo", pts = wkScore(lastWk)[tid], tm = byId[tid];
+      const voters = R.filter((r) => r.id !== tid).map((r) => r.id);
+      const nm = noms(DEMO_PUNISHMENTS.slice(0, 4), voters.slice(0, 8));
+      const options = optsFrom(nm), ballots = {}, results = {};
+      options.forEach((o) => (results[o.key] = 0));
+      voters.forEach((id, i) => { const keys = i % 3 === 0 ? [options[0].key, options[1].key] : [options[0].key]; ballots[id] = keys; keys.forEach((k) => results[k]++); });
+      const win = options[0];
+      const footage = clipB ? { by: tid, name: tm.name, note: "Pink pinnie, zero regrets 🩷", photo: clipB.poster, video: clipB.video, ts: t0 - 30 * H }
+        : { by: tid, name: tm.name, note: "Pink pinnie, zero regrets 🩷", photo: demoPhoto("practice", rnd), ts: t0 - 30 * H };
+      await b.savePunishment(code, lastWk, { phase: "final", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: pts, nominations: nm, ballots, round: 1, openedBy: "Wes Hartley", openedAt: t0 - 6 * DAY,
+        options, results, winner: { key: win.key, text: win.text, count: results[win.key] }, decidedBy: "Wes Hartley", decidedAt: t0 - 3 * DAY, votingSince: t0 - 5 * DAY, footage });
+      const spotId = "pun-" + lastWk;
+      await b.setReactions(code, spotId, { "❤️": Object.fromEntries(voters.slice(0, 7).map((id, i) => [id, t0 - 28 * H + i * 600000])), "😂": { demo_wes: t0 - 27 * H, demo_maya: t0 - 26 * H }, "🔥": { demo_priya: t0 - 25 * H } });
+      await b.setComments(code, spotId, [
+        { id: "sc1", authorId: "demo_maya", authorName: "Maya Chen", text: "The pinnie suits you 😂", ts: t0 - 29 * H },
+        { id: "sc2", authorId: "demo_wes", authorName: "Wes Hartley", text: "Accountability. Love to see it.", ts: t0 - 28 * H },
+        { id: "sc3", authorId: "demo_jordan", authorName: "Jordan Ellis", text: "Wear it Saturday too", ts: t0 - 26 * H },
+      ]);
+    }
+    {
+      const tid = "demo_sam", pts = wkScore(thisWk)[tid], tm = byId[tid];
+      const voters = R.filter((r) => r.id !== tid).map((r) => r.id);
+      const nm = noms(DEMO_PUNISHMENTS.slice(2), voters.filter((id) => id !== "demo_wes").slice(0, 6));
+      const options = optsFrom(nm), ballots = {};
+      voters.filter((id) => id !== "demo_wes").slice(0, 7).forEach((id, i) => (ballots[id] = [options[i % options.length].key]));
+      await b.savePunishment(code, thisWk, { phase: "vote", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: pts, nominations: nm, ballots, round: 1, options, openedBy: "Maya Chen", openedAt: t0 - 5 * H, votingSince: t0 - 2 * H });
+    }
+
+    // ---- archived season ----
+    step("Archiving last season…");
+    const totals = R.map((r) => ({ r, pts: Math.round(r.level * 520 + rnd() * 60) })).sort((a, b2) => b2.pts - a.pts);
+    const standings = totals.map((x, i) => ({ memberId: x.r.id, name: x.r.name, avatarSeed: x.r.seed, avatarColor: x.r.color, equip: x.r.equip || null, pts: x.pts, rank: i + 1 }));
+    await b.addSeason(code, "s1", { number: 1, name: "Spring Season", startedAt: t0 - 120 * DAY, endedAt: t0 - 40 * DAY, endedBy: "Wes Hartley", standings,
+      awards: { champion: { memberId: standings[0].memberId, name: standings[0].name, pts: standings[0].pts }, mostTasks: { memberId: "demo_maya", name: "Maya Chen", n: 71 }, mostPunished: { memberId: "demo_theo", name: "Theo Park", n: 3 }, longestStreak: { memberId: "demo_priya", name: "Priya Nair", n: 19 }, biggestSpender: { memberId: "demo_maya", name: "Maya Chen", n: 860 } } });
+
+    markWelcomeSeen(code);
+    S.demoBusy = "";
+    await loginAs("demo_wes");
+    toast("Demo team ready — you're Wes");
+  } catch (err) {
+    console.error(err);
+    S.demoBusy = ""; toast("Couldn't build the demo team"); if (S.loggedOut) renderLogin();
+  }
+}
+
 /* ============================ boot ============================ */
 async function boot() {
   S.pid = selfId();
@@ -4150,13 +4570,15 @@ async function boot() {
     ]);
   } catch { db = null; }
   S.backend = db ? makeCloud(db) : makeLocal();
+  S.loggedOut = localStorage.getItem("rcpt:session") === "out";
   S.ready = true;
   // Checked once, quietly, in the background — claude.use() itself never prompts for consent
   // (only an actual sample call does), so this can't surprise the viewer. Every AI entry point
   // reads S.sampleAvailable to hide itself cleanly instead of offering a button that would just
   // error when clicked — known-unavailable is known before anyone ever taps anything.
   getSample().then((fn) => { S.sampleAvailable = !!fn; render(); });
-  const last = localStorage.getItem("rcpt:lastParty");
+  if (S.loggedOut) { render(); return; }
+  const last = localStorage.getItem("rcpt:lastParty:" + S.pid) || localStorage.getItem("rcpt:lastParty");
   if (last) {
     const party = await S.backend.loadParty(last).catch(() => null);
     if (party) { S.party = party; enterParty(last); return; }
