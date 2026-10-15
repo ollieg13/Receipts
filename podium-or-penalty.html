@@ -1007,7 +1007,7 @@ const dayKey = (ts) => { const d = new Date(ts); return d.getFullYear() + "." + 
 function ago(ts) {
   const s = (Date.now() - ts) / 1000;
   if (s < 45) return "just now";
-  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 3600) return Math.max(1, Math.floor(s / 60)) + "m ago";
   if (s < 86400) return Math.floor(s / 3600) + "h ago";
   if (s < 604800) return Math.floor(s / 86400) + "d ago";
   return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -1199,7 +1199,7 @@ const S = {
   aiGen: { status: "idle", tasks: [], error: null },
   punGen: { status: "idle", severity: "", items: [], error: null },
   draftAv: { seed: (Math.random() * 1e9) | 0, color: Math.floor(Math.random() * 8) },
-  loggedOut: false, demoBusy: "", modal: null, lightbox: null, draftPhoto: null, draftVideo: null, draftBusy: null, draftNote: "",
+  loggedOut: false, demoBusy: "", demoLive: false, modal: null, lightbox: null, draftPhoto: null, draftVideo: null, draftBusy: null, draftNote: "",
   logQ: "", pendingBallot: {},
   rivalA: null, rivalB: null, confirmEndSeason: false,
   confirmDeleteParty: false, deletingParty: false,
@@ -2071,6 +2071,7 @@ function rememberAccount(id, m) {
   saveAccounts(list);
 }
 function logout() {
+  demoLiveStop();
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
   resetActiveParty();
@@ -2831,7 +2832,7 @@ function viewYouEditProfile() {
 function viewYouSettings() {
   const me = S.members[S.pid] || {};
   const pref = themePref(), P = getPrefs();
-  const sw = (key, on) => `<button class="sw" role="switch" aria-checked="${on}" data-act="toggle-pref" data-k="${key}"></button>`;
+  const sw = (key, on) => `<button class="sw" role="switch" aria-checked="${on}" data-act="${key === "demolive" ? "toggle-demo-live" : "toggle-pref"}" data-k="${key}"></button>`;
   const link = (label, act, extra, sub) => `<button class="you-row" data-act="${act}" ${extra || ""}><span>${label}${sub ? `<span class="sub" style="display:block;font-size:.76rem;color:var(--ink-dim)">${sub}</span>` : ""}</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>`;
   return `<div class="set-sec">Your account</div>
     <div class="you-rows">
@@ -2846,6 +2847,11 @@ function viewYouSettings() {
       <div class="set-row"><span>Autoplay videos<span class="sub">Play clips silently as you scroll</span></span>${sw("autoplay", P.autoplay)}</div>
       <div class="set-row"><span>Live ticker<span class="sub">The scrolling strip of recent posts on Home</span></span>${sw("ticker", P.ticker)}</div>
     </div>
+    ${S.party.demo ? `<div class="set-sec">Demo tools</div>
+    <div class="you-rows">
+      <div class="set-row"><span>Live activity<span class="sub">Teammates post, like and comment while you watch</span></span>${sw("demolive", S.demoLive)}</div>
+      <button class="you-row" data-act="demo-burst" ${S.demoBusy ? "disabled" : ""}><span>${S.demoBusy === "burst" ? "Adding activity…" : "Add a burst of activity"}<span class="sub" style="display:block;font-size:.76rem;color:var(--ink-dim)">18 new posts, ~60 reactions, ~30 comments</span></span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>
+    </div>` : ""}
     <div class="set-sec">Session</div>
     <div class="you-rows">
       <button class="you-row" data-act="open-logout"><span>Switch account</span><svg viewBox="0 0 24 24" class="chev">${NAV_ICONS.chevRight}</svg></button>
@@ -3040,9 +3046,10 @@ function viewHQ() {
   pendingFootage().forEach(({ k, v }) => notices.push({ text: `<b>You owe:</b> ${esc(v.winner.text)} — post the footage`, act: "open-footage", period: k, cta: "Upload", urgent: true }));
   if (me.handicap && me.handicap.until > now()) notices.push({ text: `<b>${esc(me.handicap.byName)}</b> handicapped you — next task worth ${Math.round((me.handicap.pct ?? 0.5) * 100)}% for ${hoursLeft(me.handicap.until)}`, urgent: true });
   if (me.pendingDouble || me.pendingTriple) notices.push({ text: `<b>${me.pendingTriple ? "3×" : "2×"} charge ready</b> on your next task`, tab: "log", cta: "Log" });
+  let upgradeNoticed = false;
   SHOP.upgrades.forEach((u) => {
     const lvl = upgradeLevel(S.pid, u.id);
-    if (lvl < u.levels.length && bal >= u.levels[lvl].cost) notices.push({ text: `You can afford <b>${esc(u.name)}</b> Lv ${lvl + 1}`, you: "arsenal", cta: "Arsenal" });
+    if (!upgradeNoticed && lvl < u.levels.length && bal >= u.levels[lvl].cost && (upgradeNoticed = true)) notices.push({ text: `You can afford <b>${esc(u.name)}</b> Lv ${lvl + 1}`, you: "arsenal", cta: "Arsenal" });
   });
 
   const pulse = combinedFeed(30);
@@ -4169,6 +4176,8 @@ document.addEventListener("click", async (e) => {
   if (a === "create-account") { createAccount(); return; }
   if (a === "remove-account") { saveAccounts(accounts().filter((x) => x.id !== d.id)); render(); return; }
   if (a === "set-theme") { localStorage.setItem("rcpt:theme", d.v); applyTheme(); render(); return; }
+  if (a === "toggle-demo-live") { if (S.demoLive) demoLiveStop(); else demoLiveStart(); render(); return; }
+  if (a === "demo-burst") { await demoBurst(); return; }
   if (a === "toggle-pref") { const k = d.k; setPref(k, !getPrefs()[k]); render(); return; }
   if (a === "open-activity") {
     const key = "rcpt:actseen:" + S.party.code;
@@ -4335,7 +4344,7 @@ const DEMO_CAPTIONS = {
   film: ["Broke down our zone D from Saturday", "Watching the pros so you don't have to", "Film club: handler resets", "Found three turnovers I caused"],
   meal: ["Chicken, rice, repeat", "Prepped lunches for the week", "Tournament snacks sorted", "Sunday prep, 10 boxes"],
 };
-const DEMO_COMMENTS = ["Let's gooo 🔥", "Huck of the day", "Who's picking up Saturday?", "Legs are cooked just looking at this", "Beast mode", "Okay captain energy", "This is why we win", "Same time tomorrow?", "Putting this on the team wall", "Show-off 😤", "Can't believe you did that at 6am", "Respect", "I'll bring the cooler Saturday", "Cleanest form on the team", "Alright I'm getting up now"];
+const DEMO_COMMENTS = ["Let's gooo 🔥", "Huck of the day", "Who's picking up Saturday?", "Legs are cooked just looking at this", "Beast mode", "Okay captain energy", "This is why we win", "Same time tomorrow?", "Putting this on the team wall", "Show-off 😤", "Can't believe you did that at 6am", "Respect", "I'll bring the cooler Saturday", "Cleanest form on the team", "Alright I'm getting up now", "Okay that disc flight is illegal", "Who taught you that?? 😳", "See you at 7 sharp", "My hamstrings just filed a complaint", "Adding this to the highlight reel", "Consistency is scary", "Tell me your secret", "Bring snacks Saturday", "Coach would cry", "This is the way", "Not me getting out-worked by Maya again", "Rookie numbers? No. Veteran numbers.", "Sunday long run crew assemble", "Look at that form 👀", "Lock in 🔒"];
 const DEMO_ROSTER = [
   { key: "wes", name: "Wes Hartley", bio: "Captain. Huck first, ask questions later. 🥏", level: 0.85, seed: 41, color: 6, equip: { frame: "circuit", nameStyle: "glow", flair: "target", banner: "midnight", title: "iron_will" }, buy: [["frames", "circuit"], ["names", "glow"], ["flair", "target"], ["banners", "midnight"], ["upgrades", "momentum"], ["upgrades", "momentum"], ["boosts", "double"]] },
   { key: "maya", name: "Maya Chen", bio: "Handler. Break-side flicks only.", level: 0.97, seed: 12, color: 2, equip: { frame: "gold", nameStyle: "gradient", flair: "crown", banner: "aurora", finish: "gilt", title: "century_club" }, buy: [["frames", "gold"], ["names", "gradient"], ["flair", "crown"], ["banners", "aurora"], ["finishes", "gilt"], ["upgrades", "momentum"], ["upgrades", "dividend"]] },
@@ -4429,7 +4438,7 @@ async function loadDemo() {
     // ---- posts ----
     const plan = [];
     R.forEach((r) => {
-      for (let d = 20; d >= 0; d--) {
+      for (let d = 34; d >= 0; d--) {
         const streaky = r.level >= 0.8 && d <= 9;
         if (!(streaky ? rnd() < 0.96 : rnd() < r.level * 0.5)) continue;
         const n = rnd() < r.level * 0.25 ? 2 : 1, used = new Set();
@@ -4446,6 +4455,7 @@ async function loadDemo() {
     step("Filming two clips…");
     const clipA = await makeDemoClip("🥏", "#2e7d32", "#aed581");
     const clipB = await makeDemoClip("🩷", "#ad1457", "#f48fb1");
+    const clipC = await makeDemoClip("🏃", "#e65100", "#ffcc80");
     let vidDone = false;
     const entries = plan.map((p, i) => {
       const e = { memberId: p.r.id, memberName: p.r.name, avatarSeed: p.r.seed, avatarColor: p.r.color, equip: p.r.equip, taskId: p.t.id, taskName: p.t.name, points: p.t.points, basePoints: p.t.points, mods: [], category: p.t.cat,
@@ -4454,6 +4464,7 @@ async function loadDemo() {
     });
     // maya's newest post is a clip
     if (clipA) { const last = [...entries].reverse().find((x) => x.e.memberId === "demo_maya"); if (last) { last.e.photo = clipA.poster; last.e.video = clipA.video; last.e.note = "Handler reset drill, slowed down"; vidDone = true; } }
+    if (clipC) { const last = [...entries].reverse().find((x) => x.e.memberId === "demo_priya"); if (last) { last.e.photo = clipC.poster; last.e.video = clipC.video; last.e.note = "6am hill repeats, who's in next week?"; } }
     let n = 0;
     for (let i = 0; i < entries.length; i += 6) {
       step("Posting workouts… " + Math.min(entries.length, i + 6) + "/" + entries.length);
@@ -4540,6 +4551,17 @@ async function loadDemo() {
       await b.savePunishment(code, thisWk, { phase: "vote", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: pts, nominations: nm, ballots, round: 1, options, openedBy: "Maya Chen", openedAt: t0 - 5 * H, votingSince: t0 - 2 * H });
     }
 
+    // ---- older verdicts, so Past verdicts and the Hall of Fame have history ----
+    for (const [ago, tid, text, note] of [[2, "demo_sam", DEMO_PUNISHMENTS[2], "Anthem delivered. Off-key and proud."], [3, "demo_aaliyah", DEMO_PUNISHMENTS[3], "Cooler duty: day 1 of 30."], [4, "demo_theo", DEMO_PUNISHMENTS[4], "Arrr. Hydrate or die-drate."]]) {
+      const wk = isoWeekKey(new Date(t0 - (ago * 7 + 1) * DAY)), tm = byId[tid], voters = R.filter((r) => r.id !== tid).map((r) => r.id);
+      const nm = noms([text, DEMO_PUNISHMENTS[1]], voters.slice(0, 6)), options = optsFrom(nm), ballots = {}, results = {};
+      options.forEach((o) => (results[o.key] = 0));
+      voters.forEach((id) => { ballots[id] = [options[0].key]; results[options[0].key]++; });
+      await b.savePunishment(code, wk, { phase: "final", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: wkScore(wk)[tid] || 0, nominations: nm, ballots, round: 1, openedBy: "Wes Hartley", openedAt: t0 - (ago * 7 + 0.5) * DAY,
+        options, results, winner: { key: options[0].key, text, count: results[options[0].key] }, decidedBy: "Wes Hartley", decidedAt: t0 - (ago * 7 - 0.5) * DAY,
+        footage: { by: tid, name: tm.name, note, photo: demoPhoto("practice", rnd), ts: t0 - (ago * 7 - 1) * DAY } });
+    }
+
     // ---- archived season ----
     step("Archiving last season…");
     const totals = R.map((r) => ({ r, pts: Math.round(r.level * 520 + rnd() * 60) })).sort((a, b2) => b2.pts - a.pts);
@@ -4555,6 +4577,72 @@ async function loadDemo() {
     console.error(err);
     S.demoBusy = ""; toast("Couldn't build the demo team"); if (S.loggedOut) renderLogin();
   }
+}
+
+/* ---- demo activity engine: one-off bursts and a live simulator, demo party only ---- */
+const _rpick = (a) => a[Math.floor(Math.random() * a.length)];
+function demoIds() { return Object.keys(S.members).filter((id) => id.startsWith("demo_")); }
+function demoWeightedMember() {
+  const ids = demoIds(); if (!ids.length) return null;
+  const lv = (id) => ((DEMO_ROSTER.find((r) => "demo_" + r.key === id) || {}).level || 0.5) + 0.1;
+  let r = Math.random() * ids.reduce((s2, id) => s2 + lv(id), 0);
+  for (const id of ids) { r -= lv(id); if (r <= 0) return id; }
+  return ids[0];
+}
+async function demoPost(ageMs) {
+  const id = demoWeightedMember(); if (!id) return;
+  const m = S.members[id], t = _rpick(DEMO_TASKS), ts = Date.now() - (ageMs || 0);
+  const entry = { memberId: id, memberName: m.name, avatarSeed: m.avatarSeed ?? null, avatarColor: m.avatarColor ?? null, equip: m.equip || null, taskId: t.id, taskName: t.name, points: t.points, basePoints: t.points, mods: [], category: t.cat,
+    note: Math.random() < 0.75 ? _rpick(DEMO_CAPTIONS[t.k]) : "", photo: demoPhoto(t.k, Math.random), weekKey: isoWeekKey(new Date(ts)), ts };
+  await S.backend.addEntry(S.party.code, "b" + ts.toString(36) + Math.random().toString(36).slice(2, 6), entry);
+}
+async function demoReact(preferMe) {
+  const recent = S.log.filter((e) => Date.now() - e.ts < 4 * 864e5 && !isVoid(e.id));
+  if (!recent.length) return;
+  const mine = recent.filter((e) => e.memberId === S.pid);
+  const post = preferMe && mine.length && Math.random() < 0.6 ? _rpick(mine) : _rpick(recent.slice(0, 30));
+  const who = _rpick(demoIds().filter((id) => id !== post.memberId)); if (!who) return;
+  const roll = Math.random(), emo = roll < 0.65 ? "❤️" : roll < 0.8 ? "🔥" : roll < 0.9 ? "👏" : roll < 0.96 ? "😂" : "💪";
+  const cur = {}; Object.entries(S.reactions[post.id] || {}).forEach(([e, v]) => (cur[e] = { ...v }));
+  if (Object.values(cur).some((v) => v[who])) return;
+  (cur[emo] = cur[emo] || {})[who] = Date.now();
+  await S.backend.setReactions(S.party.code, post.id, cur);
+}
+async function demoComment(preferMe) {
+  const recent = S.log.filter((e) => Date.now() - e.ts < 3 * 864e5 && !isVoid(e.id));
+  if (!recent.length) return;
+  const mine = recent.filter((e) => e.memberId === S.pid);
+  const post = preferMe && mine.length && Math.random() < 0.6 ? _rpick(mine) : _rpick(recent.slice(0, 25));
+  const who = _rpick(demoIds().filter((id) => id !== post.memberId)); if (!who) return;
+  const author = S.members[post.memberId];
+  const text = Math.random() < 0.25 ? `@${firstName(author.name)} ${_rpick(DEMO_COMMENTS)}` : _rpick(DEMO_COMMENTS);
+  const cur = (S.comments[post.id] || []).slice();
+  cur.push({ id: "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), authorId: who, authorName: S.members[who].name, text, ts: Date.now() });
+  await S.backend.setComments(S.party.code, post.id, cur);
+}
+async function demoBurst() {
+  if (S.demoBusy || !S.party || !S.party.demo) return;
+  S.demoBusy = "burst"; render();
+  try {
+    toast("Adding activity…");
+    for (let i = 0; i < 18; i++) await demoPost((i / 18) * 7 * 36e5 + Math.random() * 36e5);
+    await new Promise((r) => setTimeout(r, 150));
+    for (let i = 0; i < 60; i++) { await demoReact(true); if (i % 12 === 0) await new Promise((r) => setTimeout(r, 40)); }
+    for (let i = 0; i < 30; i++) await demoComment(true);
+    toast("Added 18 posts, reactions and comments");
+  } catch (e) { console.error(e); toast("Couldn't add activity"); }
+  S.demoBusy = ""; render();
+}
+let _demoTimer = 0;
+function demoLiveStop() { clearInterval(_demoTimer); _demoTimer = 0; S.demoLive = false; }
+function demoLiveStart() {
+  demoLiveStop(); S.demoLive = true;
+  _demoTimer = setInterval(async () => {
+    if (!S.party || !S.party.demo || S.loggedOut) { demoLiveStop(); return; }
+    if (document.hidden) return;
+    const r = Math.random();
+    try { if (r < 0.5) await demoReact(true); else if (r < 0.78) await demoComment(true); else await demoPost(0); } catch {}
+  }, 2200);
 }
 
 /* ============================ boot ============================ */
