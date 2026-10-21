@@ -68,11 +68,24 @@ times a day can use up the daily reads. If you hit that, switching the project t
 (Blaze) costs cents at friend-group scale. Photos and clips are stored inside the database, so they count toward
 the 1 GB.
 
+## Task / punishment suggestions ("AI")
+On the hosted site, **Generate tasks**, **✨ Suggest** (points) and **Generate punishments** work out of the box: they
+build suggestions from the group's description with no account or key needed (they're keyword-based, not a language model).
+
+**Optional — real Claude suggestions** (needs the Firebase pay-as-you-go plan and an Anthropic API key; *not yet tested against the live API*):
+1. Get a key at <https://console.anthropic.com>.
+2. Add `"functions": { "source": "functions" }` to `firebase.json`, then:
+   ```bash
+   npx firebase functions:secrets:set ANTHROPIC_API_KEY
+   npx firebase deploy --only functions
+   ```
+3. Copy the printed function URL into `firebase-config.json` as `"aiEndpoint": "https://…/ai"`, then `npm run deploy`.
+Requests are limited to 30 per person per hour, and if the call fails the app falls back to the built-in suggestions.
+
 ## Known limits / next steps before a big public launch
 - **Moderation:** only a party's creator can void a post. There's no report/block button yet.
 - **Privacy/legal:** add a privacy policy and terms before inviting strangers (especially anyone under 18).
 - **Party codes** are 5 characters — fine for friend groups; a longer code or join-approval step is safer if codes get shared widely.
-- **AI task generation** only works inside claude.ai (it uses Claude's built-in model access). On the hosted site those buttons are hidden;
-  adding it back needs a small server function holding an Anthropic API key.
+- **Suggestions** on the hosted site are keyword-based unless you enable the optional Claude function above.
 - **Scale:** the app downloads a whole party's posts when opened. Fine for hundreds of posts; thousands will need paging.
 - **No email verification or password rules** beyond Firebase's defaults (6+ characters).

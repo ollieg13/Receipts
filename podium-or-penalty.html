@@ -3,7 +3,7 @@
 <meta name="description" content="Set up a party around your own goals or a theme Claude builds a task list for, log real tasks with photo proof, and climb the points board. Lowest score answers to a group-voted punishment; the party's creator can void a faked task." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=JetBrains+Mono:wght@400;700&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=JetBrains+Mono:wght@400;700&display=swap" />
 
 <style>
   :root {
@@ -48,7 +48,7 @@
     --radius-md: 12px;
     --radius-lg: 16px;
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --wm: "Grand Hotel", "Snell Roundhand", "Brush Script MT", cursive;
+    --wm: "Bricolage Grotesque", var(--font);
     --app-w: 430px;
     --outer: #050505;
     color-scheme: dark;
@@ -96,7 +96,7 @@
   @media (max-width: 430px) { .app-shell { border-left: none; border-right: none; } }
   .app-header { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--line); }
   .app-header-in { height: 46px; padding: 0 14px; display: flex; align-items: center; gap: 8px; }
-  .wordmark { font-family: var(--wm); font-weight: 400; font-size: 1.9rem; line-height: 1; color: var(--ink); padding-bottom: 3px; }
+  .wordmark { font-family: var(--wm); font-weight: 800; font-size: 1.4rem; line-height: 1; letter-spacing: -0.03em; color: var(--ink); }
   .party-switch { display: flex; align-items: center; gap: 2px; background: none; border: none; color: var(--ink-dim); font-size: 0.82rem; padding: 4px 6px; border-radius: var(--radius-sm); }
   .party-switch:hover { color: var(--ink); }
   .party-switch-name { max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -785,8 +785,8 @@
   .field textarea#pf-bio { resize: none; }
 
   /* ---------------- login ---------------- */
-  .gate .hero h1 { font-family: var(--wm); font-weight: 400; font-size: 3.4rem; line-height: 1; margin-bottom: 6px; }
-  .gate .hero.compact h1 { font-size: 2.2rem; }
+  .gate .hero h1 { font-family: var(--wm); font-weight: 800; font-size: 2.8rem; line-height: 1; letter-spacing: -0.03em; margin-bottom: 8px; }
+  .gate .hero.compact h1 { font-size: 1.9rem; }
   .acct-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
   .acct-row:last-child { border-bottom: none; }
   .acct-main { flex: 1; display: flex; align-items: center; gap: 12px; background: none; border: none; padding: 12px 0; text-align: left; color: var(--ink); min-width: 0; }
@@ -1177,6 +1177,9 @@ function makeLocal() {
 }
 
 /* ============================ state ============================ */
+/* Hosted site (firebase-config.js defines window.RCPT_FIREBASE) vs. claude.ai artifact / solo mode. */
+const HOSTED = !!window.RCPT_FIREBASE;
+
 /* ---- appearance + device preferences (never synced; they belong to this browser) ---- */
 function themePref() { return localStorage.getItem("rcpt:theme") || "system"; }
 function applyTheme() {
@@ -1668,17 +1671,183 @@ function sanitizeGeneratedTasks(data, existingNames, count) {
 let _samplePromise = null;
 function getSample() {
   if (!_samplePromise) {
-    _samplePromise = (window.claude && window.claude.use) ? window.claude.use("sample").catch(() => null) : Promise.resolve(null);
+    const ep = HOSTED && window.RCPT_FIREBASE.aiEndpoint;
+    _samplePromise = ep
+      ? Promise.resolve({ json: async (prompt) => {
+          const tok = await _fb.auth.currentUser.getIdToken();
+          const r = await fetch(ep, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ prompt }) });
+          if (!r.ok) { const e = new Error("AI request failed"); e.code = r.status === 429 ? "rate_limited" : "upstream_error"; throw e; }
+          return (await r.json()).data;
+        } })
+      : (HOSTED ? Promise.resolve(null) : (window.claude && window.claude.use) ? window.claude.use("sample").catch(() => null) : Promise.resolve(null));
   }
   return _samplePromise;
 }
 
+/* ---- hosted mode: suggestions that need no account, server, or AI key ----
+   Outside claude.ai there is no built-in model, so the hosted site builds suggestions from the group's
+   own description. If firebase-config.json also sets "aiEndpoint" (see functions/), real Claude replies
+   are used instead and this is only the fallback when that request fails. */
+const AI_REAL = !HOSTED || !!(window.RCPT_FIREBASE && window.RCPT_FIREBASE.aiEndpoint);
+const aiWord = () => (AI_REAL ? " with AI" : "");
+const _D = (type, limit) => ({ type, limit });
+const GEN_DOMAINS = [
+  { id: "ultimate", kw: ["ultimate", "ultiat", "ultim", "frisb", "flying disc", "huck"], cats: [
+    ["Throwing", [["Throw 100 backhands", 12], ["Practice forehand flicks for 20 minutes", 10], ["Do a long-distance huck session", 12, _D("day", 1)], ["Work on hammers and scoobers", 8]]],
+    ["Conditioning", [["Sprint workout", 15, _D("day", 1)], ["Agility ladder or cone drills", 10, _D("day", 1)], ["Core and stability workout", 10, _D("day", 1)], ["Long easy run", 15, _D("week", 2)]]],
+    ["Team", [["Attend team practice", 20, _D("week", 4)], ["Play in a pickup game", 18, _D("week", 3)], ["Play in a tournament", 35], ["Help set up or break down the field", 8]]],
+    ["Game IQ", [["Watch film from a recent game", 12, _D("week", 2)], ["Study a zone defense or force-mark strategy", 10, _D("week", 2)], ["Review stats with a teammate", 8, _D("week", 1)]]],
+    ["Recovery", [["Stretch and foam-roll", 6, _D("day", 1)], ["Get 8+ hours of sleep", 6, _D("day", 1)], ["Prep a week of team-fuel meals", 8, _D("week", 2)]]],
+  ] },
+  { id: "sport", kw: ["soccer", "football", "basketball", "volleyball", "swim", "track", "baseball", "softball", "tennis", "lacrosse", "hockey", "rugby", "golf", "cross country", "wrestling", "gymnastics", "climbing", "cycling", "rowing", "cheer", "dance", "team", "sports", "athlete", "compet", "tournament", "coach", "practice", "varsity"], cats: [
+    ["Skills", [["Practice your {s} fundamentals for 30 minutes", 12], ["Do a focused drill session", 10, _D("day", 1)], ["Work on your weakest skill", 10], ["Record yourself and review it", 8, _D("week", 2)]]],
+    ["Conditioning", [["Sprint or interval workout", 15, _D("day", 1)], ["Strength session", 15, _D("day", 1)], ["Core workout", 10, _D("day", 1)], ["Long steady run or ride", 15, _D("week", 2)]]],
+    ["Team", [["Attend team practice", 20, _D("week", 5)], ["Play in a game or scrimmage", 30], ["Help with setup or equipment", 8], ["Encourage a teammate", 5, _D("day", 1)]]],
+    ["Recovery", [["Stretch and mobility routine", 6, _D("day", 1)], ["Get 8+ hours of sleep", 6, _D("day", 1)], ["Eat a proper pre-game meal", 6, _D("day", 1)]]],
+  ] },
+  { id: "fitness", kw: ["workout", "gym", "lift", "fitness", "weight", "run", "running", "training", "exercise", "cardio", "marathon", "yoga", "health"], cats: [
+    ["Training", [["Complete a workout", 15, _D("day", 1)], ["Lift weights", 15, _D("day", 1)], ["Go for a run", 15, _D("day", 1)], ["Do a mobility or yoga session", 10, _D("day", 1)]]],
+    ["Steps & Cardio", [["Hit 10,000 steps", 8, _D("day", 1)], ["Do 30 minutes of cardio", 12, _D("day", 1)], ["Take a long walk", 8, _D("day", 1)]]],
+    ["Fuel", [["Prep healthy meals for the week", 10, _D("week", 2)], ["Drink enough water today", 4, _D("day", 1)], ["Cook a balanced dinner", 8, _D("day", 1)]]],
+    ["Recovery", [["Get 8+ hours of sleep", 6, _D("day", 1)], ["Stretch for 10 minutes", 5, _D("day", 1)], ["Take a proper rest day", 5, _D("week", 1)]]],
+  ] },
+  { id: "study", kw: ["college", "application", "essay", "sat", "act", "exam", "homework", "class", "study", "math", "algebra", "calculus", "physics", "chemistry", "biology", "test", "course", "lecture", "tutor", "ap ", "grade", "quiz"], cats: [
+    ["Study Sessions", [["Study for 45 focused minutes", 12, _D("day", 2)], ["Review your notes", 8, _D("day", 2)], ["Make flashcards or a summary sheet", 10], ["Attend office hours or tutoring", 15, _D("week", 2)]]],
+    ["Assignments", [["Finish a homework assignment", 15], ["Redo problems you got wrong", 8, _D("day", 3)], ["Write or revise an essay draft", 25], ["Submit something before the deadline", 20]]],
+    ["Test Prep", [["Take a timed practice test", 30, _D("week", 2)], ["Review your mistakes from a practice test", 15], ["Learn one new concept and teach it back", 12]]],
+    ["Accountability", [["Share your progress with the group", 6, _D("day", 1)], ["Help a classmate with a question", 8, _D("day", 2)], ["Plan tomorrow's study schedule", 5, _D("day", 1)]]],
+  ] },
+  { id: "coding", kw: ["code", "coding", "programming", "software", "developer", "python", "java", "javascript", "engineer", "computer science", "hackathon", "app"], cats: [
+    ["Building", [["Write code for 45 minutes", 12, _D("day", 2)], ["Push a commit", 6, _D("day", 3)], ["Fix a bug", 12], ["Ship a small feature", 25]]],
+    ["Learning", [["Solve a coding challenge", 12, _D("day", 2)], ["Read documentation or a tutorial", 8], ["Learn a new concept and try it out", 15], ["Watch a technical talk", 8, _D("week", 3)]]],
+    ["Collaboration", [["Review a teammate's code", 12], ["Pair-program with someone", 15, _D("week", 2)], ["Write docs or comments", 8]]],
+  ] },
+  { id: "music", kw: ["music", "band", "sound", "audio", "song", "guitar", "piano", "record", "soundtrack", "singing", "choir", "drum", "orchestra", "producer"], cats: [
+    ["Practice", [["Practice your instrument for 30 minutes", 12, _D("day", 2)], ["Work on one hard passage slowly", 10, _D("day", 2)], ["Warm up with scales or exercises", 6, _D("day", 1)]]],
+    ["Creating", [["Write 30 seconds of new music", 18], ["Record a take", 12], ["Mix or edit a track", 20], ["Finish a full song or piece", 35]]],
+    ["Listening & Feedback", [["Listen closely to a reference track", 6, _D("day", 2)], ["Share work for group feedback", 10], ["Give detailed feedback on a teammate's work", 12]]],
+  ] },
+  { id: "creative", kw: ["art", "draw", "drawing", "paint", "painting", "write", "writing", "photo", "photography", "film", "design", "creative", "poetry", "novel", "sketch", "craft"], cats: [
+    ["Making", [["Work on your project for 30 minutes", 12, _D("day", 2)], ["Finish a piece", 30], ["Make a quick sketch or draft", 6, _D("day", 3)], ["Try a new technique", 12]]],
+    ["Inspiration", [["Study work you admire", 8, _D("day", 2)], ["Visit a gallery, show, or location", 15, _D("week", 1)], ["Collect references or ideas", 5, _D("day", 2)]]],
+    ["Sharing", [["Share work-in-progress with the group", 8], ["Give thoughtful feedback to someone", 10], ["Publish or present something", 30]]],
+  ] },
+  { id: "reading", kw: ["read", "reading", "book", "language", "spanish", "french", "vocab", "japanese", "chinese", "german", "literature", "library"], cats: [
+    ["Reading", [["Read for 30 minutes", 10, _D("day", 2)], ["Finish a chapter", 10, _D("day", 3)], ["Finish a whole book", 40], ["Write a short summary or review", 12]]],
+    ["Practice", [["Practice vocabulary for 15 minutes", 8, _D("day", 2)], ["Have a conversation in the language", 15, _D("week", 3)], ["Write a paragraph from memory", 10]]],
+    ["Discussion", [["Share a favorite quote or idea with the group", 5, _D("day", 1)], ["Discuss a book or lesson with someone", 12, _D("week", 2)]]],
+  ] },
+  { id: "wellness", kw: ["sleep", "meditat", "mindful", "diet", "habit", "water", "wellness", "mental", "self care", "selfcare", "routine", "journal", "detox"], cats: [
+    ["Mind", [["Meditate for 10 minutes", 8, _D("day", 1)], ["Write a journal entry", 8, _D("day", 1)], ["Spend an hour away from your phone", 10, _D("day", 1)]]],
+    ["Body", [["Get 8+ hours of sleep", 6, _D("day", 1)], ["Go outside for a walk", 6, _D("day", 1)], ["Drink enough water today", 4, _D("day", 1)], ["Cook a healthy meal", 8, _D("day", 1)]]],
+    ["Habits", [["Wake up on time", 5, _D("day", 1)], ["Do your evening wind-down routine", 5, _D("day", 1)], ["Make your bed", 3, _D("day", 1)]]],
+  ] },
+  { id: "home", kw: ["chore", "chores", "clean", "house", "roommate", "apartment", "dorm", "household", "laundry", "organize"], cats: [
+    ["Cleaning", [["Clean the kitchen", 10, _D("day", 1)], ["Do a load of laundry", 8, _D("day", 1)], ["Vacuum or sweep a room", 8, _D("day", 1)], ["Deep-clean the bathroom", 20, _D("week", 1)]]],
+    ["Household", [["Take out the trash and recycling", 5, _D("day", 1)], ["Do the grocery run", 15, _D("week", 2)], ["Fix or organize something that's been bugging you", 15]]],
+    ["Teamwork", [["Cover a chore for someone else", 15], ["Cook a meal for the house", 15, _D("week", 3)]]],
+  ] },
+  { id: "career", kw: ["job", "career", "work", "startup", "business", "internship", "interview", "resume", "networking", "side project", "freelance", "sales"], cats: [
+    ["Job Search", [["Apply to a job or internship", 20, _D("day", 3)], ["Tailor your resume or cover letter", 15], ["Practice interview questions", 12, _D("day", 2)]]],
+    ["Networking", [["Reach out to someone new", 12, _D("day", 3)], ["Attend a networking event", 25, _D("week", 2)], ["Follow up with a contact", 8, _D("day", 3)]]],
+    ["Skills", [["Work on a portfolio piece", 15, _D("day", 2)], ["Learn something new for your field", 10, _D("day", 2)]]],
+  ] },
+  { id: "money", kw: ["money", "save", "saving", "budget", "invest", "finance", "debt", "spending"], cats: [
+    ["Saving", [["Put money into savings", 15, _D("week", 2)], ["Skip an unnecessary purchase", 8, _D("day", 2)], ["Cook instead of ordering out", 8, _D("day", 1)]]],
+    ["Tracking", [["Log today's spending", 5, _D("day", 1)], ["Review your budget for the week", 12, _D("week", 1)], ["Check on your goals", 6, _D("week", 2)]]],
+    ["Learning", [["Read or watch something about personal finance", 8, _D("week", 3)], ["Compare prices before buying", 6, _D("day", 2)]]],
+  ] },
+  { id: "service", kw: ["volunteer", "community", "service", "club", "charity", "organization", "nonprofit", "church", "mentor"], cats: [
+    ["Giving Back", [["Volunteer for an event", 25, _D("week", 2)], ["Do an act of kindness", 8, _D("day", 2)], ["Donate time or items", 15]]],
+    ["Club Work", [["Attend a club meeting", 15, _D("week", 2)], ["Take on a task for the club", 12], ["Recruit someone new", 20]]],
+    ["Connection", [["Check in on a member who's been quiet", 6, _D("day", 2)], ["Plan the next group activity", 15]]],
+  ] },
+];
+const GEN_GENERIC = [
+  ["Core Habits", [["Work on your main goal for 30 minutes", 12, _D("day", 2)], ["Finish one meaningful task", 15, _D("day", 2)], ["Do the thing you've been putting off", 20], ["Plan tomorrow", 5, _D("day", 1)], ["Do a focused hour with your phone away", 10, _D("day", 1)]]],
+  ["Accountability", [["Share your progress with the group", 6, _D("day", 1)], ["Cheer on a teammate", 4, _D("day", 2)], ["Hit your weekly goal", 25, _D("week", 1)], ["Check in with someone who's fallen behind", 8, _D("week", 2)]]],
+  ["Growth", [["Learn something new related to your goal", 10, _D("day", 2)], ["Reflect on what's working and what isn't", 6, _D("week", 2)], ["Ask someone for feedback", 10, _D("week", 2)], ["Try something outside your comfort zone", 15, _D("week", 1)]]],
+];
+/* extra tasks per category name so "Regenerate" gives a different list instead of the same fixed set */
+const GEN_EXTRA = {
+  Throwing: [["Throw against the wind for 15 minutes", 10], ["Practice pull throws with a partner", 10, _D("week", 2)]],
+  Conditioning: [["Hill sprints", 15, _D("week", 2)], ["Plyometrics or jump training", 12, _D("day", 1)], ["Interval run", 15, _D("week", 3)]],
+  Team: [["Organize a team hangout", 20], ["Welcome and mentor a newer teammate", 12], ["Bring snacks or water for practice", 6, _D("week", 2)]],
+  "Game IQ": [["Diagram a play you want to run", 8, _D("week", 2)], ["Scout an upcoming opponent", 12]],
+  Recovery: [["Ice bath or contrast shower", 6, _D("week", 3)], ["Take a full rest day", 5, _D("week", 1)]],
+  Skills: [["Practice with your non-dominant side", 8], ["Run a skills circuit", 12, _D("day", 1)]],
+  Training: [["Go for a recovery jog", 8, _D("day", 1)], ["Push to a new personal best", 20]],
+  Fuel: [["Eat a vegetable with every meal", 5, _D("day", 1)], ["Skip sugary drinks today", 4, _D("day", 1)]],
+  "Study Sessions": [["Study in a library or quiet spot", 10, _D("day", 2)], ["Explain a topic out loud without notes", 10], ["Do a pomodoro round (25 min on, 5 off)", 8, _D("day", 3)]],
+  Assignments: [["Start an assignment the day it's given", 10], ["Proofread your work before turning it in", 8]],
+  "Test Prep": [["Write your own practice questions", 12], ["Review a past exam", 15]],
+  Accountability: [["Send a quick update to your study partner", 4, _D("day", 1)], ["Set a goal for tomorrow and share it", 5, _D("day", 1)]],
+  Building: [["Refactor something you wrote earlier", 10], ["Write a test", 8]],
+  Learning: [["Take notes on something new you learned", 6, _D("day", 2)], ["Teach a concept to someone else", 12]],
+  Practice: [["Practice with a metronome or timer", 8, _D("day", 2)], ["Play along with a recording", 8]],
+  Creating: [["Experiment with a sound or idea you haven't tried", 12], ["Make a rough sketch of your next piece", 8]],
+  Making: [["Time-box a rough first draft", 10, _D("day", 2)], ["Redo a piece you're not happy with", 15]],
+};
+function localTaskData(themeText, count) {
+  const theme = " " + String(themeText || "").toLowerCase() + " ";
+  const scored = GEN_DOMAINS.map((d) => ({ d, n: d.kw.reduce((s, k) => s + (theme.includes(k) ? 1 : 0), 0) * (d.id === "ultimate" ? 10 : 1) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+  const sportWord = (theme.match(/soccer|football|basketball|volleyball|swimming|swim|track|baseball|softball|tennis|lacrosse|hockey|rugby|golf|wrestling|gymnastics|climbing|cycling|rowing|dance|cheer/) || ["team sport"])[0];
+  let pools = scored.slice(0, 2).flatMap((x) => x.d.cats);
+  if (scored[0] && scored[0].d.id === "ultimate") pools = scored[0].d.cats;
+  pools = pools.concat(GEN_GENERIC);
+  const catCount = clamp(Math.round(count / 4), 2, MAX_AI_CATS);
+  const domainCats = pools.filter((x) => !GEN_GENERIC.includes(x)).sort(() => Math.random() - 0.5);
+  const chosen = domainCats.slice(0, catCount);
+  GEN_GENERIC.forEach((g) => { if (chosen.length < catCount) chosen.push(g); });
+  const picked = chosen.map(([c, t]) => [c, t.concat(GEN_EXTRA[c] || []).map((x) => x.slice()).sort(() => Math.random() - 0.5)]);
+  const out = picked.map(([c]) => ({ category: c, tasks: [] }));
+  let guard = 0, total = 0;
+  while (total < count && guard++ < 200) {
+    let moved = false;
+    picked.forEach(([c, t], i) => {
+      if (total >= count || !t.length) return;
+      const [name, points, freq] = t.shift();
+      out[i].tasks.push({ name: name.replace("{s}", sportWord), points, freq: freq || null });
+      total++; moved = true;
+    });
+    if (!moved) break;
+  }
+  return { categories: out.filter((c) => c.tasks.length) };
+}
+function localPointSuggestion(name, existingCategories) {
+  const n = String(name || "").toLowerCase();
+  let pts = 10;
+  if (/tournament|exam|application|submit|finish a|finish the|complete a full|project|essay|presentation|recruit|organize|full |game|match|race|marathon|whole/.test(n)) pts = 28;
+  else if (/workout|practice|session|study|lecture|class|run\b|lift|train|drill|review|write|record|build|session|read for|hour/.test(n)) pts = 14;
+  else if (/drink|water|stretch|bed|check|post|share|encourage|text|journal|tidy|vitamin|plan|walk|snack|sleep/.test(n)) pts = 5;
+  const m = n.match(/(\d+)\s*(min|minute|minutes|hr|hour|hours)/);
+  if (m) { const mins = /h/.test(m[2]) ? +m[1] * 60 : +m[1]; pts = clamp(Math.round(mins / 5 + 3), 3, 40); }
+  const words = n.split(/\W+/).filter((w) => w.length > 3);
+  const hit = (existingCategories || []).find((c) => words.some((w) => c.toLowerCase().includes(w)));
+  let cat = hit || "General";
+  if (!hit) cat = /run|lift|gym|sprint|workout|train|stretch|sleep|water/.test(n) ? "Fitness" : /study|read|essay|exam|homework|class|learn|practice/.test(n) ? "Learning" : /clean|laundry|dish|trash|cook|groc/.test(n) ? "Home" : /team|group|friend|help|share|encourage/.test(n) ? "Team" : (existingCategories && existingCategories[0]) || "General";
+  return { points: clamp(pts, 1, 50), category: cat };
+}
+const PUN_MILD = ["Buy the next round of snacks for everyone", "Give a two-minute toast at the next hangout", "Be the designated photographer for a week", "Plan and book the next group hangout", "Wear a silly hat to the next meetup", "Handle all the group logistics for a week", "Make everyone a playlist and defend each song", "Do the group's least favorite chore"];
+const PUN_MEDIUM = ["Post an embarrassing throwback photo to the group chat", "Sing a song of the group's choosing in public", "Answer one question from each person, brutally honestly", "Do an over-the-top hype speech about the group's winner", "Carry everyone's bags for the whole next outing", "Change your profile photo to the group's choice for a week", "Cook dinner for the whole group", "Speak only in questions for one full hour"];
+const PUN_SPICY = ["Wear a full costume of the group's choice in public for an hour", "Give a dramatic live reading of your oldest text messages", "Do a lip-sync performance for the group", "Let the group post one tweet from your account (G-rated)", "Dance in public for one full song while someone films it", "Eat a spoonful of something gross the group picks", "Do 30 jumping jacks in the middle of a store", "Call a random contact and tell them the group is proud of them"];
+function localPunishments(severityText) {
+  const t = String(severityText || "").toLowerCase();
+  const mild = /mild|light|gentle|easy|harmless|soft|nice|chill/.test(t), spicy = /harsh|brutal|spicy|embarrass|extreme|savage|hard|wild|crazy/.test(t);
+  const bank = spicy ? [...PUN_SPICY, ...PUN_MEDIUM.slice(0, 4), ...PUN_MILD.slice(0, 2)] : mild ? [...PUN_MILD, ...PUN_MEDIUM.slice(0, 3)] : [...PUN_MEDIUM, ...PUN_MILD.slice(0, 4), ...PUN_SPICY.slice(0, 2)];
+  return { punishments: bank.sort(() => Math.random() - 0.5).slice(0, 10) };
+}
+async function aiJson(prompt, localFn) {
+  const fn = await getSample();
+  if (fn) { try { return await fn.json(prompt, { modelTier: "quick", cache: false }); } catch (err) { if (!HOSTED) throw err; } }
+  if (HOSTED) return localFn();
+  const e = new Error("unavailable"); e.code = "unavailable"; throw e;
+}
+
 async function generateTasksWithAI(themeText, existingNames, count) {
   const taskCount = clamp(count || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASK_COUNT);
-  const sampleFn = await getSample();
-  if (!sampleFn) return { ok: false, reason: "unavailable" };
   try {
-    const data = await sampleFn.json(buildTaskGenPrompt(themeText, taskCount), { modelTier: "quick", cache: false });
+    const data = await aiJson(buildTaskGenPrompt(themeText, taskCount), () => localTaskData(themeText, taskCount));
     const cleaned = sanitizeGeneratedTasks(data, existingNames, taskCount);
     const minOk = Math.max(3, Math.ceil(taskCount * 0.5));
     if (cleaned.length < minOk) return { ok: false, reason: "empty" };
@@ -1696,10 +1865,8 @@ Reply with ONLY JSON matching: {"points": integer, "category": string}. No other
 /* Manual add-task clamps 1-50 (matches #ct-pts' own bounds) — wider than the 3-40 batch-generation
    range above, since this fills the same field a human would otherwise type any 1-50 value into. */
 async function suggestTaskPoints(name, existingCategories) {
-  const sampleFn = await getSample();
-  if (!sampleFn) return { ok: false, reason: "unavailable" };
   try {
-    const data = await sampleFn.json(buildPointSuggestPrompt(name, existingCategories), { modelTier: "quick", cache: false });
+    const data = await aiJson(buildPointSuggestPrompt(name, existingCategories), () => localPointSuggestion(name, existingCategories));
     const raw = Math.round(Number(data && data.points));
     const points = clamp(Number.isFinite(raw) ? raw : 10, 1, 50);
     const category = String((data && data.category) || "").trim().slice(0, 28);
@@ -1744,10 +1911,8 @@ function sanitizeGeneratedPunishments(data, existingPool) {
   return out;
 }
 async function generatePunishmentsWithAI(severityText, existingPool) {
-  const sampleFn = await getSample();
-  if (!sampleFn) return { ok: false, reason: "unavailable" };
   try {
-    const data = await sampleFn.json(buildPunishmentGenPrompt(severityText), { modelTier: "quick", cache: false });
+    const data = await aiJson(buildPunishmentGenPrompt(severityText), () => localPunishments(severityText));
     const cleaned = sanitizeGeneratedPunishments(data, existingPool);
     if (cleaned.length < MIN_PUN_OK) return { ok: false, reason: "empty" };
     return { ok: true, punishments: cleaned };
@@ -2194,7 +2359,6 @@ async function readPhoto(file) {
 /* The db caps a document at 256 KiB, so a clip is re-encoded in the browser into a short square
    low-bitrate webm/mp4 and stored as a data URI beside a small JPEG poster. MEDIA_BUDGET is the
    combined data-URI length of poster+video that keeps the whole entry safely under that cap. */
-const HOSTED = !!window.RCPT_FIREBASE;
 const MAX_VIDEO_SECS = HOSTED ? 8 : 5, VIDEO_PX = HOSTED ? 480 : 360, MEDIA_BUDGET = HOSTED ? 600000 : 205000;
 function videoMime() {
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return "";
@@ -2421,8 +2585,8 @@ function createStepMode() {
     </button>
     <button class="slate-row" data-act="onb-pick-mode" data-mode="themed" style="padding:16px">
       <span class="mode-icon"><svg viewBox="0 0 24 24">${MODE_ICONS.themed}</svg></span>
-      <span class="st"><b style="font-family:var(--font);font-size:1.02rem">Themed, AI-generated</b>
-        <div class="hint" style="margin-top:3px">Describe your group's focus and Claude builds a tailored task list — you review it first.</div></span>
+      <span class="st"><b style="font-family:var(--font);font-size:1.02rem">${AI_REAL ? "Themed, AI-generated" : "Themed, auto-suggested"}</b>
+        <div class="hint" style="margin-top:3px">Describe your group's focus and ${AI_REAL ? "Claude builds" : "we suggest"} a tailored task list — you review it first.</div></span>
     </button>
     <button class="btn ghost sm" data-act="onb-back" style="align-self:flex-start">‹ Back</button>
   </div>`;
@@ -2771,8 +2935,8 @@ function viewYouParty() {
     </div>
     ${HOSTED ? "" : `<p class="hint">~${docCount.toLocaleString()} / 5,000 party records used${docCount > 4500 ? " — getting close, consider ending the season" : ""}</p>`}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-      ${partyMode() === "themed" && S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-regen">Regenerate tasks with AI</button>` : ""}
-      ${S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-punish-gen">Generate punishments with AI</button>` : ""}
+      ${partyMode() === "themed" && S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-regen">Regenerate tasks${aiWord()}</button>` : ""}
+      ${S.pid === partyOwnerId() && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-punish-gen">Generate punishments${aiWord()}</button>` : ""}
       <button class="btn ghost sm" data-act="open-parties">Switch parties</button>
       <button class="btn ghost sm" data-act="leave-party">Leave this party</button>
       ${S.pid === partyOwnerId() && !S.confirmDeleteParty ? `<button class="btn ghost sm" data-act="delete-party">Delete this party</button>` : ""}
@@ -2794,7 +2958,7 @@ function viewYouTaskList() {
       <label class="field" style="flex:1 1 170px;margin:0"><span class="label">Task</span><input type="text" id="ct-name" maxlength="48" placeholder="Walk the dog" /></label>
       <label class="field" style="width:132px;margin:0"><span class="label">Category</span><input type="text" id="ct-cat" maxlength="28" placeholder="Goals" /></label>
       <label class="field" style="width:78px;margin:0"><span class="label">Points</span><input type="number" id="ct-pts" min="1" max="50" value="10" /></label>
-      ${S.sampleAvailable === false ? "" : `<button type="button" class="btn ghost sm" data-act="suggest-points" title="AI-suggest points for this task">✨ Suggest</button>`}
+      ${S.sampleAvailable === false ? "" : `<button type="button" class="btn ghost sm" data-act="suggest-points" title="Suggest points for this task">✨ Suggest</button>`}
       <button class="btn sm" data-act="add-custom">Add</button>
     </div>
     <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:flex-end">
@@ -3832,7 +3996,7 @@ function renderModal() {
             }).join("")}</div>
           `).join("") || '<div class="empty">Nothing matches that.</div>'}</div>
           ` : `<div class="empty">No tasks yet — be the first to add something worth doing.
-            ${partyMode() === "themed" && amOwner && S.sampleAvailable !== false ? `<div style="margin-top:10px"><button class="btn sm" data-act="open-regen">Generate tasks with AI →</button></div>` : `<div style="margin-top:10px"><button class="btn ghost sm" data-act="goto-party-tasks">Add a task in Party →</button></div>`}</div>`}
+            ${partyMode() === "themed" && amOwner && S.sampleAvailable !== false ? `<div style="margin-top:10px"><button class="btn sm" data-act="open-regen">Generate tasks${aiWord()} →</button></div>` : `<div style="margin-top:10px"><button class="btn ghost sm" data-act="goto-party-tasks">Add a task in Party →</button></div>`}</div>`}
         </div>
       </div>
     </div>`;
@@ -4841,9 +5005,13 @@ async function onAuth(user) {
   const last = localStorage.getItem("rcpt:lastParty:" + user.uid);
   const codes = [last, ...myParties().map((p) => p.code)].filter(Boolean);
   for (const code of codes) {
-    const party = await S.backend.loadParty(code).catch(() => null);
+    let party, failed = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try { party = await S.backend.loadParty(code); failed = false; break; }
+      catch { failed = true; await new Promise((r) => setTimeout(r, 700)); }
+    }
     if (party && !party.deleted) { S.party = party; enterParty(code); return; }
-    if (!party) forgetParty(code);
+    if (!party && !failed) forgetParty(code); // only forget a party that is truly gone, never one we just couldn't reach
   }
   resetActiveParty(); S.party = null; S.members = {};
   S.onbMode = "create"; S.onbStep = "basics"; render();
@@ -4894,7 +5062,7 @@ async function bootHosted() {
   try { await loadFirebase(); }
   catch (e) { app.innerHTML = `<div class="gate"><div class="hero"><h1>Receipts</h1><p>Couldn't reach the server. Check your connection and reload.</p></div></div>`; return; }
   S.backend = makeCloud(_fb.db);
-  S.sampleAvailable = false;
+  S.sampleAvailable = true;
   S.ready = true;
   _fb.auth.onAuthStateChanged((u) => { onAuth(u); });
 }
