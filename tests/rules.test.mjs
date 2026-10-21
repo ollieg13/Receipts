@@ -53,8 +53,8 @@ await check("members can read the roster", () => assertSucceeds(db("alice").coll
 await check("non-members can't read the roster", () => assertFails(db("outsider").collection(`parties/${CODE}/members`).get()));
 await check("members edit their own profile", () => assertSucceeds(db("alice").doc(`parties/${CODE}/members/alice`).set({ name: "Alice B", bio: "hi" })));
 await check("members can't edit a teammate's profile", () => assertFails(db("alice").doc(`parties/${CODE}/members/bob`).set({ name: "Bob (hacked)" })));
-await check("a teammate can apply a handicap", () => assertSucceeds(db("alice").doc(`parties/${CODE}/members/bob`).update({ handicap: { byId: "alice", until: 9 } })));
-await check("…but not rename them while doing it", () => assertFails(db("alice").doc(`parties/${CODE}/members/bob`).update({ handicap: { until: 9 }, name: "Nope" })));
+await check("a teammate can't touch another member's doc (no more handicaps)", () => assertFails(db("alice").doc(`parties/${CODE}/members/bob`).update({ handicap: { byId: "alice", until: 9 } })));
+await check("…even the party owner can't edit a real member's profile", () => assertFails(db("owner").doc(`parties/${CODE}/members/bob`).update({ name: "Renamed" })));
 
 console.log("posts");
 await seed();
@@ -69,7 +69,7 @@ await check("you can delete your own post", () => assertSucceeds(db("alice").doc
 await check("you can't delete someone else's post", () => assertFails(db("alice").doc(`parties/${CODE}/log/e_bob`).delete()));
 await check("the owner can delete any post", () => assertSucceeds(db("owner").doc(`parties/${CODE}/log/e_bob`).delete()));
 
-console.log("voiding, reactions, comments, shop, seasons");
+console.log("voiding, reactions, comments, seasons");
 await seed();
 await check("only the owner can void a post", () => assertSucceeds(db("owner").doc(`parties/${CODE}/flags/e_bob`).set({ voters: { owner: 1 } })));
 await check("a normal member can't void", () => assertFails(db("alice").doc(`parties/${CODE}/flags/e_bob`).set({ voters: { alice: 1 } })));
@@ -81,8 +81,11 @@ await check("outsiders can't react or comment", async () => {
   await assertFails(db("stranger").doc(`parties/${CODE}/reactions/e_bob`).set({ "❤️": { stranger: 1 } }));
   await assertFails(db("stranger").doc(`parties/${CODE}/comments/e_bob`).set({ items: [] }));
 });
-await check("members record their own purchases", () => assertSucceeds(db("alice").doc(`parties/${CODE}/purchases/p1`).set({ memberId: "alice", kind: "frames", item: "gold", cost: 140, ts: 1 })));
-await check("…but not on behalf of someone else", () => assertFails(db("alice").doc(`parties/${CODE}/purchases/p2`).set({ memberId: "bob", kind: "frames", item: "gold", cost: 140, ts: 1 })));
+await check("the shop is gone: nobody can write purchases", async () => {
+  await assertFails(db("alice").doc(`parties/${CODE}/purchases/p1`).set({ memberId: "alice", kind: "frames", item: "gold", cost: 140, ts: 1 }));
+  await assertFails(db("owner").doc(`parties/${CODE}/purchases/p2`).set({ memberId: "owner", kind: "frames", item: "gold", cost: 140, ts: 1 }));
+});
+await check("…and nobody can read old ones either", () => assertFails(db("alice").collection(`parties/${CODE}/purchases`).get()));
 await check("only the owner archives a season", async () => {
   await assertSucceeds(db("owner").doc(`parties/${CODE}/seasons/s1`).set({ number: 1 }));
   await assertFails(db("alice").doc(`parties/${CODE}/seasons/s2`).set({ number: 2 }));
@@ -95,7 +98,6 @@ await seed();
 await check("the owner can add a fake demo_ teammate and their posts", async () => {
   await assertSucceeds(db("owner").doc(`parties/${CODE}/members/demo_maya`).set({ name: "Maya" }));
   await assertSucceeds(db("owner").doc(`parties/${CODE}/log/d1`).set({ memberId: "demo_maya", points: 10, ts: 5 }));
-  await assertSucceeds(db("owner").doc(`parties/${CODE}/purchases/dp1`).set({ memberId: "demo_maya", kind: "frames", item: "slate", cost: 28, ts: 1 }));
 });
 await check("a normal member can't create demo_ teammates", () => assertFails(db("alice").doc(`parties/${CODE}/members/demo_x`).set({ name: "X" })));
 await check("even the owner can't create a member doc for a real user id", () => assertFails(db("owner").doc(`parties/${CODE}/members/some-real-uid`).set({ name: "Impersonated" })));

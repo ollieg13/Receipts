@@ -50,7 +50,7 @@ When it finishes it prints **Hosting URL: https://YOUR-PROJECT.web.app** — tha
 - Send people the link. They sign in with Google or email, then **Join a party** with a 5-letter code or **Start a party**.
 - **On a phone:** open the link → Share → **Add to Home Screen** (iPhone Safari) or the **Install** prompt (Android Chrome).
   It opens full-screen like an app.
-- To show it off: open your party → You → More → Settings → **Fill with demo activity** (owner only).
+- To show it off: open your party → Me → More → Settings → **Fill with demo activity** (owner only).
 
 ## Updating later
 Edit `podium-or-penalty.html`, then `npm run deploy`. People get the new version next time they open it.
@@ -69,7 +69,7 @@ times a day can use up the daily reads. If you hit that, switching the project t
 the 1 GB.
 
 ## Task / punishment suggestions ("AI")
-On the hosted site, **Generate tasks**, **✨ Suggest** (points) and **Generate punishments** work out of the box: they
+On the hosted site, **Generate tasks**, **Suggest points** and **Generate penalties** work out of the box: they
 build suggestions from the group's description with no account or key needed (they're keyword-based, not a language model).
 
 **Optional — real Claude suggestions** (needs the Firebase pay-as-you-go plan and an Anthropic API key; *not yet tested against the live API*):

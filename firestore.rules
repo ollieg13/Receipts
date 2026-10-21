@@ -32,12 +32,8 @@ service cloud.firestore {
         allow create: if signedIn() && exists(partyDoc(code))
           && (request.auth.uid == mid || ownsDemoId(code, mid))
           && modest(request.resource.data.name);
-        allow update: if isMember(code) && modest(request.resource.data.name) && (
-          request.auth.uid == mid
-          || ownsDemoId(code, mid)
-          // a teammate may only apply/clear a Handicap on someone
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handicap', 'immuneUntil'])
-        );
+        // you edit your own profile; nobody edits a teammate's (the old Handicap play is gone)
+        allow update: if isMember(code) && modest(request.resource.data.name) && (request.auth.uid == mid || ownsDemoId(code, mid));
         allow delete: if isOwner(code) || (signedIn() && request.auth.uid == mid);
       }
 
@@ -56,12 +52,6 @@ service cloud.firestore {
 
       match /punishments/{key} {
         allow read, write: if isMember(code);
-      }
-
-      match /purchases/{id} {
-        allow read: if isMember(code);
-        allow create: if isMember(code) && (request.resource.data.memberId == request.auth.uid || ownsDemoId(code, request.resource.data.memberId));
-        allow delete: if isOwner(code);
       }
 
       match /reactions/{id} {
