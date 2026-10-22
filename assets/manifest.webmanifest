@@ -1,7 +1,7 @@
 {
   "name": "Receipts",
   "short_name": "Receipts",
-  "description": "A weekly contest for friend groups. Post the proof, climb the board, last place owes the penalty.",
+  "description": "Track tasks with friends. Earn points each week; whoever finishes last does a penalty the group picks.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

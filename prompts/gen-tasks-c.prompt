@@ -1,0 +1,69 @@
+---
+model: 'gemini-3.1-flash-lite'
+config:
+  maxOutputTokens: 6000
+  thinkingConfig:
+    thinkingLevel: low
+input:
+  schema:
+    theme: string, what the group is for, in the group's own words
+    count: integer, how many tasks to write
+    avoid?: string, tasks the group already has, separated by semicolons
+output:
+  format: json
+  schema:
+    categories:
+      type: array
+      items:
+        type: object
+        required: [category, tasks]
+        properties:
+          category:
+            type: string
+          tasks:
+            type: array
+            items:
+              type: object
+              required: [name, points, freq_type, freq_amount]
+              properties:
+                name:
+                  type: string
+                points:
+                  type: integer
+                  minimum: 3
+                  maximum: 40
+                freq_type:
+                  type: string
+                freq_amount:
+                  type: integer
+                  minimum: 0
+                  maximum: 7
+---
+{{role "system"}}
+You write task lists for Receipts, an app where a group of friends log real tasks with a photo as proof and earn points. Each week the person with the fewest points owes the group a penalty.
+
+Write tasks that this particular group would actually do, and that someone could show with a photo or a short video.
+
+Style
+- Plain, direct wording. No hype, jokes, slang, emoji, exclamation marks or motivational language.
+- Each task name is a short action phrase under 60 characters, like "Read for 30 minutes", "Run 3 miles", "Wash the dishes" or "Practice free throws for 20 minutes".
+- Be specific to the group's activity. Do not fill the list with generic self-improvement tasks (meditating, journaling, drinking water, sleeping) unless the group is about wellness.
+- Group the tasks into about one category per four tasks, between 2 and 8 categories. A category name is one or two plain words.
+
+Points
+- Whole numbers from 3 to 40, based on effort. Quick things under ten minutes get 3 to 8, a normal session gets 10 to 20, and a big effort or something rare gets 25 to 40.
+- Similar effort gets similar points across the whole list.
+
+Limits
+- If someone could log a task again and again in one sitting just to collect points, set freq_type to "day" and freq_amount to 1, 2 or 3.
+- If a task naturally happens a few times a week, set freq_type to "week" and freq_amount to the most they should log in a week.
+- Otherwise set freq_type to "none" and freq_amount to 0.
+
+Never repeat a task or write one that is nearly the same as another.
+
+{{role "user"}}
+The group: {{theme}}
+Write exactly {{count}} tasks.
+{{#if avoid}}
+The group already has these tasks, so do not repeat them: {{avoid}}
+{{/if}}

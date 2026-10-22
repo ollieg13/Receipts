@@ -34,14 +34,14 @@
 <main>
   <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5h14v19l-2.4-1.7-2.4 1.7-2.2-1.7-2.2 1.7-2.4-1.7L5 21.5z"/><path class="ln" d="M8.5 8h7M8.5 11.5h7M8.5 15h4.5"/></svg>Receipts</a>
   <h1>Privacy and house rules</h1>
-  <p>Receipts is a small app for friend groups. You post proof of things you did, climb a weekly leaderboard, and whoever finishes last owes a penalty the group votes on. This page says what the app keeps, who can see it, and how to be a good teammate.</p>
+  <p>Receipts is a small app for friend groups. You post tasks you've done with a photo or video as proof, earn points on a weekly leaderboard, and whoever finishes last does a penalty the group votes on. This page explains what the app keeps, who can see it, and the house rules.</p>
 
   <div class="card">
     <h2>What the app keeps</h2>
     <ul>
       <li><b>Your account:</b> the email you signed up with, or the email and name from your Google account.</li>
       <li><b>Your profile:</b> your display name, avatar and an optional bio.</li>
-      <li><b>What you post:</b> photos and short clips, captions, comments, reactions and your scores.</li>
+      <li><b>What you post:</b> photos and short videos, captions, comments, reactions and your scores.</li>
       <li><b>Your parties:</b> which parties you belong to.</li>
     </ul>
 
@@ -51,11 +51,14 @@
     <h2>What it doesn't do</h2>
     <p>No ads, and your information is never sold. The app itself has no analytics or tracking code. Google, which hosts it, keeps ordinary server logs.</p>
 
+    <h2>AI suggestions</h2>
+    <p>The app can suggest a task list, a list of penalties, or a point value for a task. When you ask for one, the description you typed is sent to Google's Gemini through Firebase AI Logic to write the suggestions. For task lists, the names of the tasks already in your party are sent too, so it doesn't repeat them, and for point values, your party's category names are sent. Nothing else from your account or party is sent. On Google's free tier, the content you send may be used to improve Google's products, so don't put private details in those descriptions. If the AI can't be reached, the app falls back to a basic built-in list.</p>
+
     <h2>Where it lives</h2>
-    <p>On Google's Firebase (Cloud Firestore and Authentication), in the United States.</p>
+    <p>On Google's Firebase (Cloud Firestore, Authentication and Firebase AI Logic), in the United States.</p>
 
     <h2>Deleting your data</h2>
-    <p>In the app, go to <b>Me → More → Settings → Delete my account</b>. That removes your login, your profile and the plays you posted. Comments or reactions you left on other people's plays can stay until their party is deleted. A party's creator can delete the whole party, and everything in it, from <b>Settings → Delete this party</b>.</p>
+    <p>In the app, go to <b>Profile → More → Settings → Delete my account</b>. That removes your login, your profile and the posts you made. Comments or reactions you left on other people's posts can stay until their party is deleted. The party creator can delete the whole party, and everything in it, from <b>Settings → Delete this party</b>.</p>
 
     <h2>Who it's for</h2>
     <p>Receipts is for people 13 and older. If you're under 18, check with a parent or guardian before using it.</p>
@@ -65,9 +68,9 @@
     <h2>House rules</h2>
     <ul>
       <li><b>Be kind.</b> This is for friends, not for piling on anyone.</li>
-      <li><b>Post your own plays,</b> and don't fake them. A party's creator can void a play that looks faked.</li>
+      <li><b>Post your own tasks,</b> and don't fake them. The party creator can void a post that looks fake.</li>
       <li><b>Keep it clean.</b> Nothing illegal or explicit, and nothing showing someone else without their OK.</li>
-      <li><b>Penalties should be silly, not harmful.</b> Nobody should be put in danger, or made to spend real money, because they came last.</li>
+      <li><b>Keep penalties harmless.</b> Nobody should be put in danger, or have to spend real money, because they came last.</li>
     </ul>
   </div>
 

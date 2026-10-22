@@ -1,8 +1,10 @@
 {
   "apiKey": "PASTE_FROM_FIREBASE_CONSOLE",
-  "authDomain": "your-project.firebaseapp.com",
+  "authDomain": "your-project.web.app",
   "projectId": "your-project",
   "storageBucket": "your-project.firebasestorage.app",
   "messagingSenderId": "000000000000",
-  "appId": "1:000000000000:web:0000000000000000"
+  "appId": "1:000000000000:web:0000000000000000",
+  "ai": true,
+  "appCheckSiteKey": "OPTIONAL_RECAPTCHA_ENTERPRISE_SITE_KEY"
 }

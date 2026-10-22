@@ -7,17 +7,18 @@ It runs on **Firebase** (Google's free-to-start backend): sign-in, a live databa
 
 ## Using it
 - Send people the link. They sign in with Google or email, then **Start a party** or **Join a party**.
-- **Invite friends:** Me → More → Party & tasks → **Invite** (also a banner on Home while the party is small). It opens
+- **Invite friends:** Profile → More → Party & tasks → **Invite** (also a banner on Home while the party is small). It opens
   the phone's share sheet with a link like `https://receipts-crew.web.app/?join=ABCDE`. Tapping it signs them in and
   opens "You're invited to your party" with the code filled in. They can also type the 5-letter code on the Join screen.
 - **On a phone:** Home offers "Add Receipts to your home screen". Android/Chrome shows an install prompt; on iPhone,
   open the link in Safari → Share → **Add to Home Screen**. It then opens full-screen like an app.
-- To show it off: open your party → Me → More → Settings → **Fill with demo activity** (owner only).
+- To show it off: open your party → Profile → More → Settings → **Fill with demo activity** (party creator only).
 
 ## Updating later
 Edit `podium-or-penalty.html`, then:
 ```bash
 npm run deploy      # builds the site, publishes the security rules + the website
+npm run deploy:ai   # only if you changed the prompt templates in prompts-src/
 ```
 People get the new version the next time they open it.
 
@@ -66,29 +67,41 @@ After `npm run dev`, rebuild with `node build.mjs --emulator`; browsers cache th
 
 ## What it costs
 Firebase's free plan (Spark) includes 1 GB of data, 50,000 database reads and 20,000 writes per day, and free
-hosting. Every time someone opens a party the app loads that party's posts, so a busy group opening the app many
+hosting. The AI suggestions use Gemini's free tier, which has per-minute limits but no charge. Every time someone opens a party the app loads that party's posts, so a busy group opening the app many
 times a day can use up the daily reads. If you hit that, switching the project to the pay-as-you-go plan
 (Blaze) costs cents at friend-group scale. Photos and clips are stored inside the database, so they count toward
 the 1 GB.
 
-## Task / punishment suggestions ("AI")
-On the hosted site, **Generate tasks**, **Suggest points** and **Generate penalties** work out of the box: they
-build suggestions from the group's description with no account or key needed (they're keyword-based, not a language model).
+## AI suggestions (task lists, penalties, point values)
+The hosted site writes these with Google's Gemini through **Firebase AI Logic**, on the free Gemini Developer API
+tier (no billing account). The prompts live on the server as templates, so the site can only run those three
+prompts. It can't be used to send arbitrary text to Gemini.
 
-**Optional — real Claude suggestions** (needs the Firebase pay-as-you-go plan and an Anthropic API key; *not yet tested against the live API*):
-1. Get a key at <https://console.anthropic.com>.
-2. Add `"functions": { "source": "functions" }` to `firebase.json`, then:
-   ```bash
-   npx firebase functions:secrets:set ANTHROPIC_API_KEY
-   npx firebase deploy --only functions
-   ```
-3. Copy the printed function URL into `firebase-config.json` as `"aiEndpoint": "https://…/ai"`, then `npm run deploy`.
-Requests are limited to 30 per person per hour, and if the call fails the app falls back to the built-in suggestions.
+- `prompts-src/` holds the three templates: `gen-tasks`, `gen-penalties` and `suggest-points`. `npm run build:prompts`
+  writes each one three times into `prompts/`, once per model (`gemini-3.6-flash`, then `gemini-3.5-flash-lite`, then
+  `gemini-3.1-flash-lite`). The free tier limits requests per model (about 5 a minute on the first one), so the site
+  tries them in that order.
+- If none of them answer, the site falls back to a basic keyword-based list built into the page, and the screen says
+  so ("The AI couldn't be reached, so these are basic suggestions"). Lists the AI wrote say "Written by AI".
+- To change the wording of the suggestions, edit `prompts-src/*.prompt` and run `npm run deploy:ai`.
+
+To turn it on for a new project:
+1. In the console, open **Build → AI Logic → Get started**, choose the **Gemini Developer API**, and enable it.
+2. `npm run deploy:ai` publishes the templates (the script sets the experimental flag `FIREBASE_CLI_EXPERIMENTS=ailogic`
+   that the command needs).
+3. Set `"ai": true` in `firebase-config.json`, then `npm run deploy`.
+4. In AI Logic → Settings, turn on the option that only allows server prompt templates.
+5. **App Check** (required for AI Logic from November 2, 2026): create a reCAPTCHA Enterprise key for your site's domain
+   in Google Cloud, register the web app under **App Check → Apps** with that key, put the key in `firebase-config.json`
+   as `appCheckSiteKey`, and redeploy. Once the App Check metrics show the app's requests as verified, switch on
+   enforcement for **Firebase AI Logic**.
+
+The task descriptions people type are sent to Google's Gemini; `assets/privacy.html` says so.
 
 ## Known limits / next steps before a big public launch
 - **Moderation:** only a party's creator can void a post. There's no report/block button yet.
 - **Privacy/legal:** a plain-language privacy and house-rules page ships at `/privacy.html` (`assets/privacy.html`). Read it and make it yours — it isn't legal advice, and it has no contact address yet. Take extra care if friends under 18 will use it.
 - **Party codes** are 5 characters — fine for friend groups; a longer code or join-approval step is safer if codes get shared widely.
-- **Suggestions** on the hosted site are keyword-based unless you enable the optional Claude function above.
+- **AI limits:** Gemini's free tier allows only a few requests per minute. A busy group may see the basic fallback list now and then.
 - **Scale:** the app downloads a whole party's posts when opened. Fine for hundreds of posts; thousands will need paging.
 - **No email verification or password rules** beyond Firebase's defaults (6+ characters).

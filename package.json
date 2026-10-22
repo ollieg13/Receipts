@@ -2,12 +2,14 @@
   "name": "receipts",
   "private": true,
   "version": "1.0.0",
-  "description": "Receipts — a social accountability app for friend groups",
+  "description": "Receipts \u2014 a social accountability app for friend groups",
   "scripts": {
     "build": "node build.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/rules.test.mjs\"",
     "dev": "node build.mjs --emulator && firebase emulators:start --project demo-receipts",
-    "deploy": "node build.mjs && firebase deploy"
+    "deploy": "node build.mjs && firebase deploy",
+    "build:prompts": "node scripts/build-prompts.mjs",
+    "deploy:ai": "node scripts/build-prompts.mjs && FIREBASE_CLI_EXPERIMENTS=ailogic firebase deploy --only ailogic --config firebase.ai.json"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

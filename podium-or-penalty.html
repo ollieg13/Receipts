@@ -1,6 +1,6 @@
 <meta charset="utf-8" />
 <title>Receipts</title>
-<meta name="description" content="A weekly contest for friend groups: post real plays with photo proof, climb the board, and last place owes the penalty the whole party votes on." />
+<meta name="description" content="Track tasks with friends. Post what you get done with a photo or video as proof, earn points, and see who's ahead each week. Whoever finishes last does a penalty the group votes on." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=JetBrains+Mono:wght@400;700&display=swap" />
@@ -197,6 +197,7 @@
   .alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; font-size: 0.86rem; margin: 10px 0; background: var(--raised); border: 1px solid var(--line-2); }
   .alert.hot { background: color-mix(in srgb, var(--hot) 11%, var(--surface)); border-color: color-mix(in srgb, var(--hot) 45%, var(--line)); }
   .alert .i { color: var(--hot); margin-top: 1px; }
+  .alert.note .i { color: var(--dim); }
   .back-row { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; color: var(--dim); font-weight: 700; font-size: 0.84rem; padding: 14px 0 0; }
   .back-row:hover { color: var(--ink); }
   .award-row { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
@@ -276,7 +277,7 @@
   .scorecard .meter { margin: 2px 16px 0; height: 6px; }
   .hero-foot { display: flex; align-items: center; gap: 14px; padding: 11px 16px 13px; font-size: 0.76rem; color: var(--dim); }
   .hero-foot b { color: var(--ink); }
-  .hero-foot > span { display: inline-flex; align-items: center; gap: 5px; }
+  .hero-foot > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .hero-foot .i.fill { color: #ff8a3d; }
   .hero-foot .link { margin-left: auto; }
 
@@ -768,16 +769,16 @@
 "use strict";
 
 const DEFAULT_PUNISHMENTS = [
-  "Buy everyone's coffee order the next time you're together",
-  "Record a 60-second video explaining, sincerely, why you lost",
-  "You plan the next hangout start to finish — date, place, booking",
-  "Handle every group logistics decision for a week",
-  "Post your least flattering photo from the last year to the group chat",
-  "One week of the hot seat: everyone gets one question you have to answer honestly",
-  "Do the group's most-dreaded chore and send photo proof",
-  "Venmo everyone else $5",
-  "Write and deliver a toast at the next dinner",
-  "Your avatar is locked to the loser's colour until the next round",
+  "Plan the next group hangout, including the date, place and booking",
+  "Be in charge of group logistics for a week",
+  "Do the group's least favorite chore and send photo proof",
+  "Make a short video explaining why you came last",
+  "Write a short thank-you note to each person in the group",
+  "Choose the music for the next hangout",
+  "Post an old embarrassing photo in the group chat",
+  "Do the dishes after the next group meal",
+  "Give a one-minute toast at the next dinner",
+  "Set up and clean up at the next group event",
 ];
 
 const AV_COLORS = ["#4bc8ff", "#33e6a0", "#ff5d6c", "#ffd36b", "#a78bd8", "#ff9f57", "#5b9bff", "#3ee0c8",
@@ -786,25 +787,25 @@ const AV_COLORS = ["#4bc8ff", "#33e6a0", "#ff5d6c", "#ffd36b", "#a78bd8", "#ff9f
 /* ============================ achievements ============================ */
 /* Every check() is a pure predicate over already-loaded state — no new storage. */
 const ACHIEVEMENTS = [
-  { id: "first_receipt", name: "First Receipt", tier: "bronze", desc: "Post your first play.",
+  { id: "first_receipt", name: "First post", tier: "bronze", desc: "Post your first task.",
     check: (id) => S.log.some((e) => e.memberId === id && !isVoid(e.id)) },
-  { id: "iron_will", name: "Iron Will", tier: "silver", desc: "Hit a 7-day streak.",
+  { id: "iron_will", name: "7-day streak", tier: "silver", desc: "Post on 7 days in a row.",
     check: (id) => streakFor(id) >= 7 },
-  { id: "unstoppable", name: "Unstoppable", tier: "gold", desc: "Hit a 30-day streak.",
+  { id: "unstoppable", name: "30-day streak", tier: "gold", desc: "Post on 30 days in a row.",
     check: (id) => streakFor(id) >= 30 },
-  { id: "century_club", name: "Century Club", tier: "gold", desc: "Post 100 plays.",
+  { id: "century_club", name: "100 posts", tier: "gold", desc: "Post 100 tasks.",
     check: (id) => S.log.filter((e) => e.memberId === id && !isVoid(e.id)).length >= 100 },
-  { id: "photographer", name: "Photographer", tier: "silver", desc: "Post 20 plays with photo proof.",
+  { id: "photographer", name: "20 photos", tier: "silver", desc: "Post 20 tasks with a photo.",
     check: (id) => S.log.filter((e) => e.memberId === id && e.photo && !isVoid(e.id)).length >= 20 },
-  { id: "podium_finish", name: "Podium Finish", tier: "silver", desc: "Finish a week in the top three.",
+  { id: "podium_finish", name: "Top three", tier: "silver", desc: "Finish a week in the top three.",
     check: (id) => finishedWeeks().some((wk) => weekBoard(wk).some((r) => r.id === id && r.rank <= 3 && r.pts > 0)) },
-  { id: "week_winner", name: "Week Winner", tier: "gold", desc: "Win a week outright.",
+  { id: "week_winner", name: "Week winner", tier: "gold", desc: "Finish a week in first place.",
     check: (id) => weeksWon(id) > 0 },
-  { id: "clean_sweep", name: "Clean Sweep", tier: "silver", desc: "Clear all three weekly challenges in one week.",
+  { id: "clean_sweep", name: "All challenges", tier: "silver", desc: "Complete all three weekly challenges in one week.",
     check: (id) => knownWeeks().some((wk) => { const q = questProgress(id, wk); return q.length >= 3 && q.every((x) => x.done); }) },
-  { id: "convicted", name: "Convicted", tier: "bronze", desc: "Answer for a punishment verdict.",
+  { id: "convicted", name: "Penalty taken", tier: "bronze", desc: "Be in last place when a penalty is decided.",
     check: (id) => Object.values(S.punishments).some((v) => v.phase === "final" && v.targetId === id) },
-  { id: "curator", name: "Curator", tier: "bronze", desc: "Add 5 tasks to the party's shared list.",
+  { id: "curator", name: "Task builder", tier: "bronze", desc: "Add 5 tasks to the party's task list.",
     check: (id) => (S.party.customTasks || []).filter((t) => t.addedBy === id).length >= 5 },
 ];
 function earnedAchievements(memberId) { return ACHIEVEMENTS.filter((a) => a.check(memberId)); }
@@ -818,11 +819,11 @@ function achievementCounts() {
 const QUEST_DEFS = [
   { id: "category",
     gen: (rng) => { const cats = partyCategories(); if (!cats.length) return null; return { cat: cats[Math.floor(rng() * cats.length)], n: 2 + Math.floor(rng() * 2) }; },
-    label: (p) => `Post ${p.n} plays in ${p.cat}`,
+    label: (p) => `Post ${p.n} tasks in ${p.cat}`,
     progress: (id, period, p) => entriesFor(id, period, p.cat).length },
   { id: "points",
     gen: (rng) => ({ n: 60 + Math.floor(rng() * 5) * 20 }),
-    label: (p) => `Score ${p.n} points this week`,
+    label: (p) => `Earn ${p.n} points this week`,
     progress: (id, period) => scoreFor(id, period) },
   { id: "days",
     gen: (rng) => ({ n: 3 + Math.floor(rng() * 3) }),
@@ -830,15 +831,15 @@ const QUEST_DEFS = [
     progress: (id, period) => new Set(entriesFor(id, period).map((e) => dayKey(e.ts))).size },
   { id: "photo",
     gen: (rng) => ({ n: 2 + Math.floor(rng() * 3) }),
-    label: (p) => `Attach photo proof ${p.n} times`,
+    label: (p) => `Post a photo ${p.n} times`,
     progress: (id, period) => entriesFor(id, period).filter((e) => e.photo).length },
   { id: "variety",
     gen: (rng) => ({ n: 3 + Math.floor(rng() * 2) }),
-    label: (p) => `Play in ${p.n} different categories`,
+    label: (p) => `Post tasks from ${p.n} different categories`,
     progress: (id, period) => new Set(entriesFor(id, period).map((e) => e.category)).size },
   { id: "early",
     gen: () => ({ n: 1 }),
-    label: () => `Post something before Wednesday`,
+    label: () => `Post something by Tuesday`,
     progress: (id, period) => { const d = entriesFor(id, period); return d.some((e) => { const dow = new Date(e.ts).getDay(); return dow === 1 || dow === 2; }) ? 1 : 0; } },
 ];
 let _questCache = {};
@@ -1219,16 +1220,16 @@ function freqBadge(freq) {
 }
 function freqWaitMessage(memberId, task) {
   const freq = taskFreq(task);
-  if (!freq) return "Already logged";
-  if (freq.type === "week") return "Already logged max this week — resets Monday";
+  if (!freq) return "Already posted";
+  if (freq.type === "week") return "You've posted the maximum this week. It resets Monday";
   if (freq.type === "cooldown") {
     const last = freqLastLoggedAt(memberId, task.id);
     const ms = last + freq.hours * 3600000 - now();
     if (ms <= 0) return "Available again";
     const h = Math.ceil(ms / 3600000);
-    return h <= 1 ? "On cooldown — available again within the hour" : h < 48 ? `On cooldown — available again in ${h}h` : `On cooldown — available again in ${Math.ceil(h / 24)}d`;
+    return h <= 1 ? "Available again within the hour" : h < 48 ? `Available again in ${h}h` : `Available again in ${Math.ceil(h / 24)}d`;
   }
-  return "Already logged today — resets at midnight";
+  return "Already posted today. It resets at midnight";
 }
 function streakFor(memberId) {
   const days = new Set(S.log.filter((e) => e.memberId === memberId && !isVoid(e.id)).map((e) => dayKey(e.ts)));
@@ -1373,7 +1374,7 @@ function estimatedDocCount() {
 
 /* ============================ mutations ============================ */
 async function commitEntry(task, note, photo, video) {
-  if (!photo) return toast("Attach a photo or clip to post this");
+  if (!photo) return toast("Add a photo or video to post this");
   if (freqCapReached(S.pid, task)) return toast(freqWaitMessage(S.pid, task));
   const id = rid();
   const m = S.members[S.pid];
@@ -1392,7 +1393,7 @@ async function commitEntry(task, note, photo, video) {
   render();
   scrollTo({ top: 0, behavior: "instant" });
   await S.backend.addEntry(S.party.code, id, entry);
-  toast("+" + pts + " PTS posted" + (after ? (before && after < before ? " · up to #" + after : " · you're #" + after) : ""));
+  toast("Posted +" + pts + " pts" + (after ? (before && after < before ? " · now #" + after : " · you're #" + after) : ""));
 }
 async function removeEntry(id) {
   S.log = S.log.filter((e) => e.id !== id);
@@ -1411,7 +1412,7 @@ async function toggleVoid(entryId) {
   S.flags[entryId] = cur;
   render();
   await S.backend.setFlags(S.party.code, entryId, cur);
-  toast(nowVoiding ? "Play voided" : "Void lifted");
+  toast(nowVoiding ? "Post voided" : "Void removed");
 }
 const REACTION_EMOJI = ["❤️", "🔥", "👏", "😂", "💪"];
 function reactionCounts(entryId) {
@@ -1460,13 +1461,15 @@ const MIN_AI_PTS = 3, MAX_AI_PTS = 40, MAX_AI_TASKS = 30, MAX_AI_CATS = 8;
 const MIN_AI_TASK_COUNT = 5, MAX_AI_TASK_COUNT = 30, DEFAULT_AI_TASK_COUNT = 15;
 const MAX_AI_GENERATIONS = 5; // per party, counts only confirmed/written generations
 
-function buildTaskGenPrompt(themeText, count) {
+function buildTaskGenPrompt(themeText, count, avoid) {
   const catCount = clamp(Math.round(count / 4), 2, 8);
-  return `You are designing a point-scoring task list for a friend-group accountability app called Receipts. The group's purpose, in their own words: "${themeText}".
-Generate exactly ${count} real-life tasks/habits this specific group would want to log for points, grouped into about ${catCount} short categories that fit their purpose.
-Each task needs a short, concrete, unambiguous name (under 60 characters, phrased as an action, e.g. "Read for 30 minutes" not "Reading") and a point value from 3 to 40 reflecting effort/time: small quick habits 3-8, moderate 10-20, big/rare accomplishments 25-40. Keep point values internally consistent — similar effort should score similarly across the whole list. Avoid duplicates and avoid tasks unrelated to the group's stated purpose.
-Most tasks should have no frequency cap ("freq": null) — only give one to quick, easy, repeatable habits someone could otherwise log over and over in one sitting to farm points (e.g. "drink a glass of water", "make your bed"). When a cap fits, pick whichever cadence actually matches the habit: {"type":"day","limit":1-3} if it naturally repeats a few times within one day, {"type":"week","limit":1-3} if it naturally happens a few times a week, or {"type":"cooldown","hours":H} for a specific longer cycle measured in hours since it was last logged (e.g. 48 for every 2 days, 72 for every 3 days) — use cooldown whenever the real cadence doesn't line up with a calendar day or week.
-Reply with ONLY JSON matching: {"categories":[{"category": string, "tasks":[{"name": string, "points": integer, "freq": {"type":"day"|"week","limit":integer}|{"type":"cooldown","hours":integer}|null}]}]}. No other text.`;
+  return `You write task lists for Receipts, an app where a group of friends log real tasks with a photo as proof and earn points. Each week the person with the fewest points owes the group a penalty.
+The group, in their own words: "${themeText}".
+Write exactly ${count} tasks that this particular group would actually do and could show with a photo or a short video, grouped into about ${catCount} categories.
+Style: plain, direct wording. No hype, jokes, slang, emoji or exclamation marks. Each task name is a short action phrase under 60 characters, like "Read for 30 minutes", "Run 3 miles" or "Wash the dishes". Be specific to the group's activity, and do not pad the list with generic self-improvement tasks (meditating, journaling, drinking water, sleeping) unless the group is about wellness. A category name is one or two plain words.
+Points: whole numbers from 3 to 40 based on effort. Under ten minutes: 3-8. A normal session: 10-20. A big effort or something rare: 25-40. Similar effort gets similar points across the whole list.
+Limits: most tasks need no limit ("freq": null). Only when a task could be logged again and again in one sitting just to collect points, add a cap: {"type":"day","limit":1-3} for things that repeat within a day, {"type":"week","limit":1-3} for things that happen a few times a week, or {"type":"cooldown","hours":H} for a longer cycle such as 48 or 72 hours.${avoid ? `\nThe group already has these tasks, so do not repeat or closely copy them: ${avoid}.` : ""}
+Never repeat a task. Reply with ONLY JSON matching: {"categories":[{"category": string, "tasks":[{"name": string, "points": integer, "freq": {"type":"day"|"week","limit":integer}|{"type":"cooldown","hours":integer}|null}]}]}. No other text.`;
 }
 
 function sanitizeGeneratedFreq(raw) {
@@ -1504,137 +1507,262 @@ function sanitizeGeneratedTasks(data, existingNames, count) {
 }
 
 let _samplePromise = null;
+/* On claude.ai the page can ask Claude directly. Everywhere else getSample() is null and hostedAi() below is used. */
 function getSample() {
   if (!_samplePromise) {
-    const ep = HOSTED && window.RCPT_FIREBASE.aiEndpoint;
-    _samplePromise = ep
-      ? Promise.resolve({ json: async (prompt) => {
-          const tok = await _fb.auth.currentUser.getIdToken();
-          const r = await fetch(ep, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ prompt }) });
-          if (!r.ok) { const e = new Error("AI request failed"); e.code = r.status === 429 ? "rate_limited" : "upstream_error"; throw e; }
-          return (await r.json()).data;
-        } })
-      : (HOSTED ? Promise.resolve(null) : (window.claude && window.claude.use) ? window.claude.use("sample").catch(() => null) : Promise.resolve(null));
+    _samplePromise = HOSTED ? Promise.resolve(null) : (window.claude && window.claude.use) ? window.claude.use("sample").catch(() => null) : Promise.resolve(null);
   }
   return _samplePromise;
 }
 
-/* ---- hosted mode: suggestions that need no account, server, or AI key ----
-   Outside claude.ai there is no built-in model, so the hosted site builds suggestions from the group's
-   own description. If firebase-config.json also sets "aiEndpoint" (see functions/), real Claude replies
-   are used instead and this is only the fallback when that request fails. */
-const AI_REAL = !HOSTED || !!(window.RCPT_FIREBASE && window.RCPT_FIREBASE.aiEndpoint);
+/* ---- hosted AI: Gemini through Firebase AI Logic ----
+   The prompts live on the server as templates (prompts/*.prompt), so the browser only sends a template id and a
+   few inputs. Calls carry the Firebase API key, the signed-in person's ID token and an App Check token. Every
+   template exists in three variants that differ only in the Gemini model, because the free tier limits requests
+   per model: a busy or rate-limited model hands over to the next one, and the last fallback is the built-in list
+   further down, so generating never dead-ends. */
+const AI_VARIANTS = ["", "-b", "-c"];
+const aiConfigured = () => !!(HOSTED && window.RCPT_FIREBASE && window.RCPT_FIREBASE.ai);
+const AI_REAL = !HOSTED || aiConfigured();
 const aiWord = () => (AI_REAL ? " with AI" : "");
+async function aiHeaders() {
+  const h = { "Content-Type": "application/json", "x-goog-api-key": window.RCPT_FIREBASE.apiKey };
+  try { const u = _fb.auth.currentUser; if (u) h.Authorization = "Firebase " + (await u.getIdToken()); } catch {}
+  try { if (_fb.appCheck) { const t = await _fb.appCheck.getToken(); if (t && t.token) h["X-Firebase-AppCheck"] = t.token; } } catch {}
+  return h;
+}
+function parseAiJson(text) {
+  const t = String(text || "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  try { return JSON.parse(t); } catch {}
+  const i = t.indexOf("{"), j = t.lastIndexOf("}");
+  if (i >= 0 && j > i) return JSON.parse(t.slice(i, j + 1));
+  throw new Error("The AI reply wasn't valid JSON");
+}
+async function callAiTemplate(id, inputs, ms) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const url = `https://firebasevertexai.googleapis.com/v1beta/projects/${window.RCPT_FIREBASE.projectId}/templates/${id}:templateGenerateContent`;
+    const res = await fetch(url, { method: "POST", headers: await aiHeaders(), body: JSON.stringify({ inputs }), signal: ctl.signal });
+    if (!res.ok) { const e = new Error("AI request failed (" + res.status + ")"); e.status = res.status; throw e; }
+    const data = await res.json();
+    const cand = data.candidates && data.candidates[0];
+    return parseAiJson(((cand && cand.content && cand.content.parts) || []).map((p) => p.text || "").join(""));
+  } finally { clearTimeout(timer); }
+}
+async function hostedAi(base, inputs) {
+  let last;
+  for (const v of AI_VARIANTS) {
+    try { return await callAiTemplate(base + v, inputs, 25000); }
+    catch (e) {
+      last = e;
+      const st = e && e.status;
+      if (st && st !== 429 && st < 500) break; // a problem with the request or permissions: another model won't help
+    }
+  }
+  throw last;
+}
+/* What each feature sends to the server templates, and how the reply is turned back into the shape the app uses. */
+const AI_TPL = {
+  tasks: (theme, count, avoid) => ({
+    id: "gen-tasks", tier: "default", inputs: { theme, count, ...(avoid ? { avoid } : {}) },
+    adapt: (d) => ({ categories: ((d && d.categories) || []).map((c) => ({ category: c && c.category, tasks: ((c && c.tasks) || []).map((t) => ({ name: t.name, points: t.points,
+      freq: t.freq_type === "day" || t.freq_type === "week" ? { type: t.freq_type, limit: Math.max(1, Math.round(+t.freq_amount) || 1) } : null })) })) }),
+  }),
+  points: (task, cats) => ({ id: "suggest-points", inputs: { task, ...(cats.length ? { categories: cats.join(", ") } : {}) }, adapt: (d) => d }),
+  penalties: (severity, count) => ({ id: "gen-penalties", inputs: { severity, count }, adapt: (d) => ({ punishments: ((d && d.penalties) || []).map((p) => (typeof p === "string" ? p : p && p.text)) }) }),
+};
+
+/* Built-in fallback: when no AI can be reached, suggestions come from the group's own words. It's a basic
+   keyword matcher, much weaker than the AI, so the screens say so whenever it was the one that answered. */
 const _D = (type, limit) => ({ type, limit });
+/* Keywords: a trailing * matches any word that starts with it ("swim*" → swimming, swimmers); anything else must
+   match a whole word (a plural "s" is fine), and a space means a phrase. Short whole-word keys avoid the old
+   substring trap where "app" matched "apartment" and "act" matched "practicing". */
+/* Keywords: a trailing * matches any word that starts with it ("swim*" → swimming, swimmers); anything else must
+   match a whole word (a plural "s" is fine), and a space means a phrase. Short whole-word keys avoid the old
+   substring trap where "app" matched "apartment" and "act" matched "practicing". */
 const GEN_DOMAINS = [
-  { id: "ultimate", kw: ["ultimate", "ultiat", "ultim", "frisb", "flying disc", "huck"], cats: [
+  { id: "ultimate", w: 10, kw: ["ultimate", "ultim*", "ultia*", "ultiat*", "frisb*", "flying disc", "disc", "huck*"], cats: [
     ["Throwing", [["Throw 100 backhands", 12], ["Practice forehand flicks for 20 minutes", 10], ["Do a long-distance huck session", 12, _D("day", 1)], ["Work on hammers and scoobers", 8]]],
     ["Conditioning", [["Sprint workout", 15, _D("day", 1)], ["Agility ladder or cone drills", 10, _D("day", 1)], ["Core and stability workout", 10, _D("day", 1)], ["Long easy run", 15, _D("week", 2)]]],
     ["Team", [["Attend team practice", 20, _D("week", 4)], ["Play in a pickup game", 18, _D("week", 3)], ["Play in a tournament", 35], ["Help set up or break down the field", 8]]],
     ["Game IQ", [["Watch film from a recent game", 12, _D("week", 2)], ["Study a zone defense or force-mark strategy", 10, _D("week", 2)], ["Review stats with a teammate", 8, _D("week", 1)]]],
-    ["Recovery", [["Stretch and foam-roll", 6, _D("day", 1)], ["Get 8+ hours of sleep", 6, _D("day", 1)], ["Prep a week of team-fuel meals", 8, _D("week", 2)]]],
+    ["Recovery", [["Stretch and foam-roll", 6, _D("day", 1)], ["Get 8+ hours of sleep", 6, _D("day", 1)], ["Prep a week of team meals", 8, _D("week", 2)]]],
   ] },
-  { id: "sport", kw: ["soccer", "football", "basketball", "volleyball", "swim", "track", "baseball", "softball", "tennis", "lacrosse", "hockey", "rugby", "golf", "cross country", "wrestling", "gymnastics", "climbing", "cycling", "rowing", "cheer", "dance", "team", "sports", "athlete", "compet", "tournament", "coach", "practice", "varsity"], cats: [
+  { id: "sport", kw: ["soccer", "football", "basketball", "volleyball", "swim*", "track", "baseball", "softball", "tennis", "lacrosse", "hockey", "rugby", "golf", "cross country", "wrestl*", "gymnast*", "climb*", "cycl*", "rowing", "cheer*", "danc*", "sports", "athlet*", "pickleball", "badminton", "skat*", "ski", "skiing", "surf*", "fencing", "boxing", "martial arts", "karate"], cats: [
     ["Skills", [["Practice your {s} fundamentals for 30 minutes", 12], ["Do a focused drill session", 10, _D("day", 1)], ["Work on your weakest skill", 10], ["Record yourself and review it", 8, _D("week", 2)]]],
     ["Conditioning", [["Sprint or interval workout", 15, _D("day", 1)], ["Strength session", 15, _D("day", 1)], ["Core workout", 10, _D("day", 1)], ["Long steady run or ride", 15, _D("week", 2)]]],
-    ["Team", [["Attend team practice", 20, _D("week", 5)], ["Play in a game or scrimmage", 30], ["Help with setup or equipment", 8], ["Encourage a teammate", 5, _D("day", 1)]]],
+    ["Team", [["Attend team practice", 20, _D("week", 5)], ["Play in a game or scrimmage", 30], ["Help with setup or equipment", 8], ["Check in on a teammate", 5, _D("day", 1)]]],
     ["Recovery", [["Stretch and mobility routine", 6, _D("day", 1)], ["Get 8+ hours of sleep", 6, _D("day", 1)], ["Eat a proper pre-game meal", 6, _D("day", 1)]]],
   ] },
-  { id: "fitness", kw: ["workout", "gym", "lift", "fitness", "weight", "run", "running", "training", "exercise", "cardio", "marathon", "yoga", "health"], cats: [
+  { id: "fitness", kw: ["workout*", "gym", "gyms", "lift*", "fitness", "weight*", "run", "running", "runner*", "train*", "exercis*", "cardio", "marathon*", "yoga", "pilates", "health*", "bulk*", "bulking", "muscle*", "gains", "get in shape", "in shape", "calisthenic*", "crossfit"], cats: [
     ["Training", [["Complete a workout", 15, _D("day", 1)], ["Lift weights", 15, _D("day", 1)], ["Go for a run", 15, _D("day", 1)], ["Do a mobility or yoga session", 10, _D("day", 1)]]],
     ["Steps & Cardio", [["Hit 10,000 steps", 8, _D("day", 1)], ["Do 30 minutes of cardio", 12, _D("day", 1)], ["Take a long walk", 8, _D("day", 1)]]],
-    ["Fuel", [["Prep healthy meals for the week", 10, _D("week", 2)], ["Drink enough water today", 4, _D("day", 1)], ["Cook a balanced dinner", 8, _D("day", 1)]]],
-    ["Recovery", [["Get 8+ hours of sleep", 6, _D("day", 1)], ["Stretch for 10 minutes", 5, _D("day", 1)], ["Take a proper rest day", 5, _D("week", 1)]]],
+    ["Food", [["Prep healthy meals for the week", 10, _D("week", 2)], ["Eat a high-protein meal", 6, _D("day", 3)], ["Cook a balanced dinner", 8, _D("day", 1)]]],
+    ["Recovery", [["Get 8+ hours of sleep", 6, _D("day", 1)], ["Stretch for 10 minutes", 5, _D("day", 1)], ["Take a rest day", 5, _D("week", 1)]]],
   ] },
-  { id: "study", kw: ["college", "application", "essay", "sat", "act", "exam", "homework", "class", "study", "math", "algebra", "calculus", "physics", "chemistry", "biology", "test", "course", "lecture", "tutor", "ap ", "grade", "quiz"], cats: [
+  { id: "study", kw: ["college", "application*", "essay*", "sat", "act", "exam*", "homework", "class*", "study*", "studying", "math", "algebra", "calculus", "physics", "chemistry", "biology", "test*", "course*", "lecture*", "tutor*", "ap", "grade*", "quiz*", "finals", "midterm*", "school", "gpa"], cats: [
     ["Study Sessions", [["Study for 45 focused minutes", 12, _D("day", 2)], ["Review your notes", 8, _D("day", 2)], ["Make flashcards or a summary sheet", 10], ["Attend office hours or tutoring", 15, _D("week", 2)]]],
-    ["Assignments", [["Finish a homework assignment", 15], ["Redo problems you got wrong", 8, _D("day", 3)], ["Write or revise an essay draft", 25], ["Submit something before the deadline", 20]]],
-    ["Test Prep", [["Take a timed practice test", 30, _D("week", 2)], ["Review your mistakes from a practice test", 15], ["Learn one new concept and teach it back", 12]]],
-    ["Accountability", [["Share your progress with the group", 6, _D("day", 1)], ["Help a classmate with a question", 8, _D("day", 2)], ["Plan tomorrow's study schedule", 5, _D("day", 1)]]],
+    ["Assignments", [["Finish a homework assignment", 15], ["Redo problems you got wrong", 8, _D("day", 3)], ["Write or revise an essay draft", 25], ["Turn in an assignment before the deadline", 20]]],
+    ["Test Prep", [["Take a timed practice test", 30, _D("week", 2)], ["Review your mistakes from a practice test", 15], ["Learn one new concept and explain it to someone", 12]]],
+    ["Group", [["Share your progress with the group", 6, _D("day", 1)], ["Help a classmate with a question", 8, _D("day", 2)], ["Plan tomorrow's study schedule", 5, _D("day", 1)]]],
   ] },
-  { id: "coding", kw: ["code", "coding", "programming", "software", "developer", "python", "java", "javascript", "engineer", "computer science", "hackathon", "app"], cats: [
+  { id: "coding", kw: ["code", "coding", "programm*", "software", "developer*", "python", "java*", "computer science", "hackathon*", "app", "github", "web dev*", "frontend", "backend", "leetcode"], cats: [
     ["Building", [["Write code for 45 minutes", 12, _D("day", 2)], ["Push a commit", 6, _D("day", 3)], ["Fix a bug", 12], ["Ship a small feature", 25]]],
     ["Learning", [["Solve a coding challenge", 12, _D("day", 2)], ["Read documentation or a tutorial", 8], ["Learn a new concept and try it out", 15], ["Watch a technical talk", 8, _D("week", 3)]]],
     ["Collaboration", [["Review a teammate's code", 12], ["Pair-program with someone", 15, _D("week", 2)], ["Write docs or comments", 8]]],
   ] },
-  { id: "music", kw: ["music", "band", "sound", "audio", "song", "guitar", "piano", "record", "soundtrack", "singing", "choir", "drum", "orchestra", "producer"], cats: [
-    ["Practice", [["Practice your instrument for 30 minutes", 12, _D("day", 2)], ["Work on one hard passage slowly", 10, _D("day", 2)], ["Warm up with scales or exercises", 6, _D("day", 1)]]],
-    ["Creating", [["Write 30 seconds of new music", 18], ["Record a take", 12], ["Mix or edit a track", 20], ["Finish a full song or piece", 35]]],
-    ["Listening & Feedback", [["Listen closely to a reference track", 6, _D("day", 2)], ["Share work for group feedback", 10], ["Give detailed feedback on a teammate's work", 12]]],
+  { id: "music", kw: ["music*", "band", "bands", "audio", "song*", "guitar*", "piano", "soundtrack", "sing*", "choir", "drum*", "orchestra", "producer", "rehears*", "setlist*", "concert*", "instrument*", "violin", "cello", "bass", "trumpet", "saxophone", "jazz", "ukulele", "recital"], cats: [
+    ["Instrument", [["Practice your instrument for 30 minutes", 12, _D("day", 2)], ["Work on one hard passage slowly", 10, _D("day", 2)], ["Warm up with scales or exercises", 6, _D("day", 1)]]],
+    ["Rehearsal", [["Attend a group rehearsal", 20, _D("week", 3)], ["Run the full set once", 15, _D("week", 3)], ["Memorize a part", 12], ["Practice with a metronome", 8, _D("day", 2)]]],
+    ["Creating", [["Write a new section of a song", 18], ["Record a take", 12], ["Mix or edit a track", 20], ["Finish a full song or piece", 35]]],
+    ["Feedback", [["Listen closely to a reference track", 6, _D("day", 2)], ["Share a recording with the group", 10], ["Give detailed feedback on a bandmate's part", 12]]],
   ] },
-  { id: "creative", kw: ["art", "draw", "drawing", "paint", "painting", "write", "writing", "photo", "photography", "film", "design", "creative", "poetry", "novel", "sketch", "craft"], cats: [
+  { id: "creative", kw: ["art", "arts", "draw*", "paint*", "writ*", "photo*", "film*", "design*", "creativ*", "poetry", "poem*", "novel*", "sketch*", "craft*", "illustrat*", "animat*", "knit*", "sewing", "pottery", "ceramic*"], cats: [
     ["Making", [["Work on your project for 30 minutes", 12, _D("day", 2)], ["Finish a piece", 30], ["Make a quick sketch or draft", 6, _D("day", 3)], ["Try a new technique", 12]]],
-    ["Inspiration", [["Study work you admire", 8, _D("day", 2)], ["Visit a gallery, show, or location", 15, _D("week", 1)], ["Collect references or ideas", 5, _D("day", 2)]]],
-    ["Sharing", [["Share work-in-progress with the group", 8], ["Give thoughtful feedback to someone", 10], ["Publish or present something", 30]]],
+    ["Reference", [["Study work you admire", 8, _D("day", 2)], ["Visit a gallery, show or location", 15, _D("week", 1)], ["Collect references or ideas", 5, _D("day", 2)]]],
+    ["Sharing", [["Share work-in-progress with the group", 8], ["Give feedback on someone's work", 10], ["Publish or present something", 30]]],
   ] },
-  { id: "reading", kw: ["read", "reading", "book", "language", "spanish", "french", "vocab", "japanese", "chinese", "german", "literature", "library"], cats: [
+  { id: "reading", kw: ["read*", "book*", "language*", "spanish", "french", "vocab*", "japanese", "chinese", "german", "literature", "library", "book club", "korean", "italian", "latin", "arabic"], cats: [
     ["Reading", [["Read for 30 minutes", 10, _D("day", 2)], ["Finish a chapter", 10, _D("day", 3)], ["Finish a whole book", 40], ["Write a short summary or review", 12]]],
     ["Practice", [["Practice vocabulary for 15 minutes", 8, _D("day", 2)], ["Have a conversation in the language", 15, _D("week", 3)], ["Write a paragraph from memory", 10]]],
     ["Discussion", [["Share a favorite quote or idea with the group", 5, _D("day", 1)], ["Discuss a book or lesson with someone", 12, _D("week", 2)]]],
   ] },
-  { id: "wellness", kw: ["sleep", "meditat", "mindful", "diet", "habit", "water", "wellness", "mental", "self care", "selfcare", "routine", "journal", "detox"], cats: [
+  { id: "nutrition", kw: ["eat*", "eating", "nutrition*", "healthier", "vegetable*", "veggie*", "snack*", "junk food", "protein", "sugar", "meal prep", "diet*", "calorie*", "healthy eating"], cats: [
+    ["Meals", [["Cook a healthy dinner", 10, _D("day", 1)], ["Prep meals for the week", 15, _D("week", 2)], ["Pack a healthy lunch", 6, _D("day", 1)]]],
+    ["Choices", [["Eat a vegetable with every meal", 6, _D("day", 1)], ["Skip sugary drinks today", 4, _D("day", 1)], ["Choose a healthy snack", 4, _D("day", 3)]]],
+    ["Tracking", [["Write down what you ate today", 5, _D("day", 1)], ["Try a new healthy recipe", 12, _D("week", 3)], ["Plan next week's meals", 8, _D("week", 1)]]],
+  ] },
+  { id: "wellness", kw: ["sleep*", "meditat*", "mindful*", "diet", "habit*", "water", "wellness", "mental", "self care", "selfcare", "self-care", "routine*", "journal*", "detox", "skincare", "morning routine"], cats: [
     ["Mind", [["Meditate for 10 minutes", 8, _D("day", 1)], ["Write a journal entry", 8, _D("day", 1)], ["Spend an hour away from your phone", 10, _D("day", 1)]]],
     ["Body", [["Get 8+ hours of sleep", 6, _D("day", 1)], ["Go outside for a walk", 6, _D("day", 1)], ["Drink enough water today", 4, _D("day", 1)], ["Cook a healthy meal", 8, _D("day", 1)]]],
-    ["Habits", [["Wake up on time", 5, _D("day", 1)], ["Do your evening wind-down routine", 5, _D("day", 1)], ["Make your bed", 3, _D("day", 1)]]],
+    ["Routine", [["Wake up on time", 5, _D("day", 1)], ["Do your evening wind-down routine", 5, _D("day", 1)], ["Make your bed", 3, _D("day", 1)]]],
   ] },
-  { id: "home", kw: ["chore", "chores", "clean", "house", "roommate", "apartment", "dorm", "household", "laundry", "organize"], cats: [
-    ["Cleaning", [["Clean the kitchen", 10, _D("day", 1)], ["Do a load of laundry", 8, _D("day", 1)], ["Vacuum or sweep a room", 8, _D("day", 1)], ["Deep-clean the bathroom", 20, _D("week", 1)]]],
-    ["Household", [["Take out the trash and recycling", 5, _D("day", 1)], ["Do the grocery run", 15, _D("week", 2)], ["Fix or organize something that's been bugging you", 15]]],
-    ["Teamwork", [["Cover a chore for someone else", 15], ["Cook a meal for the house", 15, _D("week", 3)]]],
+  { id: "home", kw: ["chore*", "clean*", "house*", "roommate*", "apartment*", "dorm*", "household", "laundry", "organiz*", "tidy*", "dishes", "kitchen", "housemate*", "flatmate*"], cats: [
+    ["Cleaning", [["Wash the dishes", 8, _D("day", 2)], ["Do a load of laundry", 8, _D("day", 1)], ["Vacuum or sweep a room", 8, _D("day", 1)], ["Clean the bathroom", 20, _D("week", 1)]]],
+    ["Household", [["Take out the trash and recycling", 5, _D("day", 1)], ["Do the grocery run", 15, _D("week", 2)], ["Wipe down the kitchen counters and stove", 8, _D("day", 1)], ["Organize a closet or shelf", 15]]],
+    ["Shared", [["Cover a chore for someone else", 15], ["Cook a meal for everyone", 15, _D("week", 3)], ["Restock shared supplies", 8, _D("week", 2)]]],
   ] },
-  { id: "career", kw: ["job", "career", "work", "startup", "business", "internship", "interview", "resume", "networking", "side project", "freelance", "sales"], cats: [
+  { id: "debate", kw: ["debat*", "speech*", "public speaking", "model un", "mock trial", "forensic*", "oratory", "rhetoric", "toastmasters", "moot court"], cats: [
+    ["Research", [["Research evidence for 30 minutes", 12, _D("day", 2)], ["Write a case or brief", 25, _D("week", 2)], ["Outline a rebuttal to an argument you expect", 10, _D("day", 2)], ["Read a news article on the topic and take notes", 8, _D("day", 2)]]],
+    ["Speaking", [["Practice a speech out loud", 12, _D("day", 2)], ["Record yourself speaking and review it", 10, _D("week", 3)], ["Do a timed drill", 10, _D("day", 1)], ["Practice cross-examination questions", 10, _D("day", 1)]]],
+    ["Rounds", [["Complete a full practice round", 30, _D("week", 3)], ["Watch a recorded round and take notes", 12, _D("week", 3)], ["Give a teammate feedback on their speech", 10, _D("week", 3)]]],
+  ] },
+  { id: "gaming", kw: ["gam*", "esport*", "ranked", "clan*", "guild*", "valorant", "fortnite", "minecraft", "roblox", "league of legends", "overwatch", "apex", "elo", "gamer*", "streaming", "speedrun*"], cats: [
+    ["Improving", [["Play ranked games for an hour", 12, _D("day", 2)], ["Review a recording of your own game", 12, _D("week", 3)], ["Do a practice or aim drill for 20 minutes", 8, _D("day", 2)], ["Watch a guide or pro match and take notes", 8, _D("week", 3)]]],
+    ["Team", [["Play a scheduled match with the group", 20, _D("week", 4)], ["Plan a strategy with your teammates", 12, _D("week", 2)], ["Join a practice scrim", 15, _D("week", 3)]]],
+    ["Offline", [["Take a screen break and go outside for 20 minutes", 5, _D("day", 1)], ["Stretch your hands and wrists", 4, _D("day", 2)], ["Finish homework before you play", 10, _D("day", 1)]]],
+  ] },
+  { id: "maker", kw: ["robot*", "engineering", "prototype*", "3d print*", "arduino", "science fair", "rocket*", "circuit*", "stem", "build session*", "fabricat*", "cad"], cats: [
+    ["Building", [["Work on the build for an hour", 15, _D("day", 2)], ["Test a mechanism and note what to change", 12, _D("day", 2)], ["Assemble or wire a subsystem", 20, _D("week", 3)], ["Finish a part ahead of the deadline", 25]]],
+    ["Design", [["Sketch or model a part in CAD", 12, _D("day", 2)], ["Write down a design decision and why you made it", 8, _D("week", 3)], ["Research how another team solved a problem", 8, _D("week", 3)]]],
+    ["Team", [["Attend a build session", 20, _D("week", 3)], ["Help a teammate debug something", 12], ["Update the team's notes or log", 6, _D("day", 1)]]],
+  ] },
+  { id: "cooking", kw: ["cook*", "bak*", "recipe*", "meal*", "chef*", "culinary", "baker*", "food"], cats: [
+    ["Cooking", [["Cook dinner from scratch", 12, _D("day", 1)], ["Try a new recipe", 15, _D("week", 3)], ["Bake something", 12, _D("week", 3)], ["Cook a meal for someone else", 15, _D("week", 3)]]],
+    ["Prep", [["Meal prep for the week", 15, _D("week", 2)], ["Make a grocery list and do the shopping", 8, _D("week", 2)], ["Clean the kitchen after cooking", 6, _D("day", 2)]]],
+    ["Learning", [["Practice a knife skill for 15 minutes", 6, _D("day", 2)], ["Watch or read a technique guide", 6, _D("week", 3)], ["Photograph a finished dish", 5, _D("day", 2)]]],
+  ] },
+  { id: "chess", kw: ["chess", "puzzle*", "board game*", "checkers", "go", "sudoku", "tabletop"], cats: [
+    ["Playing", [["Play a rated or serious game", 10, _D("day", 3)], ["Play a game against someone in the group", 12, _D("week", 3)], ["Play a longer game with no takebacks", 15, _D("week", 2)]]],
+    ["Study", [["Solve 10 puzzles", 10, _D("day", 2)], ["Review a game you lost and find the mistake", 12, _D("week", 3)], ["Study an opening or strategy for 20 minutes", 10, _D("day", 2)]]],
+    ["Club", [["Attend a club meeting", 15, _D("week", 2)], ["Teach a beginner something", 12, _D("week", 2)]]],
+  ] },
+  { id: "theater", kw: ["theater", "theatre", "drama", "acting", "actor*", "musical*", "improv", "stage", "monologue*"], cats: [
+    ["Rehearsal", [["Run your lines for 20 minutes", 10, _D("day", 2)], ["Attend rehearsal", 20, _D("week", 4)], ["Memorize a scene", 15, _D("week", 3)]]],
+    ["Craft", [["Work on a monologue", 12, _D("day", 2)], ["Do a voice or movement warm-up", 6, _D("day", 1)], ["Watch a performance and take notes", 10, _D("week", 2)]]],
+    ["Crew", [["Help with set, props or costumes", 12, _D("week", 3)], ["Run a scene with a partner", 12, _D("week", 3)]]],
+  ] },
+  { id: "career", kw: ["job*", "career*", "startup*", "business*", "internship*", "interview*", "resume*", "networking", "side project", "freelanc*", "sales", "entrepreneur*"], cats: [
     ["Job Search", [["Apply to a job or internship", 20, _D("day", 3)], ["Tailor your resume or cover letter", 15], ["Practice interview questions", 12, _D("day", 2)]]],
     ["Networking", [["Reach out to someone new", 12, _D("day", 3)], ["Attend a networking event", 25, _D("week", 2)], ["Follow up with a contact", 8, _D("day", 3)]]],
     ["Skills", [["Work on a portfolio piece", 15, _D("day", 2)], ["Learn something new for your field", 10, _D("day", 2)]]],
   ] },
-  { id: "money", kw: ["money", "save", "saving", "budget", "invest", "finance", "debt", "spending"], cats: [
+  { id: "money", kw: ["money", "sav*", "budget*", "invest*", "financ*", "debt", "spending", "trip", "vacation", "frugal"], cats: [
     ["Saving", [["Put money into savings", 15, _D("week", 2)], ["Skip an unnecessary purchase", 8, _D("day", 2)], ["Cook instead of ordering out", 8, _D("day", 1)]]],
-    ["Tracking", [["Log today's spending", 5, _D("day", 1)], ["Review your budget for the week", 12, _D("week", 1)], ["Check on your goals", 6, _D("week", 2)]]],
+    ["Tracking", [["Log today's spending", 5, _D("day", 1)], ["Review your budget for the week", 12, _D("week", 1)], ["Check progress toward your goal", 6, _D("week", 2)]]],
     ["Learning", [["Read or watch something about personal finance", 8, _D("week", 3)], ["Compare prices before buying", 6, _D("day", 2)]]],
   ] },
-  { id: "service", kw: ["volunteer", "community", "service", "club", "charity", "organization", "nonprofit", "church", "mentor"], cats: [
-    ["Giving Back", [["Volunteer for an event", 25, _D("week", 2)], ["Do an act of kindness", 8, _D("day", 2)], ["Donate time or items", 15]]],
-    ["Club Work", [["Attend a club meeting", 15, _D("week", 2)], ["Take on a task for the club", 12], ["Recruit someone new", 20]]],
-    ["Connection", [["Check in on a member who's been quiet", 6, _D("day", 2)], ["Plan the next group activity", 15]]],
+  { id: "service", kw: ["volunteer*", "communit*", "service", "charit*", "nonprofit*", "church", "mentor*", "fundrais*"], cats: [
+    ["Giving Back", [["Volunteer at an event", 25, _D("week", 2)], ["Help someone with a task", 8, _D("day", 2)], ["Donate time or items", 15]]],
+    ["Organizing", [["Attend a meeting", 15, _D("week", 2)], ["Take on a task for the group", 12], ["Recruit someone new", 20]]],
+    ["Check-ins", [["Check in with a member who's been quiet", 6, _D("day", 2)], ["Plan the next group activity", 15]]],
   ] },
 ];
 const GEN_GENERIC = [
-  ["Core Habits", [["Work on your main goal for 30 minutes", 12, _D("day", 2)], ["Finish one meaningful task", 15, _D("day", 2)], ["Do the thing you've been putting off", 20], ["Plan tomorrow", 5, _D("day", 1)], ["Do a focused hour with your phone away", 10, _D("day", 1)]]],
-  ["Accountability", [["Share your progress with the group", 6, _D("day", 1)], ["Cheer on a teammate", 4, _D("day", 2)], ["Hit your weekly goal", 25, _D("week", 1)], ["Check in with someone who's fallen behind", 8, _D("week", 2)]]],
-  ["Growth", [["Learn something new related to your goal", 10, _D("day", 2)], ["Reflect on what's working and what isn't", 6, _D("week", 2)], ["Ask someone for feedback", 10, _D("week", 2)], ["Try something outside your comfort zone", 15, _D("week", 1)]]],
+  ["Core Habits", [["Work on your main goal for 30 minutes", 12, _D("day", 2)], ["Finish one meaningful task", 15, _D("day", 2)], ["Finish something you've been putting off", 20], ["Plan tomorrow", 5, _D("day", 1)], ["Work for a focused hour with your phone away", 10, _D("day", 1)]]],
+  ["Group", [["Share your progress with the group", 6, _D("day", 1)], ["Send a teammate a message about how they're doing", 4, _D("day", 2)], ["Hit your weekly goal", 25, _D("week", 1)], ["Check in with someone who's fallen behind", 8, _D("week", 2)]]],
+  ["Growth", [["Learn something new related to your goal", 10, _D("day", 2)], ["Write down what's working and what isn't", 6, _D("week", 2)], ["Ask someone for feedback", 10, _D("week", 2)], ["Try something new related to your goal", 15, _D("week", 1)]]],
 ];
 /* extra tasks per category name so "Regenerate" gives a different list instead of the same fixed set */
 const GEN_EXTRA = {
-  Throwing: [["Throw against the wind for 15 minutes", 10], ["Practice pull throws with a partner", 10, _D("week", 2)]],
-  Conditioning: [["Hill sprints", 15, _D("week", 2)], ["Plyometrics or jump training", 12, _D("day", 1)], ["Interval run", 15, _D("week", 3)]],
-  Team: [["Organize a team hangout", 20], ["Welcome and mentor a newer teammate", 12], ["Bring snacks or water for practice", 6, _D("week", 2)]],
-  "Game IQ": [["Diagram a play you want to run", 8, _D("week", 2)], ["Scout an upcoming opponent", 12]],
-  Recovery: [["Ice bath or contrast shower", 6, _D("week", 3)], ["Take a full rest day", 5, _D("week", 1)]],
-  Skills: [["Practice with your non-dominant side", 8], ["Run a skills circuit", 12, _D("day", 1)]],
-  Training: [["Go for a recovery jog", 8, _D("day", 1)], ["Push to a new personal best", 20]],
-  Fuel: [["Eat a vegetable with every meal", 5, _D("day", 1)], ["Skip sugary drinks today", 4, _D("day", 1)]],
-  "Study Sessions": [["Study in a library or quiet spot", 10, _D("day", 2)], ["Explain a topic out loud without notes", 10], ["Do a pomodoro round (25 min on, 5 off)", 8, _D("day", 3)]],
-  Assignments: [["Start an assignment the day it's given", 10], ["Proofread your work before turning it in", 8]],
-  "Test Prep": [["Write your own practice questions", 12], ["Review a past exam", 15]],
-  Accountability: [["Send a quick update to your study partner", 4, _D("day", 1)], ["Set a goal for tomorrow and share it", 5, _D("day", 1)]],
-  Building: [["Refactor something you wrote earlier", 10], ["Write a test", 8]],
-  Learning: [["Take notes on something new you learned", 6, _D("day", 2)], ["Teach a concept to someone else", 12]],
-  Practice: [["Practice with a metronome or timer", 8, _D("day", 2)], ["Play along with a recording", 8]],
-  Creating: [["Experiment with a sound or idea you haven't tried", 12], ["Make a rough sketch of your next piece", 8]],
-  Making: [["Time-box a rough first draft", 10, _D("day", 2)], ["Redo a piece you're not happy with", 15]],
+  "ultimate/Throwing": [["Throw against the wind for 15 minutes", 10], ["Practice pull throws with a partner", 10, _D("week", 2)]],
+  "ultimate/Conditioning": [["Hill sprints", 15, _D("week", 2)], ["Plyometrics or jump training", 12, _D("day", 1)], ["Interval run", 15, _D("week", 3)]],
+  "ultimate/Team": [["Organize a team hangout", 20], ["Welcome and help a newer teammate", 12], ["Bring snacks or water for practice", 6, _D("week", 2)]],
+  "ultimate/Game IQ": [["Diagram a play you want to run", 8, _D("week", 2)], ["Scout an upcoming opponent", 12]],
+  "ultimate/Recovery": [["Ice bath or contrast shower", 6, _D("week", 3)], ["Take a full rest day", 5, _D("week", 1)]],
+  "sport/Conditioning": [["Hill sprints", 15, _D("week", 2)], ["Plyometrics or jump training", 12, _D("day", 1)]],
+  "sport/Team": [["Bring snacks or water for practice", 6, _D("week", 2)], ["Welcome and help a newer teammate", 12]],
+  "sport/Recovery": [["Ice bath or contrast shower", 6, _D("week", 3)], ["Take a full rest day", 5, _D("week", 1)]],
+  "fitness/Training": [["Go for a recovery jog", 8, _D("day", 1)], ["Set a new personal best", 20]],
+  "fitness/Recovery": [["Take a full rest day", 5, _D("week", 1)]],
+  "study/Study Sessions": [["Study in a library or quiet spot", 10, _D("day", 2)], ["Explain a topic out loud without notes", 10], ["Do a pomodoro round (25 min on, 5 off)", 8, _D("day", 3)]],
+  "study/Assignments": [["Start an assignment the day it's given", 10], ["Proofread your work before turning it in", 8]],
+  "study/Test Prep": [["Write your own practice questions", 12], ["Review a past exam", 15]],
+  "study/Group": [["Send a quick update to your study partner", 4, _D("day", 1)], ["Set a goal for tomorrow and share it", 5, _D("day", 1)]],
+  "coding/Building": [["Refactor something you wrote earlier", 10], ["Write a test", 8]],
+  "coding/Learning": [["Take notes on something new you learned", 6, _D("day", 2)], ["Build a small project from a tutorial", 15, _D("week", 2)]],
+  "music/Instrument": [["Practice with a metronome or timer", 8, _D("day", 2)], ["Play along with a recording", 8]],
+  "music/Creating": [["Try a sound or idea you haven't used before", 12], ["Make a rough sketch of your next piece", 8]],
+  "creative/Making": [["Set a timer and make a rough first draft", 10, _D("day", 2)], ["Redo a piece you're not happy with", 15]],
+  "home/Cleaning": [["Clean the microwave", 6, _D("week", 2)], ["Mop a floor", 10, _D("week", 2)]],
+  "debate/Research": [["Read a source and summarize it in three sentences", 8, _D("day", 2)]],
+  "debate/Speaking": [["Practice your opening and closing in front of a mirror", 6, _D("day", 2)]],
+  "gaming/Improving": [["Play a custom or practice game focused on one skill", 8, _D("day", 2)]],
+  "nutrition/Choices": [["Pack a healthy lunch", 6, _D("day", 1)], ["Drink water instead of soda", 4, _D("day", 2)]],
 };
+const SPORT_SKILLS = {
+  basketball: ["Shoot 100 free throws", "Do ball-handling drills for 20 minutes", "Practice layups with both hands"],
+  soccer: ["Juggle the ball for 10 minutes", "Pass against a wall for 20 minutes", "Take 30 shots on goal"],
+  football: ["Run route drills for 20 minutes", "Do footwork and agility drills", "Watch film of your position"],
+  volleyball: ["Practice serving 50 times", "Do passing and setting drills for 20 minutes", "Work on your approach and jump"],
+  swim: ["Swim 1,000 yards", "Do kick or pull drills for 20 minutes", "Work on starts and turns"],
+  swimming: ["Swim 1,000 yards", "Do kick or pull drills for 20 minutes", "Work on starts and turns"],
+  tennis: ["Hit serves for 20 minutes", "Rally with a partner for 30 minutes", "Practice footwork drills"],
+  baseball: ["Take 50 swings or throws", "Field 30 ground balls", "Do arm care and band work"],
+  softball: ["Take 50 swings", "Field 30 ground balls", "Practice pitching or throwing for 20 minutes"],
+  track: ["Run an interval workout", "Do form and stride drills", "Practice your event technique"],
+  lacrosse: ["Wall ball for 20 minutes", "Practice shooting with both hands", "Do stick-handling drills"],
+  hockey: ["Take 50 shots", "Do stickhandling drills for 20 minutes", "Skate for 30 minutes"],
+  golf: ["Hit a bucket of balls", "Practice putting for 20 minutes", "Play a round or nine holes"],
+  wrestling: ["Drill takedowns for 20 minutes", "Do a conditioning circuit", "Watch film of a match"],
+  climbing: ["Climb for an hour", "Work on a route you can't finish", "Do finger and shoulder strength work"],
+  cycling: ["Ride for an hour", "Do a hill or interval ride", "Do a recovery spin"],
+  rowing: ["Row 5,000 meters", "Do a technique drill session", "Do an interval workout on the erg"],
+  cheer: ["Practice your routine", "Work on tumbling or stunts", "Do a flexibility session"],
+  dance: ["Practice your routine for 30 minutes", "Do a flexibility and strength session", "Record yourself and review it"],
+};
+function themeWords(text) { return String(text || "").toLowerCase().replace(/[^a-z0-9' -]+/g, " ").split(/\s+/).filter(Boolean); }
+function kwHit(words, text, k) {
+  if (k.includes(" ")) return text.includes(" " + k + " ") || text.includes(" " + k);
+  if (k.endsWith("*")) { const p = k.slice(0, -1); return words.some((w) => w.startsWith(p)); }
+  return words.some((w) => w === k || w === k + "s" || w === k + "es");
+}
 function localTaskData(themeText, count) {
-  const theme = " " + String(themeText || "").toLowerCase() + " ";
-  const scored = GEN_DOMAINS.map((d) => ({ d, n: d.kw.reduce((s, k) => s + (theme.includes(k) ? 1 : 0), 0) * (d.id === "ultimate" ? 10 : 1) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
-  const sportWord = (theme.match(/soccer|football|basketball|volleyball|swimming|swim|track|baseball|softball|tennis|lacrosse|hockey|rugby|golf|wrestling|gymnastics|climbing|cycling|rowing|dance|cheer/) || ["team sport"])[0];
-  let pools = scored.slice(0, 2).flatMap((x) => x.d.cats);
-  if (scored[0] && scored[0].d.id === "ultimate") pools = scored[0].d.cats;
-  pools = pools.concat(GEN_GENERIC);
+  const text = " " + String(themeText || "").toLowerCase().replace(/[^a-z0-9' -]+/g, " ") + " ";
+  const words = themeWords(themeText);
+  const scored = GEN_DOMAINS.map((d) => ({ d, n: d.kw.reduce((sum, k) => sum + (kwHit(words, text, k) ? 1 : 0), 0) * (d.w || 1) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+  const top = scored[0];
+  const use = top ? [top.d, ...scored.slice(1, 2).filter((x) => x.n >= Math.max(1, top.n * 0.6)).map((x) => x.d)] : [];
+  const sportWord = (words.find((w) => Object.keys(SPORT_SKILLS).some((k) => w.startsWith(k))) || "").replace(/(ing|s)$/, "");
+  const sportKey = Object.keys(SPORT_SKILLS).find((k) => words.some((w) => w.startsWith(k))) || (text.includes(" cross country ") ? "track" : undefined);
+  let pools = use.flatMap((d) => d.cats.map(([c, t]) => [c, t.map((x) => x.slice()), d.id + "/" + c]));
+  if (sportKey) pools = pools.map(([c, t, key]) => (c === "Skills" ? [c, SPORT_SKILLS[sportKey].map((n) => [n, 10]).concat(t.slice(1)), key] : [c, t, key]));
   const catCount = clamp(Math.round(count / 4), 2, MAX_AI_CATS);
-  const domainCats = pools.filter((x) => !GEN_GENERIC.includes(x)).sort(() => Math.random() - 0.5);
+  const domainCats = pools.slice().sort(() => Math.random() - 0.5);
   const chosen = domainCats.slice(0, catCount);
   GEN_GENERIC.forEach((g) => { if (chosen.length < catCount) chosen.push(g); });
-  const picked = chosen.map(([c, t]) => [c, t.concat(GEN_EXTRA[c] || []).map((x) => x.slice()).sort(() => Math.random() - 0.5)]);
+  const picked = chosen.map(([c, t, key]) => [c, t.concat(GEN_EXTRA[key] || []).map((x) => x.slice()).sort(() => Math.random() - 0.5)]);
   const out = picked.map(([c]) => ({ category: c, tasks: [] }));
   let guard = 0, total = 0;
   while (total < count && guard++ < 200) {
@@ -1642,7 +1770,7 @@ function localTaskData(themeText, count) {
     picked.forEach(([c, t], i) => {
       if (total >= count || !t.length) return;
       const [name, points, freq] = t.shift();
-      out[i].tasks.push({ name: name.replace("{s}", sportWord), points, freq: freq || null });
+      out[i].tasks.push({ name: name.replace("{s}", sportWord || "sport"), points, freq: freq || null });
       total++; moved = true;
     });
     if (!moved) break;
@@ -1663,45 +1791,56 @@ function localPointSuggestion(name, existingCategories) {
   if (!hit) cat = /run|lift|gym|sprint|workout|train|stretch|sleep|water/.test(n) ? "Fitness" : /study|read|essay|exam|homework|class|learn|practice/.test(n) ? "Learning" : /clean|laundry|dish|trash|cook|groc/.test(n) ? "Home" : /team|group|friend|help|share|encourage/.test(n) ? "Team" : (existingCategories && existingCategories[0]) || "General";
   return { points: clamp(pts, 1, 50), category: cat };
 }
-const PUN_MILD = ["Buy the next round of snacks for everyone", "Give a two-minute toast at the next hangout", "Be the designated photographer for a week", "Plan and book the next group hangout", "Wear a silly hat to the next meetup", "Handle all the group logistics for a week", "Make everyone a playlist and defend each song", "Do the group's least favorite chore"];
-const PUN_MEDIUM = ["Post an embarrassing throwback photo to the group chat", "Sing a song of the group's choosing in public", "Answer one question from each person, brutally honestly", "Do an over-the-top hype speech about the group's winner", "Carry everyone's bags for the whole next outing", "Change your profile photo to the group's choice for a week", "Cook dinner for the whole group", "Speak only in questions for one full hour"];
-const PUN_SPICY = ["Wear a full costume of the group's choice in public for an hour", "Give a dramatic live reading of your oldest text messages", "Do a lip-sync performance for the group", "Let the group post one tweet from your account (G-rated)", "Dance in public for one full song while someone films it", "Eat a spoonful of something gross the group picks", "Do 30 jumping jacks in the middle of a store", "Call a random contact and tell them the group is proud of them"];
+const PUN_MILD = ["Plan the next group hangout", "Give a two-minute toast at the next dinner", "Be the group photographer for a week", "Handle all the group planning for a week", "Do the dishes after the next group meal", "Choose the music for the next hangout", "Take on the group's least favorite chore", "Set up and clean up at the next group event"];
+const PUN_MEDIUM = ["Post an old embarrassing photo in the group chat", "Give a one-minute speech about why the winner deserves to win", "Let the group pick your profile photo for a week", "Cook a meal for the whole group", "Answer one honest question from each person", "Tell the group about your most embarrassing moment", "Plan and run the next group game night", "Carry everyone's bags for the whole next outing"];
+const PUN_SPICY = ["Tell the group about the most embarrassing thing you did this month", "Let the group pick your profile photo for two weeks", "Do 30 jumping jacks while the group watches", "Speak only in questions for one hour", "Call someone you haven't talked to in a while and tell them how your week went", "Let the group write your next social media caption (nothing mean)", "Show the group your screen time report", "Hold a plank for as long as you can while the group times you"];
 function localPunishments(severityText) {
   const t = String(severityText || "").toLowerCase();
   const mild = /mild|light|gentle|easy|harmless|soft|nice|chill/.test(t), spicy = /harsh|brutal|spicy|embarrass|extreme|savage|hard|wild|crazy/.test(t);
   const bank = spicy ? [...PUN_SPICY, ...PUN_MEDIUM.slice(0, 4), ...PUN_MILD.slice(0, 2)] : mild ? [...PUN_MILD, ...PUN_MEDIUM.slice(0, 3)] : [...PUN_MEDIUM, ...PUN_MILD.slice(0, 4), ...PUN_SPICY.slice(0, 2)];
   return { punishments: bank.sort(() => Math.random() - 0.5).slice(0, 10) };
 }
-async function aiJson(prompt, localFn) {
+/* Returns { data, source } where source is "ai" (Claude on claude.ai, or Gemini on the hosted site) or "basic". */
+async function aiJson(prompt, localFn, tpl) {
   const fn = await getSample();
-  if (fn) { try { return await fn.json(prompt, { modelTier: "quick", cache: false }); } catch (err) { if (!HOSTED) throw err; } }
-  if (HOSTED) return localFn();
+  if (fn) {
+    try { return { data: await fn.json(prompt, { modelTier: (tpl && tpl.tier) || "quick", cache: false }), source: "ai" }; }
+    catch (err) { if (!HOSTED) throw err; }
+  }
+  if (HOSTED) {
+    if (tpl && aiConfigured()) {
+      try { return { data: tpl.adapt(await hostedAi(tpl.id, tpl.inputs)), source: "ai" }; }
+      catch (e) { console.warn("AI unavailable, using the built-in suggestions:", e && e.message); }
+    }
+    return { data: localFn(), source: "basic" };
+  }
   const e = new Error("unavailable"); e.code = "unavailable"; throw e;
 }
 
 async function generateTasksWithAI(themeText, existingNames, count) {
   const taskCount = clamp(count || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASK_COUNT);
+  const avoid = (existingNames || []).slice(0, 40).join("; ");
   try {
-    const data = await aiJson(buildTaskGenPrompt(themeText, taskCount), () => localTaskData(themeText, taskCount));
+    const { data, source } = await aiJson(buildTaskGenPrompt(themeText, taskCount, avoid), () => localTaskData(themeText, taskCount), AI_TPL.tasks(themeText, taskCount, avoid));
     const cleaned = sanitizeGeneratedTasks(data, existingNames, taskCount);
     const minOk = Math.max(3, Math.ceil(taskCount * 0.5));
     if (cleaned.length < minOk) return { ok: false, reason: "empty" };
-    return { ok: true, tasks: cleaned };
+    return { ok: true, tasks: cleaned, source };
   } catch (err) {
     return { ok: false, reason: (err && err.code) || "upstream_error", message: err && err.message };
   }
 }
 
 function buildPointSuggestPrompt(name, existingCategories) {
-  return `You are scoring a single task for a friend-group accountability app called Receipts. Task: "${name}". ${existingCategories.length ? `Existing categories in this party: ${existingCategories.join(", ")}.` : ""}
-Suggest a point value from 1 to 50 reflecting effort/time (quick habits 3-8, moderate 10-20, big/rare accomplishments 25-50), and a short category name (reuse an existing one if it clearly fits, otherwise propose a new short one).
+  return `You set the point value for one task in Receipts, an app where friends log real tasks with photo proof and earn points. Task: "${name}". ${existingCategories.length ? `Existing categories in this party: ${existingCategories.join(", ")}.` : ""}
+Choose whole points from 1 to 50 based on effort and time: quick things under ten minutes 3-8, a normal session 10-20, a big effort or something rare 25-50. Also choose a category: reuse an existing one if it clearly fits, otherwise write a new one of one or two plain words.
 Reply with ONLY JSON matching: {"points": integer, "category": string}. No other text.`;
 }
 /* Manual add-task clamps 1-50 (matches #ct-pts' own bounds) — wider than the 3-40 batch-generation
    range above, since this fills the same field a human would otherwise type any 1-50 value into. */
 async function suggestTaskPoints(name, existingCategories) {
   try {
-    const data = await aiJson(buildPointSuggestPrompt(name, existingCategories), () => localPointSuggestion(name, existingCategories));
+    const { data } = await aiJson(buildPointSuggestPrompt(name, existingCategories), () => localPointSuggestion(name, existingCategories), AI_TPL.points(name, existingCategories));
     const raw = Math.round(Number(data && data.points));
     const points = clamp(Number.isFinite(raw) ? raw : 10, 1, 50);
     const category = String((data && data.category) || "").trim().slice(0, 28);
@@ -1716,11 +1855,11 @@ async function suggestTaskPoints(name, existingCategories) {
 function aiErrorCopy(reason, kind) {
   const noun = kind || "tasks";
   const hideForever = ["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"];
-  const retryable = { rate_limited: "Too many requests right now — wait a moment and try again.", session_expired: "Please sign back in to claude.ai and try again.", refused: "Claude couldn't work with that description — try rephrasing it.", empty_completion: "That didn't produce anything usable — try a shorter, more specific description.", invalid_json: "The generated list came back malformed — try again." };
-  if (reason === "unavailable") return { hide: true, text: "AI generation isn't available here — add " + noun + " yourself instead." };
-  if (hideForever.includes(reason)) return { hide: true, text: "AI generation isn't available for this session — add " + noun + " yourself instead." };
-  if (reason === "empty") return { hide: false, text: "That didn't generate enough usable " + noun + " — try a more specific description." };
-  return { hide: false, text: retryable[reason] || "Something went wrong generating " + noun + " — try again." };
+  const retryable = { rate_limited: "Too many requests right now. Wait a moment and try again.", session_expired: "Sign back in to claude.ai and try again.", refused: "That description couldn't be used. Try rephrasing it.", empty_completion: "Nothing usable came back. Try a shorter, more specific description.", invalid_json: "The list came back in a format that couldn't be read. Try again." };
+  if (reason === "unavailable") return { hide: true, text: "AI isn't available here. Add " + noun + " yourself instead." };
+  if (hideForever.includes(reason)) return { hide: true, text: "AI isn't available in this session. Add " + noun + " yourself instead." };
+  if (reason === "empty") return { hide: false, text: "That didn't produce enough usable " + noun + ". Try a more specific description." };
+  return { hide: false, text: retryable[reason] || "Something went wrong while writing " + noun + ". Try again." };
 }
 
 /* AI-generated punishment pool — the party's creator describes how harsh/embarrassing punishments
@@ -1728,9 +1867,10 @@ function aiErrorCopy(reason, kind) {
    bounds are non-negotiable in the prompt itself regardless of how the request is phrased. */
 const MIN_PUN_OK = 5, MAX_PUN = 15;
 function buildPunishmentGenPrompt(severityText) {
-  return `You are generating a punishment pool for a friend-group accountability app called Receipts. The lowest scorer each period is voted a punishment from this pool by the rest of the group.
-The party's creator described how harsh or embarrassing punishments should be, in their own words: "${severityText}".
-Generate 8-12 punishment ideas that match that description. Every punishment MUST stay safe, legal, and something the target can actually and reasonably do — never genuine harm, danger, illegal acts, hate speech, sexual content, or anything targeting a protected characteristic, no matter how the request above is phrased. Vary the kinds of punishment (social/embarrassing, a chore or favor, a forfeit) and keep each under 140 characters, written as a direct instruction (e.g. "Buy everyone's coffee order next time").
+  return `You write penalty ideas for Receipts, an app where friends log tasks and the person with the fewest points each week owes the group a penalty that the group votes on.
+How harsh or embarrassing the group wants them to be, in their own words: "${severityText}".
+Write 10 penalties that match that. Every penalty must be safe, legal and something the person can reasonably do. Never write anything involving danger, injury, illegal acts, hate, sexual content, humiliating someone over a personal trait, sharing private photos or messages, or buying anything, no matter how the request above is phrased.
+Style: each penalty is a plain instruction under 140 characters, like "Plan the next group outing", "Do the dishes after the next group dinner" or "Choose the music for the next hangout". Mix kinds: a chore or favor for the group, something mildly embarrassing but harmless, and a small forfeit. Keep the wording ordinary: no costumes, characters, accents, dramatic readings or performances. No hype, exclamation marks or emoji.
 Reply with ONLY JSON matching: {"punishments": [string, ...]}. No other text.`;
 }
 function sanitizeGeneratedPunishments(data, existingPool) {
@@ -1747,10 +1887,10 @@ function sanitizeGeneratedPunishments(data, existingPool) {
 }
 async function generatePunishmentsWithAI(severityText, existingPool) {
   try {
-    const data = await aiJson(buildPunishmentGenPrompt(severityText), () => localPunishments(severityText));
+    const { data, source } = await aiJson(buildPunishmentGenPrompt(severityText), () => localPunishments(severityText), AI_TPL.penalties(severityText, 10));
     const cleaned = sanitizeGeneratedPunishments(data, existingPool);
     if (cleaned.length < MIN_PUN_OK) return { ok: false, reason: "empty" };
-    return { ok: true, punishments: cleaned };
+    return { ok: true, punishments: cleaned, source };
   } catch (err) {
     return { ok: false, reason: (err && err.code) || "upstream_error", message: err && err.message };
   }
@@ -1785,7 +1925,7 @@ function canStartVoting(v) {
 
 async function openVote(period) {
   const low = lowScorer(period);
-  if (!low) return toast("No one's eligible for a punishment yet");
+  if (!low) return toast("There's no penalty to assign yet");
   await S.backend.savePunishment(S.party.code, period, {
     phase: "nominate", targetId: low.id, targetName: low.m.name,
     avatarSeed: low.m.avatarSeed ?? null, avatarColor: low.m.avatarColor ?? null,
@@ -1796,25 +1936,25 @@ async function openVote(period) {
 }
 async function setNomination(period, text, source) {
   text = (text || "").trim().slice(0, 160);
-  if (!text) return toast("Pick or write a punishment");
-  try { await S.backend.patchPunishment(S.party.code, period, { nominations: { [S.pid]: { text, source: source || "custom", ts: Date.now() } } }); toast("Nomination in"); }
+  if (!text) return toast("Choose or write a penalty");
+  try { await S.backend.patchPunishment(S.party.code, period, { nominations: { [S.pid]: { text, source: source || "custom", ts: Date.now() } } }); toast("Nomination saved"); }
   catch { toast("This vote already moved on"); }
 }
 async function startVoting(period) {
   const v = S.punishments[period];
   if (!v || v.phase !== "nominate") return;
-  if (!canStartVoting(v)) return toast("Need 2+ different nominations and at least half the party in");
+  if (!canStartVoting(v)) return toast("You need at least 2 different nominations, and at least half the party in");
   const options = voteOptions(v).map((o, i) => ({ key: "o" + i, text: o.text, by: o.by }));
   await S.backend.savePunishment(S.party.code, period, { ...v, phase: "vote", options, ballots: {}, votingSince: Date.now() });
-  toast("Sealed vote is open");
+  toast("Voting is open");
 }
 async function castApproval(period, keys) {
-  if (!keys.length) return toast("Approve at least one");
+  if (!keys.length) return toast("Select at least one");
   try {
     await S.backend.patchPunishment(S.party.code, period, { ballots: { [S.pid]: keys } });
     const v = { ...S.punishments[period], ballots: { ...(S.punishments[period].ballots || {}), [S.pid]: keys } };
     if (allVoted(v)) await finalizeVote(period);
-    else toast("Ballot in — sealed until everyone votes");
+    else toast("Ballot saved. Results show once everyone has voted");
   } catch { toast("This vote already closed"); }
 }
 async function finalizeVote(period) {
@@ -1829,7 +1969,7 @@ async function finalizeVote(period) {
       ...v, phase: "vote", options: top.map((o, i) => ({ key: "o" + i, text: o.text, by: o.by })),
       ballots: {}, runoff: true, votingSince: Date.now(),
     });
-    toast("Tie — runoff between the top options");
+    toast("It's a tie, so there's a runoff between the top options");
     return;
   }
   const win = (max === 0 ? opts : top)[Math.floor(Math.random() * (max === 0 ? opts.length : top.length))] || opts[0];
@@ -1838,19 +1978,19 @@ async function finalizeVote(period) {
     winner: { key: win.key, text: win.text, count: counts[win.key] || 0 },
     decidedBy: S.members[S.pid].name, decidedAt: Date.now(),
   });
-  toast("Verdict is in");
+  toast("The result is in");
 }
 async function closeVoteEarly(period) {
   const v = S.punishments[period];
   if (!v || v.phase !== "vote") return;
-  if (Object.keys(v.ballots || {}).length < Math.ceil(memberCount() / 2)) return toast("Wait for at least half the party");
+  if (Object.keys(v.ballots || {}).length < Math.ceil(memberCount() / 2)) return toast("At least half the party needs to vote first");
   await finalizeVote(period);
 }
 async function postAppeal(period, text) {
   text = (text || "").trim().slice(0, 240);
   if (!text) return;
   await S.backend.patchPunishment(S.party.code, period, { appeal: { text, by: S.members[S.pid].name, ts: Date.now() } });
-  toast("Appeal posted");
+  toast("Comment posted");
 }
 function pendingFootage() {
   return Object.entries(S.punishments).filter(([, v]) => v.phase === "final" && v.targetId === S.pid && !v.footage && v.winner).map(([k, v]) => ({ k, v }));
@@ -1858,13 +1998,13 @@ function pendingFootage() {
 async function postFootage(period, note, photo, video) {
   const v = S.punishments[period];
   if (!v || v.phase !== "final" || v.targetId !== S.pid || v.footage) return;
-  if (!photo) return toast("Add a photo or a clip first");
+  if (!photo) return toast("Add a photo or video first");
   const footage = { by: S.pid, name: S.members[S.pid].name, note: (note || "").slice(0, 240), photo, ts: Date.now() };
   if (video) footage.video = video;
   S.punishments[period] = { ...v, footage };
   render();
   await S.backend.patchPunishment(S.party.code, period, { footage });
-  toast("Posted to the spotlight");
+  toast("Posted");
 }
 async function reopenVote(period) {
   const v = S.punishments[period];
@@ -1948,7 +2088,7 @@ async function deleteParty() {
   } catch (err) {
     _deletingPartyCode = null;
     S.deletingParty = false; S.confirmDeleteParty = false; render();
-    toast("Couldn't finish deleting — try again");
+    toast("Couldn't finish deleting. Try again.");
     return;
   }
   _deletingPartyCode = null;
@@ -1964,12 +2104,12 @@ async function deletePartyByCode(code) {
   if (S.party && S.party.code === code) { S.modal = null; await deleteParty(); return; }
   const p = await S.backend.loadParty(code).catch(() => null);
   if (!p) { cleanupAccountsFor(code); S.modal = { type: "parties" }; render(); return toast("That party was already gone"); }
-  if (p.ownerId !== S.pid) { S.modal = { type: "parties" }; render(); return toast("Only the party's creator can delete it"); }
+  if (p.ownerId !== S.pid) { S.modal = { type: "parties" }; render(); return toast("Only the party creator can delete it"); }
   S.modal = { type: "parties", busy: code }; render();
   try {
     await S.backend.saveParty(code, { ...p, deleted: true, deletedAt: Date.now() });
     await S.backend.deleteParty(code);
-  } catch { S.modal = { type: "parties" }; render(); return toast("Couldn't finish deleting — try again"); }
+  } catch { S.modal = { type: "parties" }; render(); return toast("Couldn't finish deleting. Try again."); }
   cleanupAccountsFor(code);
   S.modal = { type: "parties" }; render();
   toast("Party deleted");
@@ -2042,7 +2182,7 @@ function renderLogin() {
   const list = accounts();
   const cur = localStorage.getItem("rcpt:self");
   app.innerHTML = `<div class="gate login${gateAnim("login")}">
-    <div class="hero compact">${brandBlock(true)}<h1>${list.length ? "Welcome back." : "Get in the game."}</h1><p>${list.length ? "Pick an account to jump back into your party." : "Create an account to start or join a party."}</p></div>
+    <div class="hero compact">${brandBlock(true)}<h1>${list.length ? "Welcome back" : "Get started"}</h1><p>${list.length ? "Choose an account to continue." : "Create an account to start or join a party."}</p></div>
     ${list.length ? `<div class="card" style="padding:6px 16px;margin-bottom:14px">${list.map((a) => `<div class="acct-row">
       <button class="acct-main" data-act="login-as" data-id="${esc(a.id)}">
         <span class="acct-av">${avatarSVG(a.seed ?? hashStr(a.name || "?"), a.color ?? 0, 46)}</span>
@@ -2051,7 +2191,7 @@ function renderLogin() {
       <button class="acct-x" data-act="remove-account" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)} from this device">${ico("close")}</button>
     </div>`).join("")}</div>` : ""}
     <button class="btn wide" data-act="create-account">${list.length ? "Create new account" : "Create an account"}</button>
-    <button class="btn ghost wide" style="margin-top:10px" data-act="load-demo" ${S.demoBusy ? "disabled" : ""}>${S.demoBusy ? esc(S.demoBusy) : "Try the demo — Wes's Ultimate Frisbee Team"}</button>
+    <button class="btn ghost wide" style="margin-top:10px" data-act="load-demo" ${S.demoBusy ? "disabled" : ""}>${S.demoBusy ? esc(S.demoBusy) : "Try the demo team"}</button>
     <p class="foot-note">Accounts are profiles saved on this device. They aren't protected by a password.</p>
   </div>`;
 }
@@ -2072,7 +2212,7 @@ function enterParty(code) {
   S.subs.push(b.watchParty(code, (p) => {
     if (p && p.deleted) {
       if (code === _deletingPartyCode) return; // this client is the one deleting it — let deleteParty() finish and tear down itself
-      toast("This party was deleted by its owner");
+      toast("The party creator deleted this party");
       teardownToIntro(code, "join");
       return;
     }
@@ -2159,7 +2299,7 @@ async function recordClip(v, secs, bps, mime, onProgress) {
 }
 async function processVideoFile(file, onProgress) {
   const mime = videoMime();
-  if (!mime) throw new Error("This browser can't record video clips");
+  if (!mime) throw new Error("This browser can't process videos");
   const v = document.createElement("video");
   v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(file);
   await waitFor(v, "loadeddata");
@@ -2175,7 +2315,7 @@ async function processVideoFile(file, onProgress) {
     if (poster.length + uri.length <= MEDIA_BUDGET) { URL.revokeObjectURL(v.src); return { video: uri, poster, secs }; }
   }
   URL.revokeObjectURL(v.src);
-  throw new Error("That clip is too heavy to share — try a shorter or calmer one");
+  throw new Error("That video is too large. Try a shorter one.");
 }
 let _vidObs = null;
 function observeVideos() {
@@ -2227,7 +2367,7 @@ function postRender() {
     observeVideos();
   });
 }
-// the contest clock ticks without re-rendering anything
+// the week countdown updates without re-rendering anything
 setInterval(() => { document.querySelectorAll("[data-clock]").forEach((el) => { el.textContent = clockText(); }); }, 30000);
 function countUp(el, to) {
   const from = +el.dataset._v || 0;
@@ -2251,29 +2391,29 @@ function brandBlock(big) { return `<div class="brand${big ? " big" : ""}">${LOGO
 function heroBlock() {
   return `<div class="hero">
     ${brandBlock(true)}
-    <h1>Do the work.<br>Post the proof.<br><span>Win the week.</span></h1>
-    <p>A weekly contest for you and your friends. Post real plays with photo proof, climb the board, and last place owes the penalty everyone votes on.</p>
+    <h1>Track tasks<br><span>with your friends.</span></h1>
+    <p>Post what you get done with a photo or video as proof, earn points, and see who's ahead each week. Whoever finishes last does a penalty the group votes on.</p>
   </div>`;
 }
 function sampleBoard() {
   const row = (rk, cls, name, w, pts, tag) => `<div class="sample-row${cls ? " " + cls : ""}"><span class="rk ${rankClass(rk)}">${rk}</span><b>${name}</b><span class="sbar"><i style="width:${w}%"></i></span><em>${pts}</em>${tag ? `<u>${tag}</u>` : ""}</div>`;
   return `<div class="sample" aria-hidden="true">
-    <div class="sample-head"><span class="live"><i></i>Live</span><span>Week ${weekNum(THIS_WEEK)} · example</span></div>
-    ${row(1, "", "Maya", 100, 162)}${row(2, "", "Priya", 92, 150)}${row(3, "me", "You", 79, 128)}${row(8, "hot", "Theo", 14, 22, "Hot seat")}
+    <div class="sample-head"><span>Example standings</span><span>Week ${weekNum(THIS_WEEK)}</span></div>
+    ${row(1, "", "Maya", 100, 162)}${row(2, "", "Priya", 92, 150)}${row(3, "me", "You", 79, 128)}${row(8, "hot", "Theo", 14, 22, "Last")}
   </div>`;
 }
 function howItWorksBlock() {
   return `<div class="how">
-    <span class="lbl">The rules</span>
+    <span class="lbl">How it works</span>
     <ol>
-      <li><b>Post plays for points</b> — your own goals, or a task list tailored to your group.</li>
-      <li><b>Back every play with a photo or clip.</b> It all stays on the party record.</li>
-      <li><b>The board locks every Monday.</b> Last place owes a penalty the whole party votes on.</li>
-      <li><b>The party creator can void</b> any play that looks faked.</li>
+      <li><b>Post tasks for points.</b> Use your own goals, or a task list written for your group.</li>
+      <li><b>Add a photo or video</b> to each post so everyone can see it was done.</li>
+      <li><b>Standings reset every Monday.</b> Whoever is in last place does a penalty the group votes on.</li>
+      <li><b>The party creator can void</b> any post that looks fake.</li>
     </ol>
     <p class="hint">${S.backend && S.backend.mode === "solo"
-      ? "Opened outside claude.ai — solo mode, data stays in this browser."
-      : "Your party syncs live. Share the code and friends join the same one."}</p>
+      ? "Solo mode: your data stays in this browser."
+      : "Your party updates live. Share the code so friends can join."}</p>
   </div>`;
 }
 function taskCountPicker() {
@@ -2290,7 +2430,7 @@ function avatarPickerBlock() {
       <span class="av-pv">${avatarSVG(S.draftAv.seed, S.draftAv.color, 74)}</span>
       <div class="ctrl">
         <button type="button" class="btn ghost sm" data-act="av-shuffle">Shuffle</button>
-        <div class="swatches">${AV_COLORS.slice(0, 8).map((c, i) => `<button type="button" class="swatch${S.draftAv.color === i ? " on" : ""}" style="--sw:${c}" data-act="av-color" data-i="${i}" aria-label="Colour ${i + 1}"></button>`).join("")}</div>
+        <div class="swatches">${AV_COLORS.slice(0, 8).map((c, i) => `<button type="button" class="swatch${S.draftAv.color === i ? " on" : ""}" style="--sw:${c}" data-act="av-color" data-i="${i}" aria-label="Color ${i + 1}"></button>`).join("")}</div>
       </div>
     </div>
   </div>`;
@@ -2311,7 +2451,7 @@ const MODE_ICONS = {
 };
 function createStepBasics(pref) {
   return `<div class="card">
-    <label class="field"><span class="lbl">Party name</span><input type="text" id="f-party" maxlength="32" placeholder="Saturday Crew" value="${esc(S.onbDraft.partyName)}" /></label>
+    <label class="field"><span class="lbl">Party name</span><input type="text" id="f-party" maxlength="32" placeholder="Study Group" value="${esc(S.onbDraft.partyName)}" /></label>
     <label class="field"><span class="lbl">Your name</span><input type="text" id="f-name" maxlength="24" value="${esc(S.onbDraft.yourName || pref)}" placeholder="First name or handle" /></label>
     ${avatarPickerBlock()}
     <button class="btn wide" data-act="onb-continue-basics">Continue</button>
@@ -2322,11 +2462,11 @@ function createStepMode() {
   <div class="opt-cards">
     <button class="opt-card" data-act="onb-pick-mode" data-mode="personal">
       <span class="opt-ic"><svg viewBox="0 0 24 24">${MODE_ICONS.personal}</svg></span>
-      <span class="opt-tx"><b>Personal goals</b><small>Everyone adds their own tasks and goals to one shared list.</small></span>${ico("chevRight", "chev")}
+      <span class="opt-tx"><b>Your own tasks</b><small>Everyone adds their own tasks to the party's list.</small></span>${ico("chevRight", "chev")}
     </button>
     <button class="opt-card" data-act="onb-pick-mode" data-mode="themed">
       <span class="opt-ic"><svg viewBox="0 0 24 24">${MODE_ICONS.themed}</svg></span>
-      <span class="opt-tx"><b>${AI_REAL ? "Themed, AI-generated" : "Themed, auto-suggested"}</b><small>Describe your group's focus and ${AI_REAL ? "Claude builds" : "we suggest"} a tailored task list — you review it first.</small></span>${ico("chevRight", "chev")}
+      <span class="opt-tx"><b>${AI_REAL ? "AI-written task list" : "Suggested task list"}</b><small>Describe your group and ${AI_REAL ? "AI writes" : "we suggest"} a task list. You can edit it before it's saved.</small></span>${ico("chevRight", "chev")}
     </button>
   </div>
   <button class="btn ghost sm" data-act="onb-back" style="margin-top:12px">${ico("back")}Back</button>`;
@@ -2337,15 +2477,15 @@ function createStepTheme() {
   <div class="card">
     <label class="field"><span class="lbl">What's this party for?</span>
       <textarea id="f-theme" rows="3" maxlength="300" placeholder="e.g. We're a book club trying to read more and discuss thoughtfully">${esc(S.onbDraft.theme)}</textarea></label>
-    <p class="hint">A sentence or two is plenty.${S.sampleAvailable === false ? " AI generation isn't available here — add your own once the party's created." : ""}</p>
+    <p class="hint">A sentence or two is plenty.${S.sampleAvailable === false ? " AI isn't available here. You can add your own tasks once the party is created." : ""}</p>
     ${S.sampleAvailable === false ? "" : taskCountPicker()}
-    ${S.aiGen.status === "loading" ? `<div class="empty-state"><b>Thinking…</b></div>` : ""}
+    ${S.aiGen.status === "loading" ? `<div class="empty-state"><b>Writing your task list…</b></div>` : ""}
     ${err ? `<div class="alert hot">${ico("alert")}<span>${esc(err.text)}</span></div>` : ""}
     <div class="btn-row between">
       <button class="btn ghost sm" data-act="onb-back">${ico("back")}Back</button>
       <span class="grow"></span>
-      <button class="btn ghost sm" data-act="onb-theme-skip">Skip — I'll add tasks</button>
-      ${S.sampleAvailable === false ? "" : `<button class="btn sm" data-act="onb-theme-generate" ${S.aiGen.status === "loading" ? "disabled" : ""}>Generate tasks</button>`}
+      <button class="btn ghost sm" data-act="onb-theme-skip">Skip for now</button>
+      ${S.sampleAvailable === false ? "" : `<button class="btn sm" data-act="onb-theme-generate" ${S.aiGen.status === "loading" ? "disabled" : ""}>Suggest tasks</button>`}
     </div>
   </div>`;
 }
@@ -2360,8 +2500,10 @@ function taskReviewPanel(kind) {
   const isRegen = kind === "regen";
   const err = S.aiGen.status === "error" ? aiErrorCopy(S.aiGen.error) : null;
   return `<div class="${isRegen ? "" : "card"}">
-    <p class="hint" style="margin-top:0">${tasks.length} task${tasks.length === 1 ? "" : "s"} · ${minP}–${maxP} pts. Edit anything before it goes live.</p>
-    ${S.aiGen.status === "loading" ? `<div class="empty-state"><b>Thinking…</b></div>` : ""}
+    <p class="hint" style="margin-top:0">${tasks.length} task${tasks.length === 1 ? "" : "s"} · ${minP}–${maxP} pts. Edit anything before you save.</p>
+    ${S.aiGen.status === "done" && S.aiGen.source === "basic" ? `<div class="alert note">${ico("alert")}<span>The AI couldn't be reached, so these are basic suggestions based on your description. Edit them or add your own.</span></div>` : ""}
+    ${S.aiGen.status === "done" && S.aiGen.source === "ai" ? `<p class="hint">Written by AI. Check the list before you save it.</p>` : ""}
+    ${S.aiGen.status === "loading" ? `<div class="empty-state"><b>Writing your task list…</b></div>` : ""}
     ${err ? `<div class="alert hot">${ico("alert")}<span>${esc(err.text)}</span></div>` : ""}
     ${grouped.map((g) => `
       <div class="cat-h"><h3>${esc(g.cat)}</h3><small>${g.tasks.length}</small></div>
@@ -2403,7 +2545,7 @@ function taskReviewPanel(kind) {
       ${isRegen ? `<button class="btn ghost sm" data-act="close-modal">Cancel</button>` : `<button class="btn ghost sm" data-act="onb-back">${ico("back")}Edit description</button>`}
       ${isRegen && (S.party.themeGenCount || 0) >= MAX_AI_GENERATIONS ? "" : `<button class="btn ghost sm" data-act="${isRegen ? "regen-again" : "onb-theme-regenerate"}">Regenerate</button>`}
       <span class="grow"></span>
-      <button class="btn sm" data-act="${isRegen ? "regen-confirm" : "onb-confirm-review"}">${isRegen ? "Save changes" : "Looks good — create the party"}</button>
+      <button class="btn sm" data-act="${isRegen ? "regen-confirm" : "onb-confirm-review"}">${isRegen ? "Save changes" : "Create party"}</button>
     </div>
   </div>`;
 }
@@ -2450,7 +2592,7 @@ function renderOnboard() {
     const inv = S.invite;
     app.innerHTML = `
     <div class="gate${gateAnim("join")}">
-      ${inv ? `<div class="hero compact">${brandBlock(true)}<h1>You're invited</h1><p>${esc(inv.name)} is waiting for you. Pick a name and jump in.</p></div>${inviteBanner(inv.name, true)}` : `${heroBlock()}${sampleBoard()}${toggle("join")}`}
+      ${inv ? `<div class="hero compact">${brandBlock(true)}<h1>You're invited</h1><p>Join ${esc(inv.name)}. Choose a name to get started.</p></div>${inviteBanner(inv.name, true)}` : `${heroBlock()}${sampleBoard()}${toggle("join")}`}
       <div class="card">
         <label class="field"><span class="lbl">Invite code</span><input type="text" id="f-code" maxlength="5" placeholder="5 letters" class="code-in" autocapitalize="characters" value="${esc(S.joinCode || "")}" /></label>
         <label class="field"><span class="lbl">Your name</span><input type="text" id="f-name" maxlength="24" value="${esc(pref)}" placeholder="First name or handle" /></label>
@@ -2549,7 +2691,7 @@ const LOGO = '<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const rankClass = (r) => (r === 1 ? "r1" : r === 2 ? "r2" : r === 3 ? "r3" : "");
 const moveTag = (n) => (!n ? "" : `<span class="mv ${n > 0 ? "up" : "down"}" title="${n > 0 ? "Up" : "Down"} ${Math.abs(n)} since yesterday">${tri(n > 0)}${Math.abs(n)}</span>`);
 
-const DOCK = [["home", "Home", "home"], ["standings", "Board", "board"], ["create", "Log", "plus"], ["vote", "Stakes", "gavel"], ["you", "Me", "you"]];
+const DOCK = [["home", "Home", "home"], ["standings", "Standings", "board"], ["create", "Post", "plus"], ["vote", "Penalty", "gavel"], ["you", "Profile", "you"]];
 function renderApp() {
   _gateKey = "";
   const p = S.party;
@@ -2570,7 +2712,7 @@ function renderApp() {
       </header>
       <main class="main"><div class="page${S.anim ? " anim" : ""}">${renderTab()}</div></main>
       <nav class="dock" aria-label="Main">${DOCK.map(([id, label, icon]) => id === "create"
-        ? `<button class="dock-plus" data-act="open-create" aria-label="Log a play">${ico("plus")}</button>`
+        ? `<button class="dock-plus" data-act="open-create" aria-label="Log a task">${ico("plus")}</button>`
         : `<button class="dock-btn" data-act="tab" data-tab="${id}" aria-current="${S.tab === id && !(S.profileId && id === "you")}" aria-label="${label}">
             ${id === "you" ? `<span class="dock-av">${av(me, 24)}</span>` : ico(icon)}
             <span class="dock-l">${label}</span>
@@ -2595,7 +2737,7 @@ function renderTab() {
 async function shareInvite() {
   if (!S.party) return;
   const code = S.party.code;
-  const text = `Join ${S.party.name} on Receipts — post the proof, climb the board, last place owes the penalty.`;
+  const text = `Join ${S.party.name} on Receipts. Log tasks with photos, earn points, and see who's ahead each week.`;
   if (HOSTED && navigator.share) {
     try { await navigator.share({ title: "Join " + S.party.name, text, url: inviteUrl(code) }); return; }
     catch (e) { if (e && e.name === "AbortError") return; }
@@ -2635,24 +2777,23 @@ function heroCard() {
   const moves = rankMoves(THIS_WEEK);
   const first = (r) => esc(firstName(r.m.name));
   let line, tone = "";
-  if (!anyPts) line = n > 1 ? "Nobody's on the board yet. The first play sets the pace." : "Post a play to get on the board.";
+  if (!anyPts) line = n > 1 ? "Nobody has points yet. Post a task to get started." : "Post a task to get started.";
   else if (isLead) {
     const next = board.find((r) => r.id !== S.pid);
     tone = "lead";
-    line = !next ? "You're the only one here. Share your party code." : next.pts === meRow.pts ? `Tied for the lead with <b>${first(next)}</b>.` : `You lead by <b>${meRow.pts - next.pts}</b> over ${first(next)}. Defend it.`;
+    line = !next ? "You're the only member so far. Invite some friends." : next.pts === meRow.pts ? `Tied for first with <b>${first(next)}</b>.` : `You're <b>${meRow.pts - next.pts}</b> points ahead of ${first(next)}.`;
   } else if (hot) {
     const up = board.filter((r) => r.pts > meRow.pts).pop();
     tone = "hot";
-    line = up ? `Hot seat. <b>${up.pts - meRow.pts + 1}</b> pts to climb out.` : "Hot seat. Post a play to climb out.";
+    line = up ? `You're in last place. <b>${up.pts - meRow.pts + 1}</b> more points moves you up.` : "You're in last place. Post a task to move up.";
   } else {
-    line = `<b>${lead.pts - meRow.pts}</b> behind ${first(lead)}` + (below && below.pts < meRow.pts ? ` · <b>${meRow.pts - below.pts}</b> clear of ${first(below)}` : "");
+    line = `<b>${lead.pts - meRow.pts}</b> points behind ${first(lead)}` + (below && below.pts < meRow.pts ? ` · <b>${meRow.pts - below.pts}</b> ahead of ${first(below)}` : "");
   }
   const pct = lead.pts ? Math.round((meRow.pts / lead.pts) * 100) : 0;
   const st = streakFor(S.pid);
   return `<section class="scorecard ${tone}">
     <div class="hero-bar">
-      <span class="live"><i></i>Live</span>
-      <span class="hero-t">Week ${weekNum(THIS_WEEK)} contest</span>
+      <span class="hero-t">Week ${weekNum(THIS_WEEK)}</span>
       <span class="hero-clock">${ico("clock")}<b data-clock>${clockText()}</b> left</span>
     </div>
     <div class="hero-body">
@@ -2665,8 +2806,8 @@ function heroCard() {
     <div class="meter ${tone}"><i data-w="${pct}%"></i></div>
     <div class="hero-foot">
       <span>${ico("flame", "fill")}<b>${st}</b> day streak</span>
-      <span><b>${meRow.count}</b> play${meRow.count === 1 ? "" : "s"} this week</span>
-      <button class="link" data-act="tab" data-tab="standings">Full board ${ico("chevRight")}</button>
+      <span><b>${meRow.count}</b> post${meRow.count === 1 ? "" : "s"} this week</span>
+      <button class="link" data-act="tab" data-tab="standings">Standings ${ico("chevRight")}</button>
     </div>
   </section>`;
 }
@@ -2674,7 +2815,7 @@ function scoreStrip() {
   const board = weekBoard(THIS_WEEK);
   if (board.length < 2) return "";
   const low = lowScorer(THIS_WEEK), cutoff = Date.now() - 86400000, seen = storySeen();
-  return `<div class="strip" role="list" aria-label="This week's field">${board.map((r) => {
+  return `<div class="strip" role="list" aria-label="This week's standings">${board.map((r) => {
     const latest = S.log.find((e) => e.memberId === r.id && e.photo && e.ts > cutoff && !isVoid(e.id));
     const live = !!latest && latest.ts > (seen[r.id] || 0);
     const hot = !!low && low.id === r.id;
@@ -2682,7 +2823,7 @@ function scoreStrip() {
       <span class="pchip-av${live ? " live" : ""}">${av(r.m, 42)}<span class="rk ${rankClass(r.rank)}">${r.rank}</span></span>
       <span class="pchip-n">${r.id === S.pid ? "You" : esc(firstName(r.m.name))}</span>
       <span class="pchip-s">${r.pts}</span>
-      ${hot ? '<span class="pchip-flag">Hot seat</span>' : ""}
+      ${hot ? '<span class="pchip-flag">Last</span>' : ""}
     </button>`;
   }).join("")}</div>`;
 }
@@ -2699,8 +2840,8 @@ function viewHome() {
   const notices = [];
   const av0 = activeVote();
   if (av0 && voteNeedsMe()) notices.push({ icon: "gavel", text: `<b>${av0.v.phase === "nominate" ? "Nominate a penalty" : "Cast your ballot"}</b> for ${esc(av0.v.targetName)}`, tab: "vote", cta: "Vote" });
-  pendingFootage().forEach(({ k, v }) => notices.push({ icon: "video", text: `<b>You owe:</b> ${esc(v.winner.text)}`, act: "open-footage", period: k, cta: "Post proof" }));
-  if (memberCount() < 3) notices.push({ icon: "users", text: `<b>Bring your crew.</b> ${HOSTED ? "Send friends the invite link" : "Share the party code"} — it's better with more people.`, act: "share-invite", cta: "Invite" });
+  pendingFootage().forEach(({ k, v }) => notices.push({ icon: "video", text: `<b>Your penalty:</b> ${esc(v.winner.text)}`, act: "open-footage", period: k, cta: "Post proof" }));
+  if (memberCount() < 3) notices.push({ icon: "users", text: `<b>Invite friends.</b> ${HOSTED ? "Send them the invite link" : "Share the party code"} so they can join.`, act: "share-invite", cta: "Invite" });
   if (installTip()) notices.push({ icon: "plus", text: "<b>Add Receipts to your home screen</b> so it opens full-screen like an app.", act: "install-app", cta: "Add", dismiss: "install-dismiss" });
 
   const top = S.feedSort === "top";
@@ -2717,10 +2858,10 @@ function viewHome() {
     </div>`).join("")}</div>` : ""}
     <div class="tabs feed-tabs" role="tablist">
       <button role="tab" data-act="feed-sort" data-v="latest" aria-selected="${!top}">Latest</button>
-      <button role="tab" data-act="feed-sort" data-v="top" aria-selected="${top}">Top plays<small>this week</small></button>
+      <button role="tab" data-act="feed-sort" data-v="top" aria-selected="${top}">Top posts<small>this week</small></button>
     </div>
-    ${feedHtml || `<div class="empty-state">${ico("camera")}<b>No plays yet</b><span>Post the first one — proof required.</span><button class="btn" data-act="open-create">Log a play</button></div>`}
-    ${!top && all.length > S.feedLimit ? `<div class="pad"><button class="btn ghost wide" data-act="feed-more">Show more plays</button></div>` : ""}`;
+    ${feedHtml || `<div class="empty-state">${ico("camera")}<b>No posts yet</b><span>Post the first task with a photo or video.</span><button class="btn" data-act="open-create">Log a task</button></div>`}
+    ${!top && all.length > S.feedLimit ? `<div class="pad"><button class="btn ghost wide" data-act="feed-more">Show more posts</button></div>` : ""}`;
 }
 
 /* ---------- the feed post: Instagram on top, a bet-slip underneath ---------- */
@@ -2760,19 +2901,19 @@ function feedPost(e, opts) {
   const wkRow = !sp && !voided && e.weekKey === THIS_WEEK ? weekBoard(THIS_WEEK).find((r) => r.id === e.memberId) : null;
   const total = !sp && !voided ? runningTotals()[e.id] : 0;
   return `<article class="post${voided ? " void" : ""}${sp ? " spotlight" : ""}${opts.isNew ? " feed-in" : ""}">
-    ${sp ? `<div class="spot-band">${ico("gavel")}<b>Penalty served</b>${opts.pinned ? '<span class="pin">Pinned</span>' : ""}</div>` : ""}
+    ${sp ? `<div class="spot-band">${ico("gavel")}<b>Penalty completed</b>${opts.pinned ? '<span class="pin">Pinned</span>' : ""}</div>` : ""}
     <div class="post-head">
       <button class="who-btn" data-act="open-profile" data-id="${e.memberId}" aria-label="${esc(live.name)}'s profile">${av(live, 38)}</button>
       <div class="post-who">
         <button class="who-name" data-act="open-profile" data-id="${e.memberId}">${nm(live)}</button>
         <div class="post-sub">${ago(e.ts)}${voided ? ' · <span class="void-stamp">void</span>' : ""}</div>
       </div>
-      ${opts.topRank ? `<span class="top-badge">${ico("trophy")}Top play #${opts.topRank}</span>` : wkRow && wkRow.pts > 0 ? `<span class="rk ${rankClass(wkRow.rank)}" title="Their rank this week">#${wkRow.rank}</span>` : ""}
+      ${opts.topRank ? `<span class="top-badge">${ico("trophy")}Top post #${opts.topRank}</span>` : wkRow && wkRow.pts > 0 ? `<span class="rk ${rankClass(wkRow.rank)}" title="Their rank this week">#${wkRow.rank}</span>` : ""}
     </div>
     ${postMedia(e)}
     <div class="slip${sp ? " pen" : ""}${voided ? " voided" : ""}">
       <div class="slip-main">
-        <div class="slip-t"><b>${esc(e.taskName)}</b><span>${sp ? "Chosen by the party" : esc(e.category || "Play")}</span></div>
+        <div class="slip-t"><b>${esc(e.taskName)}</b><span>${sp ? "Chosen by the group" : esc(e.category || "Task")}</span></div>
         ${sp ? `<span class="slip-ic">${ico("gavel")}</span>` : `<span class="slip-pts">+${e.points}<small>PTS</small></span>`}
       </div>
       ${total ? `<div class="slip-foot"><span>${e.weekKey === THIS_WEEK ? "Week total" : "Week " + weekNum(e.weekKey) + " total"}</span><b>${total} PTS</b></div>` : ""}
@@ -2787,8 +2928,8 @@ function feedPost(e, opts) {
     ${e.note ? `<div class="post-caption"><button class="link-name" data-act="open-profile" data-id="${e.memberId}">${esc(firstName(live.name))}</button>${esc(e.note)}</div>` : ""}
     ${commentSection(e.id)}
     ${opts.showActions ? `<div class="post-act">
-      ${mine ? `<span class="hint">your play</span>` : ""}
-      ${amOwner ? `<button class="chip-b${voided ? " on" : ""}" data-act="toggle-void" data-id="${e.id}">${voided ? "Lift void" : "Void"}</button>` : (voided ? `<span class="hint">voided by the party creator</span>` : "")}
+      ${mine ? `<span class="hint">your post</span>` : ""}
+      ${amOwner ? `<button class="chip-b${voided ? " on" : ""}" data-act="toggle-void" data-id="${e.id}">${voided ? "Remove void" : "Void"}</button>` : (voided ? `<span class="hint">voided by the party creator</span>` : "")}
       ${mine && !e.photo ? `<button class="chip-b" data-act="del-entry" data-id="${e.id}">Delete</button>` : ""}
     </div>` : ""}
   </article>`;
@@ -2840,12 +2981,12 @@ function banner(icon, html, cta, tab, tone) {
   return `<div class="notices"><div class="notice${tone ? " " + tone : ""}"><span class="notice-ic">${ico(icon)}</span><span class="notice-t">${html}</span><button class="btn sm${tone === "hot" ? "" : " ghost"}" data-act="tab" data-tab="${tab}">${cta}</button></div></div>`;
 }
 function stakesBanner(sel, low, v) {
-  if (v && v.phase === "final") return banner("gavel", `<b>${esc(v.targetName)}</b> owes: ${esc(v.winner ? v.winner.text : "")}`, "Details", "vote", "");
+  if (v && v.phase === "final") return banner("gavel", `<b>${esc(v.targetName)}</b>'s penalty: ${esc(v.winner ? v.winner.text : "")}`, "Details", "vote", "");
   if (v && (v.phase === "nominate" || v.phase === "vote")) {
     const inCount = v.phase === "nominate" ? Object.keys(v.nominations || {}).length : Object.keys(v.ballots || {}).length;
-    return banner("gavel", `${v.phase === "nominate" ? "Nominations open" : "Sealed vote"} for <b>${esc(v.targetName)}</b> · ${inCount}/${memberCount()} in`, voteNeedsMe() ? "Your move" : "Follow", "vote", "hot");
+    return banner("gavel", `${v.phase === "nominate" ? "Nominations open" : "Voting open"} for <b>${esc(v.targetName)}</b> · ${inCount}/${memberCount()} in`, voteNeedsMe() ? (v.phase === "nominate" ? "Nominate" : "Vote") : "View", "vote", "hot");
   }
-  if (low) return banner("alert", `<b>${esc(low.m.name)}</b> ${low.drawn ? "is tied for last" : "is last"} ${sel === "overall" ? "all time" : "this week"} · ${low.pts} pts`, "Call the vote", "vote", "");
+  if (low) return banner("alert", `<b>${esc(low.m.name)}</b> ${low.drawn ? "is tied for last" : "is last"} ${sel === "overall" ? "all time" : "this week"} · ${low.pts} pts`, "Start vote", "vote", "");
   return "";
 }
 function podiumHtml(board) {
@@ -2876,7 +3017,7 @@ function leaderboardPanel(sel) {
       <span class="rk ${rankClass(r.rank)}">${r.rank}</span>
       ${av(r.m, 36)}
       <span class="lb-who"><b>${nm(r.m)}${r.id === S.pid ? '<em class="you-tag">You</em>' : ""}</b>
-        <small>${r.count} play${r.count === 1 ? "" : "s"}${r.streak >= 3 ? ` · ${ico("flame", "fill")}${r.streak}d` : ""}${zone ? ' · <span class="zone-t">Penalty zone</span>' : ""}</small></span>
+        <small>${r.count} post${r.count === 1 ? "" : "s"}${r.streak >= 3 ? ` · ${ico("flame", "fill")}${r.streak}d` : ""}${zone ? ' · <span class="zone-t">Last place</span>' : ""}</small></span>
       <span class="lb-mv">${moveTag(moves[r.id])}</span>
       <span class="lb-pts"><b>${r.pts}</b>${gb ? `<small>−${gb}</small>` : r.rank === 1 && anyPts ? "<small>Leader</small>" : ""}</span>
       <span class="meter lb-bar"><i data-w="${Math.round((r.pts / max) * 100)}%"></i></span>
@@ -2885,8 +3026,8 @@ function leaderboardPanel(sel) {
   return `<div class="pad">${stakesBanner(sel, lowScorer(sel), S.punishments[sel])}</div>
     ${podiumHtml(board)}
     <div class="lb">
-      <div class="lb-head"><span>Rk</span><span>Player</span><span>Pts</span></div>
-      ${rows || '<div class="empty-state"><b>No standings yet</b><span>Post a play to get the board moving.</span></div>'}
+      <div class="lb-head"><span>#</span><span>Name</span><span>Pts</span></div>
+      ${rows || '<div class="empty-state"><b>No standings yet</b><span>Post a task to get started.</span></div>'}
     </div>
     ${matchupCard()}
     ${categoryKings(sel)}`;
@@ -2906,7 +3047,7 @@ function matchupCard() {
   const side = (m, pts, cls) => `<div class="mu-side ${cls}">${av(m, 54)}<b>${esc(firstName(m.name))}</b><span class="mu-n">${pts}</span></div>`;
   const opts = (sel) => ids.map((id) => `<option value="${id}" ${id === sel ? "selected" : ""}>${esc(S.members[id].name)}</option>`).join("");
   return `<section class="block pad">
-    <div class="sec-head"><h3>Head to head</h3><span class="hint">This week</span></div>
+    <div class="sec-head"><h3>Compare</h3><span class="hint">This week</span></div>
     <div class="card matchup">
       <div class="mu-pick"><select data-act="rival-a" aria-label="First player">${opts(A)}</select><span>vs</span><select data-act="rival-b" aria-label="Second player">${opts(B)}</select></div>
       <div class="mu-score">
@@ -2922,7 +3063,7 @@ function matchupCard() {
 function categoryKings(sel) {
   const champs = categoryLeaders(sel);
   if (!champs.length) return "";
-  return `<section class="block"><div class="pad"><div class="sec-head"><h3>Category kings</h3><span class="hint">${sel === "overall" ? "All time" : weekLabel(sel)}</span></div></div>
+  return `<section class="block"><div class="pad"><div class="sec-head"><h3>Top in each category</h3><span class="hint">${sel === "overall" ? "All time" : weekLabel(sel)}</span></div></div>
     <div class="strip kings">${champs.map((c) => `<button class="king" data-act="open-profile" data-id="${c.topId}"><span class="lbl">${esc(c.cat)}</span><span class="king-who">${av(c.m, 30)}<b>${esc(firstName(c.m.name))}</b></span><span class="king-pts">${c.topPts}<small>PTS</small></span></button>`).join("")}</div>
   </section>`;
 }
@@ -2934,28 +3075,28 @@ function playsPanel() {
   else if (f === "void") list = list.filter((it) => it.t === "task" && isVoid(it.data.id));
   const amOwner = S.pid === partyOwnerId();
   return `<div class="pad">
-      <div class="chips">${[["all", "Everything"], ["mine", "Just me"], ["photo", "With proof"], ["void", "Voided"]].map(([k, l]) => `<button class="chip-b${f === k ? " on" : ""}" data-act="act-filter" data-f="${k}">${l}</button>`).join("")}</div>
-      <p class="hint">${amOwner ? "As the party's creator you can void a play that looks faked — open it below." : "The party's creator can void a play that looks faked."}</p>
+      <div class="chips">${[["all", "All"], ["mine", "Mine"], ["photo", "With proof"], ["void", "Voided"]].map(([k, l]) => `<button class="chip-b${f === k ? " on" : ""}" data-act="act-filter" data-f="${k}">${l}</button>`).join("")}</div>
+      <p class="hint">${amOwner ? "As the party creator, you can void a post that looks fake." : "The party creator can void a post that looks fake."}</p>
     </div>
     ${list.length ? list.slice(0, S.feedLimit + 20).map((it) => renderFeedItem(it, { showActions: true })).join("") : '<div class="empty-state"><b>Nothing here yet</b></div>'}
-    ${list.length > S.feedLimit + 20 ? `<div class="pad"><button class="btn ghost wide" data-act="feed-more">Show more plays</button></div>` : ""}`;
+    ${list.length > S.feedLimit + 20 ? `<div class="pad"><button class="btn ghost wide" data-act="feed-more">Show more posts</button></div>` : ""}`;
 }
 function viewBoard() {
   const sel = S.periodSel, view = S.boardView;
   return `<div class="pad"><div class="sec-head"><h2>Standings</h2>${view === "board" ? periodSelect(sel) : ""}</div></div>
     <div class="tabs" role="tablist">
       <button role="tab" data-act="board-view" data-v="board" aria-selected="${view === "board"}">Leaderboard</button>
-      <button role="tab" data-act="board-view" data-v="feed" aria-selected="${view === "feed"}">Plays</button>
+      <button role="tab" data-act="board-view" data-v="feed" aria-selected="${view === "feed"}">Posts</button>
     </div>
     ${view === "feed" ? playsPanel() : leaderboardPanel(sel)}`;
 }
 
-/* ---------- Stakes: nominate → sealed approval vote → verdict (logic lives with the vote helpers) ---------- */
+/* ---------- Penalty tab: nominate → approval vote → result (logic lives with the vote helpers) ---------- */
 function viewStakes() {
   const showP = activeVote() ? activeVote().k : THIS_WEEK;
   return `<div class="pad">
-    <div class="sec-head"><h2>The Stakes</h2></div>
-    <p class="lede">Whoever finishes last owes a penalty. The whole party nominates ideas, then votes in secret.</p>
+    <div class="sec-head"><h2>Penalty</h2></div>
+    <p class="lede">Whoever finishes last does a penalty. Everyone suggests ideas, then votes privately.</p>
     ${voteBox(showP)}
     ${showP === THIS_WEEK && S.punishments["overall"] ? voteBox("overall") : ""}
     ${punishSection()}
@@ -2976,7 +3117,7 @@ function punishSection() {
       </div>
     </details>
     ${history.length ? `<details class="fold">
-      <summary>Past verdicts <small>${history.length}</small></summary>
+      <summary>Past results <small>${history.length}</small></summary>
       <div class="fold-body">${history.map(([k, v]) => `<div class="list-row">${av(v, 28)}<div class="fx"><b>${esc(v.targetName)}</b><span class="hint">${esc(v.winner ? v.winner.text : "")} · ${weekLabel(k)}</span></div></div>`).join("")}</div>
     </details>` : ""}`;
 }
@@ -2991,23 +3132,23 @@ function memberFirstName(id) { return firstName(S.members[id] && S.members[id].n
 function memberChips(doneIds, targetId) {
   return `<div class="voter-chips">${Object.entries(S.members).map(([id, m]) => {
     const done = doneIds.includes(id);
-    return `<span class="vchip${done ? " done" : ""}" title="${esc(m.name)}${id === targetId ? " · on the hot seat" : ""}">${av(m, 20)}<span>${esc(firstName(m.name))}</span>${done ? ico("check") : ""}</span>`;
+    return `<span class="vchip${done ? " done" : ""}" title="${esc(m.name)}${id === targetId ? " · last place" : ""}">${av(m, 20)}<span>${esc(firstName(m.name))}</span>${done ? ico("check") : ""}</span>`;
   }).join("")}</div>`;
 }
 function phaseSteps(phase) {
   const idx = phase === "nominate" ? 0 : phase === "vote" ? 1 : 2;
-  return `<ol class="steps">${[["Nominate"], ["Vote"], ["Verdict"]].map(([l], i) => `<li class="${i < idx ? "done" : i === idx ? "on" : ""}"><span>${i < idx ? ico("check") : i + 1}</span>${l}</li>`).join("")}</ol>`;
+  return `<ol class="steps">${[["Nominate"], ["Vote"], ["Result"]].map(([l], i) => `<li class="${i < idx ? "done" : i === idx ? "on" : ""}"><span>${i < idx ? ico("check") : i + 1}</span>${l}</li>`).join("")}</ol>`;
 }
 function voteBox(period) {
   const v = S.punishments[period];
   const low = lowScorer(period);
   const mc = memberCount();
   const title = period === "overall" ? "All-time penalty" : "This week's penalty";
-  const status = v ? (v.phase === "nominate" ? "Nominating" : v.phase === "vote" ? (v.runoff ? "Runoff" : "Sealed vote") : "Verdict") : "Open";
+  const status = v ? (v.phase === "nominate" ? "Nominating" : v.phase === "vote" ? (v.runoff ? "Runoff" : "Voting") : "Decided") : "Not started";
   let body;
   if (!v) {
-    if (!low) body = `<div class="empty-state"><b>${mc < 2 ? "Need at least two players" : "Nobody's on the board yet"}</b><span>${mc < 2 ? "Invite a friend with your party code." : "Once someone scores, last place goes on the hot seat."}</span></div>`;
-    else body = `<div class="hotseat">${av(low.m, 56)}<div><span class="lbl hot">On the hot seat</span><b>${esc(low.m.name)}</b><small>${low.drawn ? "tied for last with " + esc(low.tiedWith.join(", ")) + " — drawn by lot" : "lowest " + (period === "overall" ? "all-time" : "weekly") + " score"} · ${low.pts} pts</small></div></div>
+    if (!low) body = `<div class="empty-state"><b>${mc < 2 ? "You need at least two members" : "Nobody has points yet"}</b><span>${mc < 2 ? "Invite a friend to join." : "Once someone has points, the person in last place does the penalty."}</span></div>`;
+    else body = `<div class="hotseat">${av(low.m, 56)}<div><span class="lbl hot">Last place</span><b>${esc(low.m.name)}</b><small>${low.drawn ? "tied for last with " + esc(low.tiedWith.join(", ")) + ", picked at random" : "lowest " + (period === "overall" ? "all-time" : "weekly") + " score"} · ${low.pts} pts</small></div></div>
       <button class="btn hot wide" data-act="open-vote" data-period="${period}">Start the penalty vote</button>`;
   } else if (v.phase === "nominate") {
     const opts = voteOptions(v);
@@ -3015,7 +3156,7 @@ function voteBox(period) {
     const nomIds = Object.keys(v.nominations || {});
     const pool = S.party.punishmentPool || [];
     body = `${phaseSteps("nominate")}
-      <div class="hotseat">${av(v, 56)}<div><span class="lbl hot">On the hot seat</span><b>${esc(v.targetName)}</b><small>vote opened by ${esc(v.openedBy)}${v.round > 1 ? " · round " + v.round : ""}</small></div></div>
+      <div class="hotseat">${av(v, 56)}<div><span class="lbl hot">Last place</span><b>${esc(v.targetName)}</b><small>vote opened by ${esc(v.openedBy)}${v.round > 1 ? " · round " + v.round : ""}</small></div></div>
       <div class="phase-row"><span class="lbl">Nominations</span><b>${nomIds.length}/${mc} in</b></div>
       ${memberChips(nomIds, v.targetId)}
       <div class="nom-form">
@@ -3038,7 +3179,7 @@ function voteBox(period) {
         <span class="grow"></span>
         <button class="btn hot sm" data-act="start-voting" data-period="${period}" ${canStartVoting(v) ? "" : "disabled"}>Start the vote</button>
       </div>
-      ${!canStartVoting(v) ? `<p class="hint end">Needs 2+ different nominations and ${Math.max(2, Math.ceil(mc / 2))}+ players in.</p>` : ""}`;
+      ${!canStartVoting(v) ? `<p class="hint end">You need at least 2 different nominations, and at least ${Math.max(2, Math.ceil(mc / 2))} members in.</p>` : ""}`;
   } else if (v.phase === "vote") {
     const { opts, counts } = voteTally(v);
     const votedIds = Object.keys(v.ballots || {});
@@ -3046,10 +3187,10 @@ function voteBox(period) {
     const sealed = !allVoted(v);
     const mx = Math.max(1, ...opts.map((o) => counts[o.key]));
     body = `${phaseSteps("vote")}
-      <div class="hotseat">${av(v, 56)}<div><span class="lbl hot">On the hot seat</span><b>${esc(v.targetName)}</b><small>${v.runoff ? "runoff — top options only" : "sealed approval vote"}</small></div></div>
+      <div class="hotseat">${av(v, 56)}<div><span class="lbl hot">Last place</span><b>${esc(v.targetName)}</b><small>${v.runoff ? "runoff between the top options" : "approval vote"}</small></div></div>
       <div class="phase-row"><span class="lbl">${v.runoff ? "Runoff ballots" : "Ballots"}</span><b>${votedIds.length}/${mc} in</b></div>
       ${memberChips(votedIds, v.targetId)}
-      <p class="hint">Tick every penalty you'd accept. Results stay hidden until everyone's in.</p>
+      <p class="hint">Select every penalty you'd accept. Results are hidden until everyone has voted.</p>
       <div class="ballot">${opts.map((o) => {
         const on = myBallot.includes(o.key);
         return `<button class="opt${on ? " picked" : ""}" data-act="approve-toggle" data-period="${period}" data-key="${o.key}">
@@ -3061,29 +3202,29 @@ function voteBox(period) {
         <button class="btn ghost sm" data-act="cancel-vote" data-period="${period}">Cancel</button>
         <span class="grow"></span>
         ${!sealed
-          ? `<button class="btn hot sm" data-act="close-early" data-period="${period}">Reveal the verdict</button>`
+          ? `<button class="btn hot sm" data-act="close-early" data-period="${period}">Show the result</button>`
           : `${votedIds.length >= Math.ceil(mc / 2) ? `<button class="btn ghost sm" data-act="close-early" data-period="${period}">Close early</button>` : ""}
-             <button class="btn sm" data-act="submit-ballot" data-period="${period}">${(v.ballots || {})[S.pid] ? "Update ballot" : "Lock in ballot"}</button>`}
+             <button class="btn sm" data-act="submit-ballot" data-period="${period}">${(v.ballots || {})[S.pid] ? "Update ballot" : "Submit ballot"}</button>`}
       </div>
-      <p class="hint end">${sealed ? (myBallot.length ? "Your ballot: " + myBallot.length + " approved (sealed)" : "Nothing selected yet") : "Everyone's voted — reveal to lock it in"}</p>`;
+      <p class="hint end">${sealed ? (myBallot.length ? "Your ballot: " + myBallot.length + " selected" : "Nothing selected yet") : "Everyone has voted. Show the result to finish."}</p>`;
   } else {
     const opts = v.options || [];
     const res = v.results || {};
     const mx = Math.max(1, ...opts.map((o) => res[o.key] || 0));
     const iAmTarget = v.targetId === S.pid;
     body = `${phaseSteps("final")}
-      <div class="hotseat">${av(v, 56)}<div><span class="lbl hot">Owes the party</span><b>${esc(v.targetName)}</b><small>decided ${ago(v.decidedAt || Date.now())}${v.runoff ? " · after a runoff" : ""}</small></div></div>
+      <div class="hotseat">${av(v, 56)}<div><span class="lbl hot">Penalty for</span><b>${esc(v.targetName)}</b><small>decided ${ago(v.decidedAt || Date.now())}${v.runoff ? " · after a runoff" : ""}</small></div></div>
       <div class="verdict"><span class="lbl">The penalty</span><b>${esc(v.winner ? v.winner.text : "")}</b><small>${v.winner ? v.winner.count + " of " + mc + " approved" : ""}</small></div>
-      ${v.footage ? `<p class="hint">Footage is live in the spotlight — check the feed.</p>`
-        : iAmTarget ? `<button class="btn hot wide" style="margin-top:12px" data-act="open-footage" data-period="${period}">Upload your penalty footage</button>`
-        : `<p class="hint">Waiting on ${esc(firstName(v.targetName))} to post the footage.</p>`}
+      ${v.footage ? `<p class="hint">The penalty video is posted in the feed.</p>`
+        : iAmTarget ? `<button class="btn hot wide" style="margin-top:12px" data-act="open-footage" data-period="${period}">Post your penalty video</button>`
+        : `<p class="hint">Waiting for ${esc(firstName(v.targetName))} to post the penalty video.</p>`}
       <div class="results"><span class="lbl">Full result</span>
         ${opts.map((o) => `<div class="res-row${v.winner && o.key === v.winner.key ? " win" : ""}">
           <span class="opt-t">${esc(o.text)}</span><span class="opt-n">${res[o.key] || 0}</span>
           <span class="meter"><i data-w="${Math.round(((res[o.key] || 0) / mx) * 100)}%"></i></span></div>`).join("")}</div>
-      ${v.appeal ? `<div class="appeal"><span class="lbl">${esc(v.appeal.by)}'s appeal</span>“${esc(v.appeal.text)}”</div>` : ""}
-      ${iAmTarget && !v.appeal ? `<div class="nom-form"><span class="lbl">Say your piece <small>(one appeal, not binding)</small></span>
-        <div class="inline-form"><input type="text" id="appeal-${period}" maxlength="240" placeholder="Plead your case…" />
+      ${v.appeal ? `<div class="appeal"><span class="lbl">${esc(v.appeal.by)}'s comment</span>“${esc(v.appeal.text)}”</div>` : ""}
+      ${iAmTarget && !v.appeal ? `<div class="nom-form"><span class="lbl">Add a comment <small>(one per penalty)</small></span>
+        <div class="inline-form"><input type="text" id="appeal-${period}" maxlength="240" placeholder="Add a comment…" />
         <button class="btn sm" data-act="post-appeal" data-period="${period}">Post</button></div></div>` : ""}
       <div class="vote-foot"><span class="grow"></span>
         <button class="btn ghost sm" data-act="reopen-vote" data-period="${period}">Re-open</button>
@@ -3093,7 +3234,7 @@ function voteBox(period) {
   return `<section class="ticket${urgent ? " urgent" : ""}"><div class="ticket-h"><span class="lbl">${title}</span><span class="tag ${v && v.phase === "final" ? "gold" : v ? "hot" : ""}">${status}</span></div><div class="ticket-b">${body}</div></section>`;
 }
 
-/* ---------- profiles, stats and the Me tab ---------- */
+/* ---------- profiles, stats and the Profile tab ---------- */
 function openProfile(id) {
   S.modal = null;
   S.profTab = "posts";
@@ -3103,8 +3244,8 @@ function openProfile(id) {
   S.anim = true; render(); scrollTo({ top: 0 });
 }
 const YOU_ROWS = [
-  ["activity", "My plays", "grid"], ["achievements", "Badges", "award"], ["objectives", "Weekly challenges", "target"],
-  ["hallOfFame", "Hall of fame", "trophy"], ["party", "Party & tasks", "users"], ["settings", "Settings", "sliders"],
+  ["activity", "My posts", "grid"], ["achievements", "Badges", "award"], ["objectives", "Weekly challenges", "target"],
+  ["hallOfFame", "Seasons", "trophy"], ["party", "Party & tasks", "users"], ["settings", "Settings", "sliders"],
 ];
 function badgeHtml(a, got) {
   return `<div class="badge ${a.tier}${got ? "" : " locked"}">${ico("award")}<span class="badge-t"><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></span>${got ? "" : ico("lock", "lk")}</div>`;
@@ -3116,7 +3257,7 @@ function challengeList(id) {
       <div class="chal-t"><span class="chal-ic">${q.done ? ico("check") : ico("target")}</span><span>${esc(q.label)}</span><b>${Math.min(q.have, q.need)}/${q.need}</b></div>
       <div class="meter"><i data-w="${Math.round(Math.min(1, q.have / q.need) * 100)}%"></i></div>
     </div>`).join("")}</div>
-    <p class="hint">${quests.length && done === quests.length ? "Clean sweep — every challenge cleared this week." : "Clear all three in one week to earn the Clean Sweep badge."}</p>`;
+    <p class="hint">${quests.length && done === quests.length ? "All challenges completed this week." : "Complete all three in one week to earn the All challenges badge."}</p>`;
 }
 function statsPanel(id, isMe) {
   const wks = weeklyTotals(id, 8);
@@ -3127,11 +3268,11 @@ function statsPanel(id, isMe) {
   const photoCount = S.log.filter((e) => e.memberId === id && e.photo && !isVoid(e.id)).length;
   const cells = [
     ["Best week", bestWeekPts(id), "PTS"], ["Weeks won", weeksWon(id), ""], ["Longest streak", longestStreakInSeason(id, (S.party && S.party.createdAt) || 0, now()), "DAYS"],
-    ["Penalties taken", timesPenalized(id), ""], ["With proof", photoCount, "PLAYS"], ["Badges", got.length + "/" + ACHIEVEMENTS.length, ""],
+    ["Penalties taken", timesPenalized(id), ""], ["With proof", photoCount, "POSTS"], ["Badges", got.length + "/" + ACHIEVEMENTS.length, ""],
   ];
   const shown = isMe ? ACHIEVEMENTS : got;
   return `<div class="pad">
-    <div class="sec-head"><h3>Form guide</h3><span class="hint">Weekly points, last ${wks.length} weeks</span></div>
+    <div class="sec-head"><h3>Weekly points</h3><span class="hint">Last ${wks.length} weeks</span></div>
     <div class="formguide">${bars}</div>
     <div class="cells">${cells.map(([l, v, u]) => `<div class="cell"><b>${v}${u ? `<small>${u}</small>` : ""}</b><span>${l}</span></div>`).join("")}</div>
     ${isMe ? `<div class="sec-head"><h3>Weekly challenges</h3><button class="link" data-act="you-page" data-you="objectives">See all ${ico("chevRight")}</button></div>${challengeList(id)}` : ""}
@@ -3151,18 +3292,18 @@ function viewProfile(id, isMe) {
   const tab = tabIds.includes(S.profTab) ? S.profTab : "posts";
   const h2h = isMe ? null : headToHead(S.pid, id);
   const tabIcon = { posts: "grid", stats: "chart", more: "sliders" };
-  const tabLabel = { posts: "Plays", stats: "Stats", more: "More" };
+  const tabLabel = { posts: "Posts", stats: "Stats", more: "More" };
   let body;
   if (tab === "posts") {
     body = photos.length
       ? `<div class="grid3">${photos.map((e) => `<button data-act="lightbox" data-id="${e.id}" aria-label="${esc(e.taskName)}"><img src="${e.photo}" alt="" loading="lazy" />${e.video ? `<span class="vid-chip">${ico("video")}</span>` : ""}${e.spotlight ? `<span class="spot-chip">${ico("gavel")}</span>` : ""}</button>`).join("")}</div>`
-      : `<div class="empty-state">${ico("camera")}<b>${isMe ? "Your plays show up here" : "No plays yet"}</b>${isMe ? '<span>Tap + to post your first.</span>' : ""}</div>`;
+      : `<div class="empty-state">${ico("camera")}<b>${isMe ? "Your posts show up here" : "No posts yet"}</b>${isMe ? '<span>Tap + to post your first.</span>' : ""}</div>`;
   } else if (tab === "stats") {
     body = statsPanel(id, isMe);
   } else {
     body = `<div class="menu">${YOU_ROWS.map(([key, label, icon]) => `
       <button class="menu-row" data-act="you-page" data-you="${key}"><span class="menu-ic">${ico(icon)}</span><span>${esc(label)}</span>${ico("chevRight", "chev")}</button>`).join("")}
-      <button class="menu-row" data-act="open-statement"><span class="menu-ic">${ico("clock")}</span><span>My receipt</span>${ico("chevRight", "chev")}</button>
+      <button class="menu-row" data-act="open-statement"><span class="menu-ic">${ico("clock")}</span><span>Weekly summary</span>${ico("chevRight", "chev")}</button>
     </div>`;
   }
   return `${isMe ? "" : `<div class="pad"><button class="back-row" data-act="profile-back">${ico("back")}Back</button></div>`}
@@ -3175,7 +3316,7 @@ function viewProfile(id, isMe) {
           <div class="pf-tags">
             ${all ? `<span class="tag blue">#${all.rank} all time</span>` : ""}
             ${wk && wk.pts > 0 ? `<span class="tag go">#${wk.rank} this week</span>` : ""}
-            ${id === partyOwnerId() ? '<span class="tag gold">Party leader</span>' : ""}
+            ${id === partyOwnerId() ? '<span class="tag gold">Party creator</span>' : ""}
           </div>
         </div>
       </div>
@@ -3184,9 +3325,9 @@ function viewProfile(id, isMe) {
         <div><b>${wk ? wk.pts : 0}</b><span>Week pts</span></div>
         <div><b>${all ? all.pts : 0}</b><span>All time</span></div>
         <div><b>${streakFor(id)}</b><span>Day streak</span></div>
-        <div><b>${posts.length}</b><span>Plays</span></div>
+        <div><b>${posts.length}</b><span>Posts</span></div>
       </div>
-      ${isMe ? `<div class="pf-btns"><button class="btn ghost sm" data-act="you-page" data-you="editProfile">Edit profile</button><button class="btn ghost sm" data-act="open-statement">My receipt</button></div>`
+      ${isMe ? `<div class="pf-btns"><button class="btn ghost sm" data-act="you-page" data-you="editProfile">Edit profile</button><button class="btn ghost sm" data-act="open-statement">Weekly summary</button></div>`
         : `<div class="h2h-line"><span><b>You</b> ${h2h.overallA} pts</span><span class="vs">VS</span><span><b>${esc(firstName(m.name))}</b> ${h2h.overallB} pts</span><small>Weeks won ${h2h.aWins}–${h2h.bWins}</small></div>`}
     </section>
     <div class="tabs icons" role="tablist">${tabIds.map((t) => `<button role="tab" data-act="profile-tab" data-t="${t}" aria-selected="${tab === t}" aria-label="${tabLabel[t]}">${ico(tabIcon[t])}<span>${tabLabel[t]}</span></button>`).join("")}</div>
@@ -3214,7 +3355,7 @@ function activityUnseenCount() {
   return activityItems().filter((i) => i.ts > seen).length;
 }
 
-/* ---------- Me: sub-pages ---------- */
+/* ---------- Profile: sub-pages ---------- */
 function viewYou() {
   if (!S.youPage) return viewProfile(S.pid, true);
   const row = YOU_ROWS.find((r) => r[0] === S.youPage);
@@ -3239,7 +3380,7 @@ function viewYouActivity() {
   const mine = S.log.filter((e) => e.memberId === S.pid && e.weekKey === THIS_WEEK);
   return `<div class="cells two">
       <div class="cell"><b>${todayPts}<small>PTS</small></b><span>Today</span></div>
-      <div class="cell"><b>${tasksAll}</b><span>Plays posted</span></div>
+      <div class="cell"><b>${tasksAll}</b><span>Posts</span></div>
     </div>
     <div class="sec-head"><h3>This week</h3></div>
     ${mine.length ? `<div class="list">${mine.map((e) => `<div class="list-row">
@@ -3256,37 +3397,37 @@ function viewYouAchievements() {
       const got = a.check(S.pid), equipped = me.equip && me.equip.title === a.id;
       return `<div class="badge-wrap">${badgeHtml(a, got)}${got ? `<button class="chip-b${equipped ? " on" : ""}" data-act="set-title" data-id="${a.id}">${equipped ? "Showing as title" : "Use as title"}</button>` : ""}</div>`;
     }).join("")}</div>
-    <div class="sec-head"><h3>Badge race</h3></div>
+    <div class="sec-head"><h3>Badges earned</h3></div>
     <div class="list">${achievementCounts().map((r) => `<div class="list-row">
       ${av(r.m, 30)}<div class="fx"><b>${nm(r.m)}${r.id === S.pid ? '<em class="you-tag">You</em>' : ""}</b></div>
       <span class="pts-gold">${r.earned.length}</span></div>`).join("")}</div>`;
 }
 function viewYouObjectives() {
-  return `<p class="lede">Three goals, the same for everyone, fresh every Monday.</p>${challengeList(S.pid)}`;
+  return `<p class="lede">Three challenges, the same for everyone. They reset every Monday.</p>${challengeList(S.pid)}`;
 }
 function hallOfFameSection() {
   const seasons = Object.values(S.seasons || {}).sort((a, b) => (b.number || 0) - (a.number || 0));
   const preview = buildSeasonSnapshot();
   const award = (label, a, unit, suffix) => a ? `<div class="award-row"><span>${label}</span><b>${esc(a.name)}</b><em>${a[unit]}${suffix || ""}</em></div>` : "";
   return `<div class="card">
-      <span class="lbl">Current season, so far</span>
+      <span class="lbl">Current season</span>
       <div class="awards">
-        ${award("Champion", preview.awards.champion, "pts", " pts")}
+        ${award("Most points", preview.awards.champion, "pts", " pts")}
         ${award("Best week", preview.awards.bestWeek, "pts", " pts")}
-        ${award("Most plays", preview.awards.mostTasks, "n")}
+        ${award("Most posts", preview.awards.mostTasks, "n")}
         ${award("Longest streak", preview.awards.longestStreak, "n", " d")}
         ${award("Most penalties", preview.awards.mostPunished, "n")}
-        ${!preview.awards.champion ? '<div class="empty-state"><b>Nobody has scored this season yet</b></div>' : ""}
+        ${!preview.awards.champion ? '<div class="empty-state"><b>Nobody has points this season yet</b></div>' : ""}
       </div>
       ${S.pid === partyOwnerId() ? `
       <div class="rule"></div>
-      <label class="field"><span class="lbl">Season name (optional)</span><input type="text" id="season-name" maxlength="40" placeholder="Autumn Grind" /></label>
+      <label class="field"><span class="lbl">Season name (optional)</span><input type="text" id="season-name" maxlength="40" placeholder="Fall 2026" /></label>
       ${S.confirmEndSeason
-        ? `<div class="alert hot">${ico("alert")}<span>Lock in these standings and start a fresh season? This can't be undone.</span></div>
-           <div class="inline-form" style="margin-top:10px"><button class="btn ghost sm" data-act="cancel-end-season">Cancel</button><button class="btn hot sm" data-act="end-season">Confirm — end season</button></div>`
-        : `<button class="btn ghost sm" data-act="confirm-end-season">End season &amp; archive</button>`}
-      <p class="hint">Snapshots the standings into history. Nothing is deleted — every play and photo stays in the party record.</p>
-      ` : `<p class="hint">Only ${nm(S.members[partyOwnerId()] || {})} (party leader) can end the season.</p>`}
+        ? `<div class="alert hot">${ico("alert")}<span>Save these standings and start a new season? This can't be undone.</span></div>
+           <div class="inline-form" style="margin-top:10px"><button class="btn ghost sm" data-act="cancel-end-season">Cancel</button><button class="btn hot sm" data-act="end-season">End season</button></div>`
+        : `<button class="btn ghost sm" data-act="confirm-end-season">End season</button>`}
+      <p class="hint">Saves the standings under past seasons. Nothing is deleted: all posts and photos stay in the party.</p>
+      ` : `<p class="hint">Only ${nm(S.members[partyOwnerId()] || {})} (party creator) can end the season.</p>`}
     </div>
     ${seasons.length ? `<div class="sec-head"><h3>Past seasons</h3></div><div class="list">${seasons.map((s) => `<div class="list-row">
         <span class="tag gold">S${s.number}</span><div class="fx"><b>${esc(s.name)}</b>
@@ -3304,7 +3445,7 @@ function viewYouParty() {
     <div class="list">${members.map(([id, m2]) => `<button class="list-row" data-act="open-profile" data-id="${id}">${av(m2, 30)}<span class="fx"><b>${nm(m2)}${id === S.pid ? '<em class="you-tag">You</em>' : ""}</b>
         <span class="hint">${scoreFor(id, THIS_WEEK)} pts this week${streakFor(id) >= 3 ? " · " + streakFor(id) + " day streak" : ""}</span></span>
         <span class="pts-pos">${scoreFor(id, "overall")}</span></button>`).join("")}</div>
-    ${HOSTED ? "" : `<p class="hint">~${docCount.toLocaleString()} / 5,000 party records used${docCount > 4500 ? " — getting close, consider ending the season" : ""}</p>`}
+    ${HOSTED ? "" : `<p class="hint">About ${docCount.toLocaleString()} of 5,000 party records used${docCount > 4500 ? ". You're close to the limit." : ""}</p>`}
     <div class="btn-row">
       ${partyMode() === "themed" && isOwner && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-regen">Regenerate tasks${aiWord()}</button>` : ""}
       ${isOwner && S.sampleAvailable !== false ? `<button class="btn ghost sm" data-act="open-punish-gen">Generate penalties${aiWord()}</button>` : ""}
@@ -3313,10 +3454,10 @@ function viewYouParty() {
       ${isOwner && !S.confirmDeleteParty ? `<button class="btn ghost sm danger-t" data-act="delete-party">Delete this party</button>` : ""}
     </div>
     ${isOwner && S.confirmDeleteParty ? `
-      <div class="alert hot">${ico("alert")}<span>Permanently delete this party for everyone? Every play and photo is gone. This can't be undone.</span></div>
+      <div class="alert hot">${ico("alert")}<span>Delete this party for everyone? All posts and photos will be removed. This can't be undone.</span></div>
       <div class="inline-form" style="margin-top:10px">
         <button class="btn ghost sm" data-act="cancel-delete-party" ${S.deletingParty ? "disabled" : ""}>Cancel</button>
-        <button class="btn hot sm" data-act="confirm-delete-party" ${S.deletingParty ? "disabled" : ""}>${S.deletingParty ? "Deleting…" : "Confirm — delete party"}</button>
+        <button class="btn hot sm" data-act="confirm-delete-party" ${S.deletingParty ? "disabled" : ""}>${S.deletingParty ? "Deleting…" : "Delete party"}</button>
       </div>` : ""}
     <div class="rule"></div>
     ${viewYouTaskList()}`;
@@ -3324,7 +3465,7 @@ function viewYouParty() {
 function viewYouTaskList() {
   const allTasks = S.party.customTasks || [];
   const amOwner = S.pid === partyOwnerId();
-  return `<div class="sec-head"><h3>Add a task everyone can play</h3></div>
+  return `<div class="sec-head"><h3>Add a task</h3></div>
     <div class="card form-grid">
       <label class="field span2"><span class="lbl">Task</span><input type="text" id="ct-name" maxlength="48" placeholder="Walk the dog" /></label>
       <label class="field"><span class="lbl">Category</span><input type="text" id="ct-cat" maxlength="28" placeholder="Goals" /></label>
@@ -3355,18 +3496,18 @@ function viewYouTaskList() {
     ${allTasks.length ? `<div class="list">${allTasks.map((t) => `<div class="list-row"><div class="fx"><b>${esc(t.name)}</b>
         <span class="hint">${esc(t.cat || "Goals")} · +${t.points}${freqBadge(taskFreq(t)) ? " · " + freqBadge(taskFreq(t)) : ""}${t.addedBy ? " · added by " + esc(memberFirstName(t.addedBy)) : ""}</span></div>
         ${(t.addedBy === S.pid || amOwner) ? `<button class="chip-b" data-act="del-custom" data-id="${t.id}">Remove</button>` : ""}
-      </div>`).join("")}</div>` : '<div class="empty-state"><b>No tasks yet</b><span>Be the first to add something worth doing.</span></div>'}`;
+      </div>`).join("")}</div>` : '<div class="empty-state"><b>No tasks yet</b><span>Add the first one above.</span></div>'}`;
 }
 function viewYouEditProfile() {
   const me = S.members[S.pid] || {};
   return `<label class="field"><span class="lbl">Display name</span><input type="text" id="pf-name" maxlength="24" value="${esc(me.name)}" /></label>
-    <label class="field"><span class="lbl">Bio</span><textarea id="pf-bio" rows="3" maxlength="150" placeholder="Tell the team something about you">${esc(me.bio || "")}</textarea></label>
-    <div class="field"><span class="lbl">Avatar shape &amp; colour</span>
+    <label class="field"><span class="lbl">Bio</span><textarea id="pf-bio" rows="3" maxlength="150" placeholder="A short bio (optional)">${esc(me.bio || "")}</textarea></label>
+    <div class="field"><span class="lbl">Avatar shape &amp; color</span>
       <div class="av-picker">
         <span class="av-pv">${avatarSVG(me.avatarSeed ?? hashStr(me.name), me.avatarColor ?? 0, 72)}</span>
         <div class="ctrl">
           <button type="button" class="btn ghost sm" data-act="pf-shuffle">Shuffle shape</button>
-          <div class="swatches">${AV_COLORS.map((c, i) => `<button type="button" class="swatch${me.avatarColor === i ? " on" : ""}" style="--sw:${c}" data-act="pf-color" data-i="${i}" aria-label="Colour ${i + 1}"></button>`).join("")}</div>
+          <div class="swatches">${AV_COLORS.map((c, i) => `<button type="button" class="swatch${me.avatarColor === i ? " on" : ""}" style="--sw:${c}" data-act="pf-color" data-i="${i}" aria-label="Color ${i + 1}"></button>`).join("")}</div>
         </div>
       </div>
     </div>
@@ -3387,17 +3528,17 @@ function viewYouSettings() {
     <div class="seg">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-act="set-theme" data-v="${v}" aria-current="${pref === v}">${l}</button>`).join("")}</div>
     <div class="set-sec">Preferences</div>
     <div class="set-list">
-      <div class="set-row"><span>Autoplay videos<small>Play clips silently as you scroll</small></span>${sw("autoplay", P.autoplay)}</div>
+      <div class="set-row"><span>Autoplay videos<small>Play videos silently as you scroll</small></span>${sw("autoplay", P.autoplay)}</div>
     </div>
     <div class="set-sec">Party</div>
     <div class="set-list">
-      ${isOwner && !S.party.demoSeeded && !S.party.demo ? link("Fill with demo activity", "open-fill-demo", "", "Add fake teammates and five weeks of plays to show it off") : ""}
+      ${isOwner && !S.party.demoSeeded && !S.party.demo ? link("Fill with demo activity", "open-fill-demo", "", "Add sample teammates and five weeks of posts") : ""}
       ${isOwner ? link("Delete this party", "goto-delete-party", "", "", "danger-t") : link("Leave this party", "leave-party", "", "", "danger-t")}
     </div>
     ${S.party.demo && isOwner ? `<div class="set-sec">Demo tools</div>
     <div class="set-list">
-      <div class="set-row"><span>Live activity<small>Teammates post, like and comment while you watch</small></span>${sw("demolive", S.demoLive)}</div>
-      <button class="set-row link" data-act="demo-burst" ${S.demoBusy ? "disabled" : ""}><span>${S.demoBusy === "burst" ? "Adding activity…" : "Add a burst of activity"}<small>18 new plays, ~60 reactions, ~30 comments</small></span>${ico("chevRight", "chev")}</button>
+      <div class="set-row"><span>Live activity<small>Sample teammates post, like and comment while you watch</small></span>${sw("demolive", S.demoLive)}</div>
+      <button class="set-row link" data-act="demo-burst" ${S.demoBusy ? "disabled" : ""}><span>${S.demoBusy === "burst" ? "Adding activity…" : "Add more activity"}<small>18 new posts, about 60 reactions, about 30 comments</small></span>${ico("chevRight", "chev")}</button>
     </div>` : ""}
     ${HOSTED ? `<div class="set-sec">About</div>
     <div class="set-list"><a class="set-row link" href="privacy.html" target="_blank" rel="noopener"><span>Privacy and house rules</span>${ico("chevRight", "chev")}</a></div>` : ""}
@@ -3405,9 +3546,9 @@ function viewYouSettings() {
     <div class="set-list">
       ${link("Switch account", "open-logout")}
       ${link("Log out of " + esc(firstName(me.name)), "open-logout", "", "", "danger-t")}
-      ${HOSTED ? link("Delete my account", "open-delete-account", "", "Removes your plays and login for good", "danger-t") : ""}
+      ${HOSTED ? link("Delete my account", "open-delete-account", "", "Permanently removes your posts and your login", "danger-t") : ""}
     </div>
-    <p class="hint">${S.backend && S.backend.mode === "solo" ? "Solo mode — everything is stored in this browser only." : (HOSTED ? "Signed in as " + esc((S.user && S.user.email) || "your account") + ". Your party syncs live." : "Synced live through claude.ai. Accounts are profiles on this device, not passwords.")}</p>`;
+    <p class="hint">${S.backend && S.backend.mode === "solo" ? "Solo mode: everything is stored in this browser only." : (HOSTED ? "Signed in as " + esc((S.user && S.user.email) || "your account") + ". Your party updates live." : "Synced live through claude.ai. Accounts are profiles on this device, not passwords.")}</p>`;
 }
 
 /* ---------- sheets: every modal is a bottom sheet inside the phone column ---------- */
@@ -3422,12 +3563,12 @@ function sheetWrap(title, body, o) {
   </div>`;
 }
 function composerMedia() {
-  if (S.draftBusy != null) return `<div class="cmp-busy"><div class="cmp-spin"></div><b>Processing video…</b><div class="cmp-prog"><i style="width:${Math.round(S.draftBusy * 100)}%"></i></div><small>Trimming to ${MAX_VIDEO_SECS}s and squaring it up</small></div>`;
+  if (S.draftBusy != null) return `<div class="cmp-busy"><div class="cmp-spin"></div><b>Processing video…</b><div class="cmp-prog"><i style="width:${Math.round(S.draftBusy * 100)}%"></i></div><small>Trimming to ${MAX_VIDEO_SECS}s and cropping to a square</small></div>`;
   if (S.draftPhoto) return `${S.draftVideo ? `<video class="cmp-video" src="${mediaUrl("draft", S.draftVideo)}" poster="${S.draftPhoto}" autoplay loop muted playsinline></video>` : `<img src="${S.draftPhoto}" alt="Your photo proof" />`}<button class="btn ghost sm retake" data-act="clear-photo">Retake</button>`;
   return `<div class="cmp-pick">
       <button class="cmp-pickbtn" data-act="pick-photo">${ico("camera")}<b>Photo</b></button>
       ${videoMime() ? `<button class="cmp-pickbtn" data-act="pick-video">${ico("video")}<b>Video</b></button>` : ""}
-    </div><small class="cmp-note">Proof required — a photo or a short clip (up to ${MAX_VIDEO_SECS}s)</small>
+    </div><small class="cmp-note">A photo or a short video (up to ${MAX_VIDEO_SECS}s) is required</small>
     <input type="file" id="photo-input" accept="image/*" capture="environment" hidden />
     <input type="file" id="video-input" accept="video/*" capture="environment" hidden />`;
 }
@@ -3438,11 +3579,11 @@ function renderModal() {
     return sheetWrap("Your parties", `${mine.length ? `<div class="list">${mine.map((p) => `<div class="list-row">
         <div class="fx"><b>${esc(p.name || "Unnamed party")}</b><span class="hint code-s">${esc(p.code)}${S.party && p.code === S.party.code ? " · here" : ""}</span></div>
         ${m.confirmDel === p.code
-          ? `<button class="btn ghost sm" data-act="cancel-del-party">Keep</button><button class="btn hot sm" data-act="confirm-del-party" data-code="${esc(p.code)}" ${m.busy ? "disabled" : ""}>${m.busy === p.code ? "Deleting…" : "Delete forever"}</button>`
+          ? `<button class="btn ghost sm" data-act="cancel-del-party">Keep</button><button class="btn hot sm" data-act="confirm-del-party" data-code="${esc(p.code)}" ${m.busy ? "disabled" : ""}>${m.busy === p.code ? "Deleting…" : "Delete"}</button>`
           : `${S.party && p.code === S.party.code ? `<span class="tag blue">Here</span>` : `<button class="btn ghost sm" data-act="switch-to-party" data-code="${esc(p.code)}">Switch</button>`}
              ${p.mine ? `<button class="chip-b danger-t" data-act="ask-del-party" data-code="${esc(p.code)}" aria-label="Delete ${esc(p.name || p.code)}">Delete</button>` : ""}
              ${(!S.party || p.code !== S.party.code) && !p.mine ? `<button class="chip-b" data-act="leave-party" data-code="${esc(p.code)}" aria-label="Remove ${esc(p.name || p.code)}">Remove</button>` : ""}`}
-      </div>`).join("")}</div>` : '<div class="empty-state"><b>Just this one so far</b></div>'}
+      </div>`).join("")}</div>` : '<div class="empty-state"><b>You\'re only in this party</b></div>'}
       <button class="btn ghost wide" style="margin-top:14px" data-act="switch-party">Join or create another party</button>`);
   }
   if (m.type === "install") {
@@ -3455,22 +3596,23 @@ function renderModal() {
   }
   if (m.type === "welcome") {
     return sheetWrap("How this party works", `<ol class="rules">
-        <li><b>Post plays for points.</b> Every play needs a photo or short clip as proof.</li>
-        <li><b>The board locks every Monday.</b> Climb it all week — the clock is on your home screen.</li>
-        <li><b>Last place owes a penalty</b> the whole party nominates and votes on.</li>
-        <li><b>The party creator can void</b> any play that looks faked.</li>
+        <li><b>Post tasks for points.</b> Each post needs a photo or short video as proof.</li>
+        <li><b>Standings reset every Monday.</b> The countdown is on your home screen.</li>
+        <li><b>Whoever is in last place does a penalty</b> that the group nominates and votes on.</li>
+        <li><b>The party creator can void</b> any post that looks fake.</li>
       </ol>
-      <button class="btn wide" data-act="dismiss-welcome">Let's play</button>`, { lock: true, noClose: true });
+      <button class="btn wide" data-act="dismiss-welcome">Got it</button>`, { lock: true, noClose: true });
   }
   if (m.type === "punish-gen") {
     const list = S.punGen.items || [];
     const err = S.punGen.status === "error" ? aiErrorCopy(S.punGen.error, "penalties") : null;
     return sheetWrap("Generate penalties", `
       <label class="field"><span class="lbl">How harsh or embarrassing should they be?</span>
-        <textarea id="pg-severity" rows="2" maxlength="200" placeholder="e.g. Embarrassing but harmless — nothing that costs real money or is genuinely mean">${esc(S.punGen.severity || "")}</textarea></label>
-      ${S.punGen.status === "loading" ? `<div class="empty-state"><b>Thinking…</b></div>` : ""}
+        <textarea id="pg-severity" rows="2" maxlength="200" placeholder="e.g. Mildly embarrassing, nothing that costs money">${esc(S.punGen.severity || "")}</textarea></label>
+      ${S.punGen.status === "loading" ? `<div class="empty-state"><b>Writing penalties…</b></div>` : ""}
       ${err ? `<div class="alert hot">${ico("alert")}<span>${esc(err.text)}</span></div>` : ""}
-      ${list.length ? `<p class="hint">${list.length} penalt${list.length === 1 ? "y" : "ies"}. Edit anything before saving.</p>
+      ${list.length && S.punGen.status === "done" && S.punGen.source === "basic" ? `<div class="alert note">${ico("alert")}<span>The AI couldn't be reached, so these are basic suggestions. Edit them or write your own.</span></div>` : ""}
+      ${list.length ? `<p class="hint">${list.length} penalt${list.length === 1 ? "y" : "ies"}.${S.punGen.status === "done" && S.punGen.source === "ai" ? " Written by AI." : ""} Edit anything before saving.</p>
       <div class="ai-list">
         ${list.map((p, i) => `<div class="ai-row slim" data-i="${i}">
           <input type="text" class="pg-text" value="${esc(p)}" maxlength="160" />
@@ -3479,7 +3621,7 @@ function renderModal() {
       </div>` : ""}
       <div class="btn-row end">
         <button class="btn ghost sm" data-act="pg-generate" ${S.punGen.status === "loading" ? "disabled" : ""}>${list.length ? "Regenerate" : "Generate"}</button>
-        ${list.length ? `<button class="btn ghost sm" data-act="pg-append">Add to pool</button><button class="btn sm" data-act="pg-replace">Replace pool</button>` : ""}
+        ${list.length ? `<button class="btn ghost sm" data-act="pg-append">Add to list</button><button class="btn sm" data-act="pg-replace">Replace list</button>` : ""}
       </div>`);
   }
   if (m.type === "regen") {
@@ -3494,13 +3636,13 @@ function renderModal() {
     return `<div class="scrim" data-act="scrim">
       <div class="sheet printed">
         <div class="receipt"><div class="receipt-in">
-          <h3>Receipts&nbsp;Co.</h3>
-          <div class="rsub">weekly statement · ${weekLabel(m.period)}</div>
+          <h3>Weekly summary</h3>
+          <div class="rsub">${weekLabel(m.period)}</div>
           <div class="perf"></div>
           ${st.byCat.length ? st.byCat.map(([cat, pts]) => `<div class="receipt-line"><span class="lab">${esc(cat.toUpperCase())}</span><span class="amt">${pts} PT</span></div>`).join("") : '<div class="receipt-line"><span class="lab">NOTHING POSTED</span><span class="amt">0 PT</span></div>'}
           <div class="perf"></div>
-          <div class="receipt-line"><span class="lab">PLAYS</span><span class="amt">${st.taskCount}</span></div>
-          <div class="receipt-line"><span class="lab">WITH PHOTO PROOF</span><span class="amt">${st.photoCount}</span></div>
+          <div class="receipt-line"><span class="lab">POSTS</span><span class="amt">${st.taskCount}</span></div>
+          <div class="receipt-line"><span class="lab">WITH PROOF</span><span class="amt">${st.photoCount}</span></div>
           <div class="perf"></div>
           <div class="receipt-total"><span>TOTAL</span><span>${st.total} PT</span></div>
           ${deltaStr ? `<div class="rsub" style="margin-top:4px;color:${st.delta >= 0 ? "#2f7d4a" : "#a33"}">${deltaStr}</div>` : ""}
@@ -3515,14 +3657,14 @@ function renderModal() {
     const since = m.since || 0;
     return sheetWrap("Activity", items.length ? `<div class="act-list">${items.map((it) => {
         const who = S.members[it.who] || { name: it.name || "Someone" };
-        const line = it.k === "react" ? `reacted ${it.emojis.join(" ")} to your play`
+        const line = it.k === "react" ? `reacted ${it.emojis.join(" ")} to your post`
           : `commented: ${esc(it.text.length > 70 ? it.text.slice(0, 70) + "…" : it.text)}`;
         return `<button class="act-row${it.ts > since ? " new" : ""}" data-act="activity-open" data-who="${esc(it.who)}"${it.e ? ` data-id="${it.e.id}"` : ""}>
           ${av(who, 38)}
           <span class="act-text"><b>${esc(firstName(who.name))}</b> ${line} <span class="act-ago">${ago(it.ts)}</span></span>
           ${it.e && it.e.photo ? `<img class="act-thumb" src="${it.e.photo}" alt="" />` : ""}
         </button>`;
-      }).join("")}</div>` : '<div class="empty-state"><b>Nothing yet</b><span>Likes and comments on your plays show up here.</span></div>');
+      }).join("")}</div>` : '<div class="empty-state"><b>Nothing yet</b><span>Likes and comments on your posts show up here.</span></div>');
   }
   if (m.type === "create") {
     const q = S.logQ.toLowerCase().trim();
@@ -3534,7 +3676,7 @@ function renderModal() {
     const filtered = groups.map((g) => ({ cat: g.cat, tasks: g.tasks.filter((x) => !q || x.name.toLowerCase().includes(q) || g.cat.toLowerCase().includes(q)) })).filter((g) => g.tasks.length);
     const cats = ["all", ...groupTasksByCategory(allTasks).map((g) => g.cat)];
     const personal = partyMode() === "personal";
-    return sheetWrap("Pick your play", allTasks.length ? `
+    return sheetWrap("Choose a task", allTasks.length ? `
       <input type="search" id="log-q" placeholder="Search ${allTasks.length} task${allTasks.length === 1 ? "" : "s"}…" value="${esc(S.logQ)}" data-act="log-q" />
       <div class="chips scroll">${cats.map((c) => `<button class="chip-b${cat === c ? " on" : ""}" data-act="log-cat" data-c="${esc(c)}">${c === "all" ? "All" : esc(c)}</button>`).join("")}</div>
       <div class="plays">${filtered.map((g) => `
@@ -3549,13 +3691,13 @@ function renderModal() {
             <span class="odds${capped ? " off" : ""}">${capped ? cappedLabel : "+" + x.points}</span>
           </button>`;
         }).join("")}`).join("") || '<div class="empty-state"><b>Nothing matches that</b></div>'}</div>`
-      : `<div class="empty-state"><b>No tasks yet</b><span>Add something worth doing first.</span>
+      : `<div class="empty-state"><b>No tasks yet</b><span>Add a task first.</span>
           ${partyMode() === "themed" && amOwner && S.sampleAvailable !== false ? `<button class="btn sm" data-act="open-regen">Generate tasks${aiWord()}</button>` : `<button class="btn sm" data-act="goto-party-tasks">Add a task</button>`}</div>`);
   }
   if (m.type === "fill-demo") {
     const busy = !!S.demoBusy;
     return sheetWrap("Fill with demo activity?", `
-      <p class="hint" style="margin-top:0">Adds 11 fake teammates and about five weeks of plays, photos, clips, likes, comments, penalty verdicts and a past season. Your own profile and tasks stay as they are — you become the team captain.</p>
+      <p class="hint" style="margin-top:0">Adds 11 sample teammates and about five weeks of posts, photos, videos, likes, comments, penalty results and a past season. Your own profile and tasks stay as they are, and you become the team captain.</p>
       <div class="alert hot">${ico("alert")}<span>This is written into the real shared party. The only way to take it back out is to delete the party.</span></div>
       <p class="hint fill-status" style="min-height:1.2em">${busy ? esc(S.demoBusy) : ""}</p>
       <button class="btn wide" data-act="confirm-fill-demo" ${busy ? "disabled" : ""}>${busy ? "Working…" : "Add demo activity"}</button>
@@ -3563,7 +3705,7 @@ function renderModal() {
   }
   if (m.type === "delete-account") {
     return sheetWrap("Delete your account?", `
-      <p class="hint" style="margin-top:0">This removes your login, your plays, and your place in every party. It can't be undone. Parties you created have to be deleted first.</p>
+      <p class="hint" style="margin-top:0">This removes your login, your posts, and your place in every party. It can't be undone. Parties you created have to be deleted first.</p>
       <button class="btn hot wide" data-act="confirm-delete-account" ${S.accountBusy ? "disabled" : ""}>${S.accountBusy ? "Deleting…" : "Delete my account"}</button>
       <button class="btn ghost wide" style="margin-top:8px" data-act="close-modal" ${S.accountBusy ? "disabled" : ""}>Cancel</button>`, { lock: !!S.accountBusy, noClose: true });
   }
@@ -3572,7 +3714,7 @@ function renderModal() {
     return sheetWrap("", `<div class="center">
         ${av(me, 64)}
         <h2 class="mid-t">Log out of ${esc(me.name || "this account")}?</h2>
-        <p class="hint">You can log back in from this device any time — your party and plays stay put.</p>
+        <p class="hint">You can log back in from this device at any time. Your party and posts will still be here.</p>
       </div>
       <button class="btn hot wide" data-act="confirm-logout">Log out</button>
       <button class="btn ghost wide" style="margin-top:8px" data-act="close-modal">Cancel</button>`);
@@ -3580,11 +3722,11 @@ function renderModal() {
   if (m.type === "footage") {
     const v = S.punishments[m.period];
     if (!v || !v.winner) return "";
-    return sheetWrap("Penalty footage", `
+    return sheetWrap("Penalty video", `
       <div class="slip-pick pen"><div class="slip-t"><b>${esc(v.winner.text)}</b><span>Pinned to everyone's feed for three days</span></div>${ico("gavel")}</div>
       <div class="cmp-photo">${composerMedia()}</div>
-      <textarea id="log-note" data-act="log-note" rows="2" maxlength="240" placeholder="Say something about it…">${esc(S.draftNote)}</textarea>
-      <button class="btn hot wide" data-act="confirm-footage" data-period="${esc(m.period)}" ${S.draftPhoto && S.draftBusy == null ? "" : "disabled"}>Post to the spotlight</button>`);
+      <textarea id="log-note" data-act="log-note" rows="2" maxlength="240" placeholder="Add a caption…">${esc(S.draftNote)}</textarea>
+      <button class="btn hot wide" data-act="confirm-footage" data-period="${esc(m.period)}" ${S.draftPhoto && S.draftBusy == null ? "" : "disabled"}>Post</button>`);
   }
   if (m.type === "likes") {
     const by = {};
@@ -3595,11 +3737,11 @@ function renderModal() {
   if (m.type !== "log") return "";
   const t = m.task;
   const ready = S.draftPhoto && S.draftBusy == null;
-  return sheetWrap("Your slip", `
-    <div class="slip-pick"><div class="slip-t"><b>${esc(t.name)}</b><span>${esc(t.cat || "Play")}${freqBadge(taskFreq(t)) ? " · " + esc(freqBadge(taskFreq(t))) : ""}</span></div><span class="slip-pts">+${t.points}<small>PTS</small></span></div>
+  return sheetWrap("New post", `
+    <div class="slip-pick"><div class="slip-t"><b>${esc(t.name)}</b><span>${esc(t.cat || "Task")}${freqBadge(taskFreq(t)) ? " · " + esc(freqBadge(taskFreq(t))) : ""}</span></div><span class="slip-pts">+${t.points}<small>PTS</small></span></div>
     <div class="cmp-photo">${composerMedia()}</div>
     <textarea id="log-note" data-act="log-note" rows="2" maxlength="240" placeholder="Write a caption…">${esc(S.draftNote)}</textarea>
-    <button class="btn wide" data-act="confirm-log" ${ready ? "" : "disabled"}>${ready ? "Post play · +" + t.points + " PTS" : "Add proof to post"}</button>`);
+    <button class="btn wide" data-act="confirm-log" ${ready ? "" : "disabled"}>${ready ? "Post · +" + t.points + " pts" : "Add a photo or video to post"}</button>`);
 }
 function renderLightbox() {
   const e = entryLike(S.lightbox);
@@ -3711,9 +3853,9 @@ document.addEventListener("click", async (e) => {
     const existing = (S.party && S.party.customTasks || []).map((t) => t.name);
     const res = await generateTasksWithAI(themeText, existing, count);
     if (res.ok) {
-      S.aiGen = { status: "done", tasks: res.tasks, error: null };
+      S.aiGen = { status: "done", tasks: res.tasks, error: null, source: res.source };
       if (a === "onb-theme-generate") S.onbStep = "review";
-      toast("Tasks generated");
+      toast("Task list ready to review");
     } else {
       S.aiGen = { status: "error", tasks: S.aiGen.tasks || [], error: res.reason };
     }
@@ -3754,11 +3896,11 @@ document.addEventListener("click", async (e) => {
   if (a === "pg-generate") {
     const sevInp = $("#pg-severity");
     const severity = ((sevInp && sevInp.value) || S.punGen.severity || "").trim();
-    if (!severity) return toast("Describe how harsh punishments should be");
+    if (!severity) return toast("Describe how harsh the penalties should be");
     S.punGen = { ...S.punGen, severity, status: "loading" };
     render();
     const res = await generatePunishmentsWithAI(severity, S.party.punishmentPool || []);
-    if (res.ok) S.punGen = { ...S.punGen, status: "done", items: res.punishments, error: null };
+    if (res.ok) S.punGen = { ...S.punGen, status: "done", items: res.punishments, error: null, source: res.source };
     else S.punGen = { ...S.punGen, status: "error", error: res.reason };
     render(); return;
   }
@@ -3773,7 +3915,7 @@ document.addEventListener("click", async (e) => {
     if (!items.length) return toast("Nothing to save");
     S.modal = null;
     await savePartyPatch({ punishmentPool: items });
-    toast("Punishment pool replaced"); return;
+    toast("Penalty list replaced"); return;
   }
   if (a === "pg-append") {
     const items = [...document.querySelectorAll(".pg-text")].map((i) => i.value.trim()).filter(Boolean);
@@ -3783,7 +3925,7 @@ document.addEventListener("click", async (e) => {
     const seen = new Set(existing.map((p) => p.toLowerCase()));
     const merged = [...existing, ...items.filter((p) => !seen.has(p.toLowerCase()))];
     await savePartyPatch({ punishmentPool: merged });
-    toast("Added to punishment pool"); return;
+    toast("Added to the penalty list"); return;
   }
   if (a === "do-join") {
     const code = ($("#f-code").value || "").trim().toUpperCase(), nm = ($("#f-name").value || "").trim();
@@ -3842,7 +3984,7 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "task-capped") {
     const t = (S.party.customTasks || []).find((x) => x.id === d.id);
-    toast(t ? freqWaitMessage(S.pid, t) : "Already logged");
+    toast(t ? freqWaitMessage(S.pid, t) : "Already posted");
     return;
   }
   if (a === "scrim") { if (e.target === el) { S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = ""; render(); } return; }
@@ -3923,7 +4065,7 @@ document.addEventListener("click", async (e) => {
   if (a === "fb-toggle") { const f = S.authForm; f.email = ($("#fb-email").value || "").trim(); f.mode = f.mode === "signup" ? "signin" : "signup"; f.error = ""; renderHostedLogin(); return; }
   if (a === "fb-reset") {
     const f = S.authForm, email = ($("#fb-email").value || "").trim(); f.email = email;
-    if (!email) { f.error = "Type your email above first."; renderHostedLogin(); return; }
+    if (!email) { f.error = "Enter your email above first."; renderHostedLogin(); return; }
     try { await _fb.auth.sendPasswordResetEmail(email); f.error = ""; renderHostedLogin(); toast("Password reset email sent"); } catch (e) { f.error = AUTH_MSG[e.code] || "Couldn't send that email."; renderHostedLogin(); }
     return;
   }
@@ -3973,9 +4115,9 @@ document.addEventListener("click", async (e) => {
     const nameInp = $("#ct-name"), ptsInp = $("#ct-pts"), catInp = $("#ct-cat");
     const name = ((nameInp && nameInp.value) || "").trim();
     if (!name) return toast("Name the task first");
-    toast("Thinking…");
+    toast("Suggesting points…");
     const res = await suggestTaskPoints(name, partyCategories());
-    if (!res.ok) { toast(res.reason === "unavailable" ? "AI suggestions aren't available here" : "Couldn't suggest points — enter your own"); return; }
+    if (!res.ok) { toast(res.reason === "unavailable" ? "AI suggestions aren't available here" : "Couldn't suggest points. Enter your own."); return; }
     if (ptsInp) ptsInp.value = res.points;
     if (catInp && !catInp.value.trim() && res.category) catInp.value = res.category;
     toast(`Suggested ${res.points} pts`);
@@ -4055,7 +4197,7 @@ document.addEventListener("click", async (e) => {
     // record, so rejoining with the same code brings everything back. Surface the code so an
     // accidental click is trivially recoverable, since there's no server-side undo for this.
     forgetParty(code);
-    toast("Left " + code + " — rejoin any time with that code");
+    toast("Left " + code + ". You can rejoin any time with that code");
     if (!S.party || code !== S.party.code) { render(); return; }
     S.modal = null;
     const remaining = myParties();
@@ -4100,33 +4242,33 @@ const DEMO_TASKS = [
   { id: "d_meal", name: "Meal prep", points: 10, cat: "Recovery", freq: { type: "week", limit: 2 }, k: "meal", w: 1 },
 ];
 const DEMO_CAPTIONS = {
-  sprint: ["Hill sprints before sunrise. Legs: gone.", "10 x 40m, all out", "Track was empty, ego was not", "Cutting drills done. Please clap."],
-  throw: ["Hammers and flicks at the park", "Dialed in the backhand huck today", "100 throws, 3 drops, no excuses", "Wind was brutal, hucks were worse"],
-  practice: ["Great energy tonight, zone D is clicking", "Scrimmage got spicy", "New O-line looks scary", "Practice. Pizza after. Obviously."],
-  core: ["Plank gang", "Core day. Send help.", "Twenty minutes of regret", "Abs are a social construct"],
-  gym: ["Leg day, no skipping", "New deadlift PR, don't @ me", "Shoulders for layout season", "Lifting so I can dive harder"],
-  run: ["Long easy miles along the river", "5 miles before work", "Zone 2 and a podcast", "Sunrise run, 7 miles"],
-  stretch: ["Mobility flow, hips finally open", "Foam roller and feelings", "Yoga with the cat", "Recovery day, still counts"],
-  sleep: ["8h 20m. Unbeatable.", "Early night before tournament", "Tracking sleep like it's a sport", "Phone off at 9:30"],
-  film: ["Broke down our zone D from Saturday", "Watching the pros so you don't have to", "Film club: handler resets", "Found three turnovers I caused"],
-  meal: ["Chicken, rice, repeat", "Prepped lunches for the week", "Tournament snacks sorted", "Sunday prep, 10 boxes"],
+  sprint: ["Hill sprints before work", "10 x 40m", "The track was empty this morning", "Cutting drills done"],
+  throw: ["Throwing at the park", "Worked on my backhand", "100 throws, 3 drops", "Too windy to throw well today"],
+  practice: ["Good practice tonight", "Scrimmage went well", "Tried a new O-line", "Practice, then pizza"],
+  core: ["Core workout", "Planks and sit-ups", "20 minutes of core", "Core day"],
+  gym: ["Leg day", "New deadlift PR", "Shoulder workout", "Lifting before practice"],
+  run: ["Long run along the river", "5 miles before work", "Easy pace and a podcast", "7 miles this morning"],
+  stretch: ["Stretching and mobility", "Foam rolling", "Yoga at home", "Recovery day"],
+  sleep: ["8h 20m last night", "Early night before the tournament", "Tracking my sleep", "Phone off at 9:30"],
+  film: ["Went over our zone D from Saturday", "Watched some pro games", "Handler resets film", "Found three turnovers I caused"],
+  meal: ["Chicken and rice for the week", "Prepped lunches for the week", "Tournament snacks sorted", "Sunday prep, 10 boxes"],
 };
-const DEMO_COMMENTS = ["Let's gooo 🔥", "Huck of the day", "Who's picking up Saturday?", "Legs are cooked just looking at this", "Beast mode", "Okay captain energy", "This is why we win", "Same time tomorrow?", "Putting this on the team wall", "Show-off 😤", "Can't believe you did that at 6am", "Respect", "I'll bring the cooler Saturday", "Cleanest form on the team", "Alright I'm getting up now", "Okay that disc flight is illegal", "Who taught you that?? 😳", "See you at 7 sharp", "My hamstrings just filed a complaint", "Adding this to the highlight reel", "Consistency is scary", "Tell me your secret", "Bring snacks Saturday", "Coach would cry", "This is the way", "Not me getting out-worked by Maya again", "Rookie numbers? No. Veteran numbers.", "Sunday long run crew assemble", "Look at that form 👀", "Lock in 🔒"];
+const DEMO_COMMENTS = ["Nice work 👏", "Great job", "Who's playing Saturday?", "That looks like a tough one", "Keep it up", "Nice one, captain", "Same time tomorrow?", "I'll do the same tomorrow", "Good effort", "Can't believe you did that at 6am", "Respect", "I'll bring the cooler Saturday", "Great form", "Okay, I'm getting up now", "Nice throw", "Who taught you that?", "See you at 7", "My legs hurt just looking at this", "Good one for the team page", "You're really consistent", "What's your secret?", "Bring snacks Saturday", "Coach will like this", "Nice and steady", "Maya's ahead of me again", "Good numbers", "Count me in for the Sunday run", "Looks great 🔥", "Keep going"];
 const DEMO_ROSTER = [
-  { key: "wes", name: "Wes Hartley", bio: "Captain. Huck first, ask questions later. 🥏", level: 0.85, seed: 41, color: 6, title: "iron_will" },
-  { key: "maya", name: "Maya Chen", bio: "Handler. Break-side flicks only.", level: 0.97, seed: 12, color: 2, title: "century_club" },
-  { key: "jordan", name: "Jordan Ellis", bio: "Deep D. I will find your disc.", level: 0.8, seed: 87, color: 5 },
+  { key: "wes", name: "Wes Hartley", bio: "Captain. Plays handler and deep.", level: 0.85, seed: 41, color: 6, title: "iron_will" },
+  { key: "maya", name: "Maya Chen", bio: "Handler. Most consistent on the team.", level: 0.97, seed: 12, color: 2, title: "century_club" },
+  { key: "jordan", name: "Jordan Ellis", bio: "Deep defense.", level: 0.8, seed: 87, color: 5 },
   { key: "priya", name: "Priya Nair", bio: "Cutter. Sprint workouts at 6am.", level: 0.92, seed: 23, color: 1 },
-  { key: "marcus", name: "Marcus Bell", bio: "Layouts are free.", level: 0.7, seed: 64, color: 8 },
-  { key: "tess", name: "Tess Moreno", bio: "Mixed squad MVP. Coffee > sleep.", level: 0.76, seed: 9, color: 3 },
+  { key: "marcus", name: "Marcus Bell", bio: "Plays defense. Always diving.", level: 0.7, seed: 64, color: 8 },
+  { key: "tess", name: "Tess Moreno", bio: "Plays mixed. Coffee before every practice.", level: 0.76, seed: 9, color: 3 },
   { key: "diego", name: "Diego Santos", bio: "Here for the cookouts.", level: 0.6, seed: 31, color: 4 },
-  { key: "kenji", name: "Kenji Mori", bio: "Short king, long hucks.", level: 0.66, seed: 76, color: 0 },
-  { key: "aaliyah", name: "Aaliyah Brooks", bio: "Rookie of the year (self-nominated).", level: 0.55, seed: 52, color: 10 },
-  { key: "sam", name: "Sam Kowalski", bio: "Stat keeper. Yes, I counted your drops.", level: 0.42, seed: 18, color: 7 },
-  { key: "lena", name: "Lena Fischer", bio: "Zone defense enjoyer.", level: 0.5, seed: 95, color: 9 },
-  { key: "theo", name: "Theo Park", bio: "Rookie. Please be gentle.", level: 0.22, seed: 60, color: 11 },
+  { key: "kenji", name: "Kenji Mori", bio: "Long throws.", level: 0.66, seed: 76, color: 0 },
+  { key: "aaliyah", name: "Aaliyah Brooks", bio: "Second-year player.", level: 0.55, seed: 52, color: 10 },
+  { key: "sam", name: "Sam Kowalski", bio: "Keeps the stats.", level: 0.42, seed: 18, color: 7 },
+  { key: "lena", name: "Lena Fischer", bio: "Zone defense.", level: 0.5, seed: 95, color: 9 },
+  { key: "theo", name: "Theo Park", bio: "First season.", level: 0.22, seed: 60, color: 11 },
 ];
-const DEMO_PUNISHMENTS = ["Wear the pink pinnie all tournament", "Buy the team post-game pizza", "Sing the national anthem before warmups", "Carry the cooler for a month", "Give a pirate-voice hype speech", "Run a lap in a full mascot costume"];
+const DEMO_PUNISHMENTS = ["Organize the next team dinner", "Set up and take down the cones at every practice for a month", "Give a one-minute speech before warmups", "Carry the equipment bag for a month", "Run the next team warmup", "Film the next scrimmage"];
 
 function demoPhoto(kind, rnd) {
   const cv = document.createElement("canvas"); cv.width = cv.height = 360;
@@ -4204,7 +4346,7 @@ async function loadDemo(opts) {
     const b = S.backend;
     if (into) {
       if (S.party.demoSeeded) { S.demoBusy = ""; return toast("This party already has the demo activity"); }
-      if (estimatedDocCount() > 3800) { S.demoBusy = ""; return toast("This party is too full to add the demo safely"); }
+      if (estimatedDocCount() > 3800) { S.demoBusy = ""; return toast("This party has too many records to add the demo activity"); }
     } else {
       const existing = await b.loadParty(code).catch(() => null);
       if (existing && !existing.deleted) { addAccounts(); rememberParty(code, DEMO_NAME); markWelcomeSeen(code); S.demoBusy = ""; await loginAs("demo_wes"); return; }
@@ -4242,9 +4384,9 @@ async function loadDemo(opts) {
       if (r.level >= 0.5 && !plan.some((p) => p.r === r && p.ts > t0 - 20 * H)) plan.push({ r, t: wpick(), ts: t0 - (2 + rnd() * 16) * H });
     });
     plan.sort((a, b2) => a.ts - b2.ts);
-    step("Filming two clips…");
+    step("Creating sample videos…");
     const clipA = await makeDemoClip("🥏", "#2e7d32", "#aed581");
-    const clipB = await makeDemoClip("🩷", "#ad1457", "#f48fb1");
+    const clipB = await makeDemoClip("🍕", "#ad1457", "#f48fb1");
     const clipC = await makeDemoClip("🏃", "#e65100", "#ffcc80");
     let vidDone = false;
     const entries = plan.map((p, i) => {
@@ -4254,10 +4396,10 @@ async function loadDemo(opts) {
     });
     // maya's newest post is a clip
     if (clipA) { const last = [...entries].reverse().find((x) => x.e.memberId === "demo_maya"); if (last) { last.e.photo = clipA.poster; last.e.video = clipA.video; last.e.note = "Handler reset drill, slowed down"; vidDone = true; } }
-    if (clipC) { const last = [...entries].reverse().find((x) => x.e.memberId === "demo_priya"); if (last) { last.e.photo = clipC.poster; last.e.video = clipC.video; last.e.note = "6am hill repeats, who's in next week?"; } }
+    if (clipC) { const last = [...entries].reverse().find((x) => x.e.memberId === "demo_priya"); if (last) { last.e.photo = clipC.poster; last.e.video = clipC.video; last.e.note = "6am hill repeats. Who's in next week?"; } }
     let n = 0;
     for (let i = 0; i < entries.length; i += 6) {
-      step("Posting plays… " + Math.min(entries.length, i + 6) + "/" + entries.length);
+      step("Adding posts… " + Math.min(entries.length, i + 6) + "/" + entries.length);
       await Promise.all(entries.slice(i, i + 6).map((x) => b.addEntry(code, x.id, x.e)));
     }
 
@@ -4283,7 +4425,7 @@ async function loadDemo(opts) {
     for (let i = 0; i < coms.length; i += 8) { step("Adding comments…"); await Promise.all(coms.slice(i, i + 8).map(([id, d2]) => b.setComments(code, id, d2))); }
 
     // ---- punishments: last week finished (with pinned footage), this week mid-vote ----
-    step("Settling a punishment…");
+    step("Adding penalty results…");
     const wkScore = (wk) => { const m = {}; R.forEach((r) => (m[r.id] = 0)); entries.forEach((x) => { if (x.e.weekKey === wk) m[x.e.memberId] += x.e.points; }); return m; };
     const lastWk = isoWeekKey(new Date(t0 - 7 * DAY)), thisWk = isoWeekKey(new Date(t0));
     const lowOf = (wk) => Object.entries(wkScore(wk)).sort((a, b2) => a[1] - b[1])[0];
@@ -4297,16 +4439,16 @@ async function loadDemo(opts) {
       options.forEach((o) => (results[o.key] = 0));
       voters.forEach((id, i) => { const keys = i % 3 === 0 ? [options[0].key, options[1].key] : [options[0].key]; ballots[id] = keys; keys.forEach((k) => results[k]++); });
       const win = options[0];
-      const footage = clipB ? { by: tid, name: tm.name, note: "Pink pinnie, zero regrets 🩷", photo: clipB.poster, video: clipB.video, ts: t0 - 30 * H }
-        : { by: tid, name: tm.name, note: "Pink pinnie, zero regrets 🩷", photo: demoPhoto("practice", rnd), ts: t0 - 30 * H };
+      const footage = clipB ? { by: tid, name: tm.name, note: "Booked the restaurant for Friday", photo: clipB.poster, video: clipB.video, ts: t0 - 30 * H }
+        : { by: tid, name: tm.name, note: "Booked the restaurant for Friday", photo: demoPhoto("practice", rnd), ts: t0 - 30 * H };
       if (!S.punishments[lastWk]) await b.savePunishment(code, lastWk, { phase: "final", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: pts, nominations: nm, ballots, round: 1, openedBy: WNAME, openedAt: t0 - 6 * DAY,
         options, results, winner: { key: win.key, text: win.text, count: results[win.key] }, decidedBy: WNAME, decidedAt: t0 - 3 * DAY, votingSince: t0 - 5 * DAY, footage });
       const spotId = "pun-" + lastWk;
       await b.setReactions(code, spotId, { "❤️": Object.fromEntries(voters.slice(0, 7).map((id, i) => [id, t0 - 28 * H + i * 600000])), "😂": { [WID]: t0 - 27 * H, demo_maya: t0 - 26 * H }, "🔥": { demo_priya: t0 - 25 * H } });
       await b.setComments(code, spotId, [
-        { id: "sc1", authorId: "demo_maya", authorName: "Maya Chen", text: "The pinnie suits you 😂", ts: t0 - 29 * H },
-        { id: "sc2", authorId: WID, authorName: WNAME, text: "Accountability. Love to see it.", ts: t0 - 28 * H },
-        { id: "sc3", authorId: "demo_jordan", authorName: "Jordan Ellis", text: "Wear it Saturday too", ts: t0 - 26 * H },
+        { id: "sc1", authorId: "demo_maya", authorName: "Maya Chen", text: "Nice job on the dinner plan", ts: t0 - 29 * H },
+        { id: "sc2", authorId: WID, authorName: WNAME, text: "Good job following through", ts: t0 - 28 * H },
+        { id: "sc3", authorId: "demo_jordan", authorName: "Jordan Ellis", text: "Save me a seat", ts: t0 - 26 * H },
       ]);
     }
     {
@@ -4318,8 +4460,8 @@ async function loadDemo(opts) {
       if (!S.punishments[thisWk]) await b.savePunishment(code, thisWk, { phase: "vote", targetId: tid, targetName: tm.name, avatarSeed: tm.seed, avatarColor: tm.color, score: pts, nominations: nm, ballots, round: 1, options, openedBy: "Maya Chen", openedAt: t0 - 5 * H, votingSince: t0 - 2 * H });
     }
 
-    // ---- older verdicts, so Past verdicts and the Hall of Fame have history ----
-    for (const [ago, tid, text, note] of [[2, "demo_sam", DEMO_PUNISHMENTS[2], "Anthem delivered. Off-key and proud."], [3, "demo_aaliyah", DEMO_PUNISHMENTS[3], "Cooler duty: day 1 of 30."], [4, "demo_theo", DEMO_PUNISHMENTS[4], "Arrr. Hydrate or die-drate."]]) {
+    // ---- older results, so Past results and Seasons have history ----
+    for (const [ago, tid, text, note] of [[2, "demo_sam", DEMO_PUNISHMENTS[2], "Speech done. Short and to the point."], [3, "demo_aaliyah", DEMO_PUNISHMENTS[3], "Carrying the bag: day 1 of 30."], [4, "demo_theo", DEMO_PUNISHMENTS[4], "Warmup done. Everyone stretched."]]) {
       const wk = isoWeekKey(new Date(t0 - (ago * 7 + 1) * DAY)), tm = byId[tid], voters = R.filter((r) => r.id !== tid).map((r) => r.id);
       const nm = noms([text, DEMO_PUNISHMENTS[1]], voters.slice(0, 6)), options = optsFrom(nm), ballots = {}, results = {};
       options.forEach((o) => (results[o.key] = 0));
@@ -4330,7 +4472,7 @@ async function loadDemo(opts) {
     }
 
     // ---- archived season ----
-    step("Archiving last season…");
+    step("Adding a past season…");
     const totals = R.map((r) => ({ r, pts: Math.round(r.level * 520 + rnd() * 60) })).sort((a, b2) => b2.pts - a.pts);
     const standings = totals.map((x, i) => ({ memberId: x.r.id, name: x.r.name, avatarSeed: x.r.seed, avatarColor: x.r.color, pts: x.pts, rank: i + 1 }));
     if (!S.seasons || !S.seasons.s1) await b.addSeason(code, "s1", { number: 1, name: "Spring Season", startedAt: t0 - 120 * DAY, endedAt: t0 - 40 * DAY, endedBy: WNAME, standings,
@@ -4339,10 +4481,10 @@ async function loadDemo(opts) {
     markWelcomeSeen(code);
     S.demoBusy = "";
     if (into) { S.modal = null; toast("Demo activity added to " + pname); render(); }
-    else { await loginAs("demo_wes"); toast("Demo team ready — you're Wes"); }
+    else { await loginAs("demo_wes"); toast("Demo team ready. You're Wes"); }
   } catch (err) {
     console.error(err);
-    S.demoBusy = ""; toast("Couldn't build the demo team"); if (S.loggedOut) renderLogin();
+    S.demoBusy = ""; toast("Couldn't create the demo team"); if (S.loggedOut) renderLogin();
   }
 }
 
@@ -4396,7 +4538,7 @@ async function demoBurst() {
     await new Promise((r) => setTimeout(r, 150));
     for (let i = 0; i < 60; i++) { await demoReact(true); if (i % 12 === 0) await new Promise((r) => setTimeout(r, 40)); }
     for (let i = 0; i < 30; i++) await demoComment(true);
-    toast("Added 18 posts, reactions and comments");
+    toast("Added 18 posts with reactions and comments");
   } catch (e) { console.error(e); toast("Couldn't add activity"); }
   S.demoBusy = ""; render();
 }
@@ -4431,14 +4573,21 @@ function firestoreShim(fs) {
   };
 }
 async function loadFirebase() {
-  const base = "https://www.gstatic.com/firebasejs/10.14.1/";
+  const cfg = window.RCPT_FIREBASE, base = "https://www.gstatic.com/firebasejs/10.14.1/";
+  const useAppCheck = !!(cfg.appCheckSiteKey && !cfg.emulator);
   await loadScript(base + "firebase-app-compat.js");
-  await Promise.all([loadScript(base + "firebase-auth-compat.js"), loadScript(base + "firebase-firestore-compat.js")]);
-  firebase.initializeApp(window.RCPT_FIREBASE);
+  await Promise.all([loadScript(base + "firebase-auth-compat.js"), loadScript(base + "firebase-firestore-compat.js"), useAppCheck ? loadScript(base + "firebase-app-check-compat.js") : null]);
+  firebase.initializeApp(cfg);
+  // App Check proves a request comes from this site in a real browser; the AI service requires it
+  let appCheck = null;
+  if (useAppCheck) {
+    try { appCheck = firebase.appCheck(); appCheck.activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(cfg.appCheckSiteKey), true); }
+    catch (e) { appCheck = null; }
+  }
   const auth = firebase.auth(), fs = firebase.firestore();
-  const em = window.RCPT_FIREBASE.emulator;
+  const em = cfg.emulator;
   if (em) { auth.useEmulator("http://127.0.0.1:" + (em.auth || 9099)); fs.useEmulator("127.0.0.1", em.firestore || 8088); }
-  _fb = { auth, fs, db: firestoreShim(fs) };
+  _fb = { auth, fs, db: firestoreShim(fs), appCheck };
 }
 /* Hosted mode only: remove the person's posts and memberships, then their login. */
 async function deleteAccount() {
@@ -4464,7 +4613,7 @@ async function deleteAccount() {
     toast("Your account was deleted");
   } catch (e) {
     S.accountBusy = false; S.modal = null; render();
-    toast(e && e.code === "auth/requires-recent-login" ? "For security, log out, log back in, then try again" : "Couldn't delete your account — try again");
+    toast(e && e.code === "auth/requires-recent-login" ? "For security, log out and back in, then try again" : "Couldn't delete your account. Try again.");
   }
 }
 async function syncMyParties() {
@@ -4529,10 +4678,10 @@ const AUTH_MSG = {
   "auth/invalid-email": "That email address doesn't look right.",
   "auth/missing-password": "Enter your password.",
   "auth/weak-password": "Pick a password with at least 6 characters.",
-  "auth/email-already-in-use": "There's already an account with that email — try logging in.",
+  "auth/email-already-in-use": "There's already an account with that email. Try logging in.",
   "auth/invalid-credential": "Wrong email or password.",
   "auth/wrong-password": "Wrong email or password.",
-  "auth/user-not-found": "No account with that email yet — create one.",
+  "auth/user-not-found": "No account with that email yet. Create one first.",
   "auth/too-many-requests": "Too many tries. Wait a minute and try again.",
   "auth/network-request-failed": "Can't reach the server. Check your connection.",
   "auth/popup-closed-by-user": "",
@@ -4551,11 +4700,11 @@ function renderHostedLogin() {
       <label class="field"><span class="lbl">Email</span><input type="email" id="fb-email" autocomplete="email" value="${esc(f.email)}" placeholder="you@example.com" /></label>
       <label class="field"><span class="lbl">Password</span><input type="password" id="fb-pass" autocomplete="${up ? "new-password" : "current-password"}" placeholder="${up ? "At least 6 characters" : "Your password"}" /></label>
       ${f.error ? `<p class="hint" style="color:var(--hot);margin:0 0 10px">${esc(f.error)}</p>` : ""}
-      <button class="btn wide" data-act="fb-email-submit" ${f.busy ? "disabled" : ""}>${f.busy ? "One sec…" : up ? "Create account" : "Log in"}</button>
+      <button class="btn wide" data-act="fb-email-submit" ${f.busy ? "disabled" : ""}>${f.busy ? "Please wait…" : up ? "Create account" : "Log in"}</button>
       <p class="foot-note" style="margin-top:14px">${up ? "Already have an account?" : "New here?"} <button class="link" data-act="fb-toggle">${up ? "Log in" : "Create an account"}</button>
         ${up ? "" : ` · <button class="link" data-act="fb-reset">Forgot password?</button>`}</p>
     </div>
-    <p class="foot-note">Plays and photos are visible to the people in your party. By continuing you agree to be kind to your teammates. <a href="privacy.html" target="_blank" rel="noopener">Privacy and house rules</a></p>
+    <p class="foot-note">Posts and photos are only visible to people in your party. <a href="privacy.html" target="_blank" rel="noopener">Privacy and house rules</a></p>
   </div>`;
 }
 async function fbSubmitEmail() {
