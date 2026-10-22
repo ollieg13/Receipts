@@ -714,6 +714,8 @@
   .how { margin-top: 24px; font-size: 0.88rem; color: var(--dim); }
   .how ol { padding-left: 20px; margin: 10px 0 0; display: grid; gap: 8px; }
   .how li b { color: var(--ink); }
+  a.set-row { text-decoration: none; }
+  .foot-note a { color: var(--blue); font-weight: 700; }
   .foot-note { text-align: center; margin-top: 18px; font-size: 0.84rem; color: var(--faint); }
   .opt-cards { display: grid; gap: 10px; }
   .opt-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; text-align: left; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); }
@@ -3397,6 +3399,8 @@ function viewYouSettings() {
       <div class="set-row"><span>Live activity<small>Teammates post, like and comment while you watch</small></span>${sw("demolive", S.demoLive)}</div>
       <button class="set-row link" data-act="demo-burst" ${S.demoBusy ? "disabled" : ""}><span>${S.demoBusy === "burst" ? "Adding activity…" : "Add a burst of activity"}<small>18 new plays, ~60 reactions, ~30 comments</small></span>${ico("chevRight", "chev")}</button>
     </div>` : ""}
+    ${HOSTED ? `<div class="set-sec">About</div>
+    <div class="set-list"><a class="set-row link" href="privacy.html" target="_blank" rel="noopener"><span>Privacy and house rules</span>${ico("chevRight", "chev")}</a></div>` : ""}
     <div class="set-sec">Session</div>
     <div class="set-list">
       ${link("Switch account", "open-logout")}
@@ -4551,7 +4555,7 @@ function renderHostedLogin() {
       <p class="foot-note" style="margin-top:14px">${up ? "Already have an account?" : "New here?"} <button class="link" data-act="fb-toggle">${up ? "Log in" : "Create an account"}</button>
         ${up ? "" : ` · <button class="link" data-act="fb-reset">Forgot password?</button>`}</p>
     </div>
-    <p class="foot-note">Plays and photos are visible to the people in your party. By continuing you agree to be kind to your teammates.</p>
+    <p class="foot-note">Plays and photos are visible to the people in your party. By continuing you agree to be kind to your teammates. <a href="privacy.html" target="_blank" rel="noopener">Privacy and house rules</a></p>
   </div>`;
 }
 async function fbSubmitEmail() {

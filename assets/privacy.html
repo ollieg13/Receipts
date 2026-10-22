@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b10">
+<title>Privacy and house rules — Receipts</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<style>
+  :root { --bg: #f1f4f9; --surface: #ffffff; --line: #dce3ee; --ink: #0a1322; --dim: #52627a; --go: #0a8232; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #080b10; --surface: #10151d; --line: #1e2733; --ink: #f2f5f9; --dim: #9aa7ba; --go: #3ddc64; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 20px 64px; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 900; font-stretch: 70%; font-style: italic; text-transform: uppercase; font-size: 1.7rem; line-height: 1; }
+  .brand svg { width: 26px; height: 26px; fill: var(--go); }
+  .brand svg .ln { fill: none; stroke: var(--surface); stroke-width: 1.6; stroke-linecap: round; }
+  h1 { font-weight: 900; font-stretch: 66%; font-style: italic; text-transform: uppercase; font-size: 2.8rem; line-height: 0.95; margin: 28px 0 12px; }
+  h2 { font-weight: 800; font-stretch: 76%; font-style: italic; text-transform: uppercase; font-size: 1.25rem; margin: 30px 0 8px; }
+  p, li { color: var(--dim); }
+  p { margin: 0 0 12px; }
+  ul { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  b, strong { color: var(--ink); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 4px 18px 10px; margin-top: 18px; }
+  .meta { font-size: 0.85rem; margin-top: 32px; }
+  a { color: var(--go); }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5h14v19l-2.4-1.7-2.4 1.7-2.2-1.7-2.2 1.7-2.4-1.7L5 21.5z"/><path class="ln" d="M8.5 8h7M8.5 11.5h7M8.5 15h4.5"/></svg>Receipts</a>
+  <h1>Privacy and house rules</h1>
+  <p>Receipts is a small app for friend groups. You post proof of things you did, climb a weekly leaderboard, and whoever finishes last owes a penalty the group votes on. This page says what the app keeps, who can see it, and how to be a good teammate.</p>
+
+  <div class="card">
+    <h2>What the app keeps</h2>
+    <ul>
+      <li><b>Your account:</b> the email you signed up with, or the email and name from your Google account.</li>
+      <li><b>Your profile:</b> your display name, avatar and an optional bio.</li>
+      <li><b>What you post:</b> photos and short clips, captions, comments, reactions and your scores.</li>
+      <li><b>Your parties:</b> which parties you belong to.</li>
+    </ul>
+
+    <h2>Who can see it</h2>
+    <p>Only people in the same party can see your profile and your posts. Nobody outside the party can read them. The person who runs this site can open the database in Google's Firebase console, so don't post anything you wouldn't show your group.</p>
+
+    <h2>What it doesn't do</h2>
+    <p>No ads, and your information is never sold. The app itself has no analytics or tracking code. Google, which hosts it, keeps ordinary server logs.</p>
+
+    <h2>Where it lives</h2>
+    <p>On Google's Firebase (Cloud Firestore and Authentication), in the United States.</p>
+
+    <h2>Deleting your data</h2>
+    <p>In the app, go to <b>Me → More → Settings → Delete my account</b>. That removes your login, your profile and the plays you posted. Comments or reactions you left on other people's plays can stay until their party is deleted. A party's creator can delete the whole party, and everything in it, from <b>Settings → Delete this party</b>.</p>
+
+    <h2>Who it's for</h2>
+    <p>Receipts is for people 13 and older. If you're under 18, check with a parent or guardian before using it.</p>
+  </div>
+
+  <div class="card">
+    <h2>House rules</h2>
+    <ul>
+      <li><b>Be kind.</b> This is for friends, not for piling on anyone.</li>
+      <li><b>Post your own plays,</b> and don't fake them. A party's creator can void a play that looks faked.</li>
+      <li><b>Keep it clean.</b> Nothing illegal or explicit, and nothing showing someone else without their OK.</li>
+      <li><b>Penalties should be silly, not harmful.</b> Nobody should be put in danger, or made to spend real money, because they came last.</li>
+    </ul>
+  </div>
+
+  <p class="meta">Last updated October 22, 2026. If this page changes in a way that matters, the date changes too.</p>
+</main>
+</body>
+</html>

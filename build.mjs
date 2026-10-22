@@ -44,7 +44,7 @@ if ("serviceWorker" in navigator && !(window.RCPT_FIREBASE && window.RCPT_FIREBA
 `;
 writeFileSync("site/index.html", head + src + tail);
 writeFileSync("site/firebase-config.js", "window.RCPT_FIREBASE = " + JSON.stringify(config, null, 2) + ";\n");
-for (const f of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "apple-touch-icon.png"]) {
+for (const f of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "privacy.html"]) {
   if (existsSync("assets/" + f)) copyFileSync("assets/" + f, "site/" + f);
 }
 console.log("Built site/ " + (emulator ? "(emulator mode)" : "for project " + config.projectId));
