@@ -1,27 +1,78 @@
 // Builds ./site (what gets deployed) from the single-file app.
-//   node build.mjs              -> uses firebase-config.json (your real project)
-//   node build.mjs --emulator   -> points the app at the local Firebase emulators
+//   node build.mjs                       -> uses firebase-config.json (your real project)
+//   node build.mjs --emulator            -> points the app at the local Firebase emulators
+//   node build.mjs --out some/dir        -> writes somewhere other than ./site (used by the tests)
+//   node build.mjs --config some.json    -> reads the project config from another file
+//
+// The app file is one HTML fragment: <title>, <meta>, a <style>, two <div>s and a <script>. The site gets a proper page
+// around it, with the style and the script as separate files, so the page can forbid inline scripts altogether
+// (Content-Security-Policy). The same single file still works on its own, e.g. as a claude.ai artifact.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const emulator = process.argv.includes("--emulator");
+const outArg = process.argv.indexOf("--out");
+const OUT = outArg > 0 ? process.argv[outArg + 1] : "site";
+
+const cfgArg = process.argv.indexOf("--config");
+const CONFIG = cfgArg > 0 ? process.argv[cfgArg + 1] : "firebase-config.json";
 let config;
 if (emulator) {
   config = { apiKey: "demo-key", authDomain: "demo-receipts.firebaseapp.com", projectId: "demo-receipts", appId: "demo-app", emulator: { auth: 9099, firestore: 8088 } };
 } else {
-  if (!existsSync("firebase-config.json")) {
-    console.error("\nMissing firebase-config.json — create it from the Firebase console (see SETUP.md, step 4).\n");
+  if (!existsSync(CONFIG)) {
+    console.error(`\nMissing ${CONFIG} — create it from the Firebase console (see SETUP.md, step 4).\n`);
     process.exit(1);
   }
-  config = JSON.parse(readFileSync("firebase-config.json", "utf8"));
+  config = JSON.parse(readFileSync(CONFIG, "utf8"));
 }
 
-mkdirSync("site", { recursive: true });
 const src = readFileSync("podium-or-penalty.html", "utf8");
-const head = `<!doctype html>
+const grab = (re, what) => { const m = re.exec(src); if (!m) { console.error("podium-or-penalty.html changed shape: can't find " + what); process.exit(1); } return m; };
+const title = grab(/<title>([^<]*)<\/title>/, "<title>")[1];
+const description = grab(/<meta name="description" content="([^"]*)"/, "the description")[1];
+const fontsHref = grab(/<link rel="stylesheet" href="(https:\/\/fonts\.googleapis\.com[^"]*)"/, "the font stylesheet")[1];
+const css = grab(/<style>([\s\S]*?)<\/style>/, "<style>")[1];
+const body = grab(/<\/style>\s*([\s\S]*?)\s*<script>/, "the page markup")[1];
+const js = grab(/<script>([\s\S]*?)<\/script>\s*$/, "<script>")[1];
+if (/<script|<style/i.test(body)) { console.error("unexpected script or style in the page markup"); process.exit(1); }
+
+// What the page may load and talk to. Scripts only from this site and the few Google hosts Firebase needs; no inline scripts.
+const GOOGLE = "https://www.gstatic.com https://apis.google.com https://www.google.com https://www.recaptcha.net";
+const local = emulator ? " http://127.0.0.1:* http://localhost:* ws://127.0.0.1:*" : "";
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' ${GOOGLE}`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://www.gstatic.com https://www.google.com https://www.recaptcha.net",
+  "media-src 'self' blob: data:",
+  `connect-src 'self' https://*.googleapis.com https://www.google.com https://www.recaptcha.net https://www.gstatic.com${local}`,
+  "frame-src 'self' https://www.google.com https://www.recaptcha.net https://accounts.google.com https://*.firebaseapp.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+const privacyCsp = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'none'";
+
+const hash = (s) => createHash("sha256").update(s).digest("hex").slice(0, 10);
+const swRegister = `// Registers the service worker (it keeps the app opening offline and refreshes files whenever there is a connection).
+if ("serviceWorker" in navigator && !(window.RCPT_FIREBASE && window.RCPT_FIREBASE.emulator)) {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+`;
+const page = `<!doctype html>
 <html lang="en">
 <head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080b10">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<title>${title}</title>
+<meta name="description" content="${description}">
+<meta name="theme-color" content="#080b10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f1f4f9" media="(prefers-color-scheme: light)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -29,22 +80,32 @@ const head = `<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="${fontsHref}">
+<link rel="stylesheet" href="app.css?v=${hash(css)}">
 <script src="firebase-config.js"></script>
 </head>
 <body>
-`;
-const tail = `
-<script>
-if ("serviceWorker" in navigator && !(window.RCPT_FIREBASE && window.RCPT_FIREBASE.emulator)) {
-  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
-}
-</script>
+${body}
+<script src="app.js?v=${hash(js)}"></script>
+<script src="sw-register.js"></script>
 </body>
 </html>
 `;
-writeFileSync("site/index.html", head + src + tail);
-writeFileSync("site/firebase-config.js", "window.RCPT_FIREBASE = " + JSON.stringify(config, null, 2) + ";\n");
-for (const f of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "privacy.html"]) {
-  if (existsSync("assets/" + f)) copyFileSync("assets/" + f, "site/" + f);
+
+mkdirSync(OUT, { recursive: true });
+writeFileSync(`${OUT}/index.html`, page);
+writeFileSync(`${OUT}/app.css`, css.replace(/^\n+/, "").replace(/\s+$/, "") + "\n");
+writeFileSync(`${OUT}/app.js`, js.replace(/^\n+/, "").replace(/\s+$/, "") + "\n");
+writeFileSync(`${OUT}/sw-register.js`, swRegister);
+writeFileSync(`${OUT}/firebase-config.js`, "window.RCPT_FIREBASE = " + JSON.stringify(config, null, 2) + ";\n");
+for (const f of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "apple-touch-icon.png"]) {
+  if (existsSync("assets/" + f)) copyFileSync("assets/" + f, `${OUT}/${f}`);
 }
-console.log("Built site/ " + (emulator ? "(emulator mode)" : "for project " + config.projectId));
+// the privacy page is plain HTML; it gets its own, much stricter policy
+const privacy = readFileSync("assets/privacy.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
+writeFileSync(`${OUT}/privacy.html`, privacy);
+const notFound = readFileSync("assets/404.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
+writeFileSync(`${OUT}/404.html`, notFound); // Firebase Hosting serves this for any address that doesn't exist
+console.log(`Built ${OUT}/ ` + (emulator ? "(emulator mode)" : "for project " + config.projectId));

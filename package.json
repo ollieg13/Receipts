@@ -9,7 +9,13 @@
     "dev": "node build.mjs --emulator && firebase emulators:start --project demo-receipts",
     "deploy": "node build.mjs && firebase deploy",
     "build:prompts": "node scripts/build-prompts.mjs",
-    "deploy:ai": "node scripts/build-prompts.mjs && FIREBASE_CLI_EXPERIMENTS=ailogic firebase deploy --only ailogic --config firebase.ai.json"
+    "deploy:ai": "node scripts/build-prompts.mjs && FIREBASE_CLI_EXPERIMENTS=ailogic firebase deploy --only ailogic --config firebase.ai.json",
+    "test": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/logic.test.mjs && node tests/artifact.test.mjs && node tests/rules.test.mjs && node tests/e2e.test.mjs && node tests/safety.test.mjs && node tests/build.test.mjs\"",
+    "test:e2e": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/e2e.test.mjs\"",
+    "test:safety": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/safety.test.mjs\"",
+    "test:logic": "node tests/logic.test.mjs",
+    "test:build": "node tests/build.test.mjs",
+    "test:artifact": "node tests/artifact.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

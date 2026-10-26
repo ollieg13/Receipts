@@ -10,4 +10,5 @@ reactions and comments. Points are the only currency; there is no shop.
 - `SETUP.md` — how to put it online (Firebase), including the AI suggestions.
 - `firestore.rules` + `tests/rules.test.mjs` — the database security rules and their tests.
 - `build.mjs` — builds the deployable `site/`.
+- `tests/` — `npm test` runs the logic, security-rule, multi-person, hostile-data, claude.ai-mode and build checks.
 - `prompts-src/` + `scripts/build-prompts.mjs` — the prompt templates for AI task and penalty suggestions.

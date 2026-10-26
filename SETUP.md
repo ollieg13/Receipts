@@ -2,7 +2,8 @@
 
 **Live now:** <https://receipts-crew.web.app> — Firebase project `receipts-crew-88047`, Hosting site `receipts-crew`.
 
-The app is one file (`podium-or-penalty.html`). `node build.mjs` turns it into a deployable site in `site/`.
+The app is one file (`podium-or-penalty.html`). `node build.mjs` turns it into a deployable site in `site/`: a proper page,
+the style and the script as separate files (so the page can forbid inline scripts), and the privacy and not-found pages.
 It runs on **Firebase** (Google's free-to-start backend): sign-in, a live database, and hosting.
 
 ## Using it
@@ -59,16 +60,23 @@ would go away with the account) and Node. Everything runs from this folder.
 
 ## Testing locally (no cloud, no account)
 ```bash
-npm run test:rules   # 43 checks of the security rules against a local emulator
+npm test             # everything below, in one go (needs Java for the Firestore emulator)
+npm run test:logic   # scores, ranks, weeks, streaks, limits, votes, the built-in suggestions
+npm run test:rules   # the security rules, one allowed and one refused case per rule
+npm run test:e2e     # several people using the real app code at once, through the real rules
+npm run test:safety  # hostile or broken data in the database: every screen still draws, nothing becomes markup
+npm run test:artifact# the same app on claude.ai's plain document database
+npm run test:build   # what `node build.mjs` produces: no inline scripts, strict policy, files that run
 npm run dev          # full local copy at http://127.0.0.1:5000 (sign-in + database emulated)
 ```
-After `npm run dev`, rebuild with `node build.mjs --emulator`; browsers cache the page, so reload with `/?v=2`.
+After `npm run dev`, rebuild with `node build.mjs --emulator` and reload with `/?v=2` (browsers cache the page).
 (`npm run deploy` always rebuilds for the real project first.)
 
 ## What it costs
 Firebase's free plan (Spark) includes 1 GB of data, 50,000 database reads and 20,000 writes per day, and free
-hosting. The AI suggestions use Gemini's free tier, which has per-minute limits but no charge. Every time someone opens a party the app loads that party's posts, so a busy group opening the app many
-times a day can use up the daily reads. If you hit that, switching the project to the pay-as-you-go plan
+hosting. The AI suggestions use Gemini's free tier, which has per-minute limits but no charge.
+Every time someone opens a party the app loads that party's posts, so a busy group opening the app many times a day can use up
+the daily reads. If you hit that, switching the project to the pay-as-you-go plan
 (Blaze) costs cents at friend-group scale. Photos and clips are stored inside the database, so they count toward
 the 1 GB.
 
@@ -98,10 +106,38 @@ To turn it on for a new project:
 
 The task descriptions people type are sent to Google's Gemini; `assets/privacy.html` says so.
 
+## Security settings
+What the code itself enforces (and `npm test` checks):
+
+- **Database rules** (`firestore.rules`): only members read a party; a member can only write as themselves (their own profile,
+  posts, reactions, ballots and nominations); the shared task and penalty lists are open to every member; everything else about
+  a party (its name, deleting it, voiding posts, seasons) is the creator's. Every document has a fixed shape and size limit, so
+  nothing but what the app itself writes can be stored. Only a demo party's creator can backdate things.
+- **The page** is served with a Content-Security-Policy that allows scripts only from this site and the Google hosts Firebase
+  needs, plus `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Permissions-Policy` headers (`firebase.json`).
+  Everything read back from the database is also checked before a screen uses it.
+- **The AI service** only runs the server-side prompt templates, and requires App Check.
+
+Settings on the Firebase project itself (one-time; the first two are not part of a deploy):
+
+- **Password length.** The sign-up form asks for 8+ characters. To require it on the server too: Firebase console →
+  Authentication → Settings → Password policy → set the minimum length to 8 and enforce it.
+- **Delete protection** so the database can't be removed by accident:
+  `npx firebase firestore:databases:update "(default)" --delete-protection ENABLED --project <project-id>`
+- **App Check for the database and sign-in.** It's enforced for the AI service. To also enforce it for Firestore and
+  Authentication: in the console open App Check, watch the "verified requests" numbers for a few days of normal use, then switch
+  enforcement on. That stops scripts that aren't a real browser from using up the free daily limits.
+- Already on: email addresses are protected against guessing, and the web API key in `firebase-config.js` (which is meant to be
+  public) is restricted by API, so it can't be used to call Gemini directly.
+
 ## Known limits / next steps before a big public launch
-- **Moderation:** only a party's creator can void a post. There's no report/block button yet.
+- **Moderation:** only a party's creator can void a post. There's no report or ban button: anyone who knows
+  a party's code can rejoin it, so a member who has to be kept out means moving everyone to a new party.
+- **Leaving a party** only hides it from your list. You stay a member (your posts stay too) and can rejoin with the code.
+  Deleting your account removes your posts from every party you're in or have left.
+- **Weeks** begin on Monday in each person's own time zone (a post counts for the week it was made in on the poster's clock).
 - **Privacy/legal:** a plain-language privacy and house-rules page ships at `/privacy.html` (`assets/privacy.html`). Read it and make it yours — it isn't legal advice, and it has no contact address yet. Take extra care if friends under 18 will use it.
 - **Party codes** are 5 characters — fine for friend groups; a longer code or join-approval step is safer if codes get shared widely.
 - **AI limits:** Gemini's free tier allows only a few requests per minute. A busy group may see the basic fallback list now and then.
 - **Scale:** the app downloads a whole party's posts when opened. Fine for hundreds of posts; thousands will need paging.
-- **No email verification or password rules** beyond Firebase's defaults (6+ characters).
+- **No email verification.** Anyone can sign up with any email address. The sign-up form asks for 8+ characters; the server accepts 6+ until you switch on the password policy above.

@@ -23,10 +23,10 @@
     --line-2: #2c384a;
     --ink: #f2f5f9;
     --dim: #9aa7ba;
-    --faint: #7a889e;
+    --faint: #8592a6;
     --go: #3ddc64; --go-ink: #03130a;
     --blue: #4a9bff; --blue-ink: #02101f;
-    --hot: #ff4d5e; --hot-ink: #ffffff;
+    --hot: #ff5464; --hot-ink: #1c0407;
     --gold: #ffc445;
     --violet: #a98bff;
     --gold-fill: #ffc445; --silver-fill: #b8c4d4; --bronze-fill: #d98f5a; --medal-ink: #1a1205;
@@ -45,19 +45,20 @@
     --line: #dce3ee;
     --line-2: #c9d3e1;
     --ink: #0a1322;
-    --dim: #52627a;
-    --faint: #66768e;
-    --go: #0a8232; --go-ink: #ffffff;
-    --blue: #0b63e5; --blue-ink: #ffffff;
-    --hot: #d6213a; --hot-ink: #ffffff;
-    --gold: #9a6200;
-    --violet: #6b4fd6;
+    --dim: #46566e;
+    --faint: #58657a;
+    --go: #09752d; --go-ink: #ffffff;
+    --blue: #0a5eda; --blue-ink: #ffffff;
+    --hot: #c51e35; --hot-ink: #ffffff;
+    --gold: #8e5a00;
+    --violet: #694dd2;
     --outer: #e3e9f2;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
   html { background: var(--outer); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 400 14px/1.4 var(--font); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 400 14px/1.4 var(--font); -webkit-font-smoothing: antialiased; overflow-x: hidden; overflow-wrap: anywhere; } /* a very long name wraps instead of widening the page */
+  .pf-id, .post-who, .lb-who, .acct-t, .opt-tx, .fx, .badge-t, .slip-t { min-width: 0; }
   h1, h2, h3, h4 { margin: 0; font-weight: 800; font-stretch: var(--st-c); font-style: italic; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.05; }
   p { margin: 0; }
   button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -103,10 +104,10 @@
 
   /* ---- small parts: tags, rank badges, movement, meters ---- */
   .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 0.64rem; font-weight: 800; font-stretch: 86%; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--dim); white-space: nowrap; }
-  .tag.go { color: var(--go); border-color: color-mix(in srgb, var(--go) 45%, var(--line)); background: color-mix(in srgb, var(--go) 10%, transparent); }
-  .tag.blue { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); background: color-mix(in srgb, var(--blue) 10%, transparent); }
-  .tag.hot { color: var(--hot); border-color: color-mix(in srgb, var(--hot) 45%, var(--line)); background: color-mix(in srgb, var(--hot) 10%, transparent); }
-  .tag.gold { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+  .tag.go { color: color-mix(in srgb, var(--go) 80%, var(--ink)); border-color: color-mix(in srgb, var(--go) 45%, var(--line)); background: color-mix(in srgb, var(--go) 10%, transparent); }
+  .tag.blue { color: color-mix(in srgb, var(--blue) 80%, var(--ink)); border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); background: color-mix(in srgb, var(--blue) 10%, transparent); }
+  .tag.hot { color: color-mix(in srgb, var(--hot) 80%, var(--ink)); border-color: color-mix(in srgb, var(--hot) 45%, var(--line)); background: color-mix(in srgb, var(--hot) 10%, transparent); }
+  .tag.gold { color: color-mix(in srgb, var(--gold) 80%, var(--ink)); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); background: color-mix(in srgb, var(--gold) 10%, transparent); }
   .rk { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 8px; background: var(--raised-2); color: var(--dim); font-weight: 900; font-stretch: var(--st-c); font-style: italic; font-size: 0.95rem; line-height: 1; flex: none; }
   .rk.r1 { background: var(--gold-fill); color: var(--medal-ink); }
   .rk.r2 { background: var(--silver-fill); color: var(--medal-ink); }
@@ -138,7 +139,7 @@
   .icon-btn .i { width: 22px; height: 22px; }
   .icon-btn.sm { width: 32px; height: 32px; background: var(--raised); }
   .icon-btn.sm .i { width: 16px; height: 16px; }
-  .badge-n { position: absolute; top: 3px; right: 1px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--hot); color: #fff; font-size: 0.66rem; font-weight: 800; display: grid; place-items: center; border: 2px solid var(--bg); }
+  .badge-n { position: absolute; top: 3px; right: 1px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--hot); color: var(--hot-ink); font-size: 0.66rem; font-weight: 800; display: grid; place-items: center; border: 2px solid var(--bg); }
   input[type=text], input[type=number], input[type=search], input[type=email], input[type=password], select, textarea {
     font: 400 16px/1.3 var(--font); background: var(--raised); color: var(--ink); border: 1px solid var(--line-2); border-radius: 10px; padding: 12px 14px; width: 100%; min-width: 0;
   }
@@ -220,7 +221,7 @@
   @media (max-width: 430px) { .app-shell { border-left: none; border-right: none; } }
   .top { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
   .top-in { height: 52px; padding: 0 10px 0 16px; display: flex; align-items: center; gap: 10px; }
-  .wordmark { display: inline-flex; align-items: center; gap: 7px; font-size: 1.5rem; line-height: 1; }
+  .wordmark { display: inline-flex; align-items: center; gap: 7px; font-size: 1.5rem; line-height: 1; white-space: nowrap; flex: none; }
   .wordmark b { font-weight: 900; font-stretch: 70%; font-style: italic; text-transform: uppercase; letter-spacing: 0.01em; }
   .wordmark .logo { width: 24px; height: 24px; }
   .party-pill { display: inline-flex; align-items: center; gap: 4px; max-width: 46%; background: var(--raised); border: 1px solid var(--line); color: var(--dim); font-size: 0.74rem; font-weight: 700; padding: 5px 8px 5px 11px; border-radius: 999px; }
@@ -238,7 +239,7 @@
     background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
   .dock-btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 2px; background: none; border: none; color: var(--faint); }
   .dock-btn .i { width: 23px; height: 23px; }
-  .dock-l { font-size: 0.62rem; font-weight: 800; font-stretch: 86%; text-transform: uppercase; letter-spacing: 0.08em; }
+  .dock-l { white-space: nowrap; font-size: 0.62rem; font-weight: 800; font-stretch: 86%; text-transform: uppercase; letter-spacing: 0.08em; }
   .dock-btn[aria-current="true"] { color: var(--ink); }
   .dock-btn[aria-current="true"]::before { content: ""; position: absolute; top: -7px; left: 50%; width: 24px; height: 3px; margin-left: -12px; border-radius: 0 0 3px 3px; background: var(--go); }
   .dock-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 2px solid transparent; }
@@ -275,11 +276,11 @@
   .hero-line { font-size: 0.84rem; color: var(--dim); margin-top: 4px; line-height: 1.35; }
   .hero-line b { color: var(--ink); }
   .scorecard .meter { margin: 2px 16px 0; height: 6px; }
-  .hero-foot { display: flex; align-items: center; gap: 14px; padding: 11px 16px 13px; font-size: 0.76rem; color: var(--dim); }
+  .hero-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 11px 16px 13px; font-size: 0.76rem; color: var(--dim); }
   .hero-foot b { color: var(--ink); }
   .hero-foot > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .hero-foot .i.fill { color: #ff8a3d; }
-  .hero-foot .link { margin-left: auto; }
+  .hero-foot .link { margin-left: auto; white-space: nowrap; }
 
   .strip { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px 6px; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 16px; }
   .strip::-webkit-scrollbar { display: none; }
@@ -291,7 +292,7 @@
   .pchip-av .rk { position: absolute; right: -9px; bottom: -4px; min-width: 20px; height: 20px; font-size: 0.78rem; border: 2px solid var(--surface); border-radius: 7px; padding: 0 4px; box-sizing: content-box; }
   .pchip-n { font-size: 0.74rem; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
   .pchip-s { font-weight: 900; font-stretch: var(--st-c); font-style: italic; font-size: 1.15rem; line-height: 1; }
-  .pchip-flag { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 0.54rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: var(--hot); color: #fff; padding: 2px 6px; border-radius: 5px; white-space: nowrap; }
+  .pchip-flag { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 0.54rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: var(--hot); color: var(--hot-ink); padding: 2px 6px; border-radius: 5px; white-space: nowrap; }
 
   .notices { display: grid; gap: 8px; padding: 10px 16px 0; }
   .notice { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-2); font-size: 0.86rem; }
@@ -456,7 +457,7 @@
   .steps li span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 0.7rem; background: var(--raised-2); color: var(--dim); }
   .steps li span .i { width: 12px; height: 12px; stroke-width: 3; }
   .steps li.on { color: var(--ink); }
-  .steps li.on span { background: var(--hot); color: #fff; }
+  .steps li.on span { background: var(--hot); color: var(--hot-ink); }
   .steps li.done { color: var(--dim); }
   .steps li.done span { background: var(--go); color: var(--go-ink); }
   .steps li.done + li::before, .steps li.on + li::before { background: var(--line-2); }
@@ -538,7 +539,7 @@
   .grid3 img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .grid3 .vid-chip { top: 6px; right: 6px; }
   .grid3 .vid-chip .i { width: 18px; height: 18px; }
-  .spot-chip { position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--hot); color: #fff; display: grid; place-items: center; }
+  .spot-chip { position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--hot); color: var(--hot-ink); display: grid; place-items: center; }
   .spot-chip .i { width: 13px; height: 13px; }
   .menu { margin: 8px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
   .menu-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 15px 14px; background: none; border: none; border-bottom: 1px solid var(--line); text-align: left; font-weight: 700; font-size: 0.95rem; }
@@ -582,7 +583,9 @@
   .badge-t { display: grid; flex: 1; min-width: 0; }
   .badge-t b { font-size: 0.92rem; }
   .badge-t small { font-size: 0.76rem; color: var(--faint); }
-  .badge.locked { opacity: 0.45; }
+  .badge.locked { border-style: dashed; background: transparent; }
+  .badge.locked > .i { opacity: 0.4; }
+  .badge.locked .badge-t b { color: var(--dim); }
   .badge .lk { width: 16px; height: 16px; color: var(--faint); }
 
   .set-sec { margin: 22px 0 8px; font-size: 0.66rem; font-weight: 800; font-stretch: 88%; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
@@ -609,6 +612,7 @@
      ===================================================================== */
   .scrim { position: fixed; top: 0; bottom: 0; left: 50%; width: min(100%, var(--app-w)); transform: translateX(-50%); z-index: 60; background: rgba(2, 4, 8, 0.7); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); display: flex; align-items: flex-end; justify-content: center; animation: fade 0.2s ease both; }
   @keyframes fade { from { opacity: 0; } }
+  .sheet:focus, .lightbox:focus { outline: none; }
   .sheet { width: 100%; max-height: 92vh; display: flex; animation: rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
   @keyframes rise { from { transform: translateY(60px); opacity: 0; } }
   .sheet-card { width: 100%; max-height: 92vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--line-2); border-bottom: none; border-radius: 22px 22px 0 0; padding: 8px 18px calc(20px + env(safe-area-inset-bottom)); }
@@ -705,7 +709,7 @@
   .sample-row:last-child { border-bottom: none; }
   .sample-row b { font-size: 0.9rem; }
   .sample-row em { font-style: italic; font-weight: 900; font-stretch: 66%; font-size: 1.3rem; text-align: right; }
-  .sample-row u { text-decoration: none; font-size: 0.56rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: var(--hot); color: #fff; padding: 2px 6px; border-radius: 5px; }
+  .sample-row u { text-decoration: none; font-size: 0.56rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: var(--hot); color: var(--hot-ink); padding: 2px 6px; border-radius: 5px; }
   .sample-row.me { background: color-mix(in srgb, var(--blue) 9%, transparent); }
   .sample-row.hot { background: color-mix(in srgb, var(--hot) 9%, transparent); }
   .sample-row:not(:has(u)) { grid-template-columns: 30px 56px 1fr 44px; }
@@ -752,6 +756,7 @@
   .ai-add input { padding: 10px 10px; font-size: 14px; }
 
   @media (max-width: 380px) {
+    .dock-l { font-size: 0.56rem; letter-spacing: 0.04em; }
     .hero h1 { font-size: 3.5rem; }
     .party-pill { max-width: 38%; }
     .hero-rank b { font-size: 3rem; }
@@ -895,15 +900,16 @@ function isoWeekKey(dt) {
   const wk = Math.ceil(((d - yStart) / 86400000 + 1) / 7);
   return d.getUTCFullYear() + "-W" + String(wk).padStart(2, "0");
 }
-const THIS_WEEK = isoWeekKey(new Date());
+let THIS_WEEK = isoWeekKey(new Date());
 function weekLabel(key) {
   if (key === "overall") return "All time";
   const m = /^(\d{4})-W(\d{2})$/.exec(key);
   if (!m) return key;
-  const simple = new Date(Date.UTC(+m[1], 0, 1 + (+m[2] - 1) * 7));
-  const monday = new Date(simple);
-  monday.setUTCDate(simple.getUTCDate() - ((simple.getUTCDay() + 6) % 7));
-  const lbl = "Week of " + monday.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  // ISO weeks start on Monday and week 1 is the one that contains January 4th
+  const jan4 = new Date(Date.UTC(+m[1], 0, 4));
+  const monday = new Date(jan4);
+  monday.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7) + (+m[2] - 1) * 7);
+  const lbl = "Week of " + monday.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
   return key === THIS_WEEK ? "This week" : lbl;
 }
 const dayKey = (ts) => { const d = new Date(ts); return d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate(); };
@@ -954,8 +960,8 @@ function avatarSVG(seed, colorIdx, size) {
     g += `<path d="M50 23 L75 66 L25 66 Z" fill="none" stroke="${c}" stroke-width="4.5" stroke-linejoin="round"/><path d="M50 40 L63 63 L37 63 Z" fill="${c}"/>`;
   }
   return `<svg class="av" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-hidden="true">
-    <defs><radialGradient id="avg${seed}_${ci}" cx="35%" cy="30%"><stop offset="0" stop-color="${c}" stop-opacity="0.22"/><stop offset="1" stop-color="${c}" stop-opacity="0.05"/></radialGradient></defs>
-    <circle cx="50" cy="50" r="48" fill="url(#avg${seed}_${ci})"/>
+    <defs><radialGradient id="avg${seed >>> 0}_${ci}" cx="35%" cy="30%"><stop offset="0" stop-color="${c}" stop-opacity="0.22"/><stop offset="1" stop-color="${c}" stop-opacity="0.05"/></radialGradient></defs>
+    <circle cx="50" cy="50" r="48" fill="url(#avg${seed >>> 0}_${ci})"/>
     <circle class="ring0" cx="50" cy="50" r="48" fill="none" stroke="${c}" stroke-opacity="0.5" stroke-width="${big ? 1.6 : 2}" ${big ? 'stroke-dasharray="80 26"' : ""}/>
     <g transform="rotate(${spin} 50 50)">${g}</g>
   </svg>`;
@@ -973,16 +979,184 @@ function titleLine(obj) {
   return a ? `<span class="ptitle tier-${a.tier}">${esc(a.name)}</span>` : "";
 }
 
+/* ============================ untrusted data ============================ */
+/* Anything that comes back from the database may have been written by a modified copy of the app, so each piece is checked
+   before a screen uses it, and whatever doesn't pass is skipped. The security rules enforce the same limits when data is
+   saved; this is the second line of defence, and it also covers anything saved before those limits existed. */
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const WEEK_KEY = /^\d{4}-W\d{2}$/;
+const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+const num = (v, lo, hi, dflt) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
+const optNum = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const dataUri = (v, kind) => (typeof v === "string" && v.startsWith("data:" + kind + "/") ? v : "");
+const TS_MAX = 8.64e15;
+function cleanMember(id, m) {
+  if (!SAFE_ID.test(id) || !m || typeof m !== "object") return null;
+  const out = { name: str(m.name, 80).trim() || "?", avatarSeed: optNum(m.avatarSeed), avatarColor: optNum(m.avatarColor), joinedAt: num(m.joinedAt, 0, TS_MAX, 0), bio: str(m.bio, 200) };
+  const title = m.equip && typeof m.equip === "object" ? str(m.equip.title, 40) : "";
+  if (title) out.equip = { title };
+  return out;
+}
+function cleanMembers(map) {
+  const out = {};
+  for (const [id, m] of Object.entries(map || {})) { const c = cleanMember(id, m); if (c) out[id] = c; }
+  return out;
+}
+/* tasks and penalties are kept as the very same objects when they're fine (removing one from the list needs an exact match) */
+function validTask(t) {
+  return !!t && typeof t === "object" && SAFE_ID.test(t.id) && typeof t.name === "string" && t.name.trim() !== "" && t.name.length <= 60
+    && typeof t.points === "number" && t.points >= 1 && t.points <= 50 && (t.cat == null || (typeof t.cat === "string" && t.cat.length <= 28))
+    && (t.addedBy == null || SAFE_ID.test(t.addedBy)) && (t.freq == null || sanitizeGeneratedFreq(t.freq) != null);
+}
+function cleanParty(p, code) {
+  if (!p || typeof p !== "object") return null;
+  return {
+    ...p,
+    name: str(p.name, 80) || "Party", code: SAFE_ID.test(p.code) ? p.code : code, ownerId: SAFE_ID.test(p.ownerId) ? p.ownerId : "",
+    mode: p.mode === "themed" ? "themed" : "personal", theme: str(p.theme, 400), createdAt: num(p.createdAt, 0, TS_MAX, 0), themeGenCount: num(p.themeGenCount, 0, 1000, 0),
+    customTasks: (Array.isArray(p.customTasks) ? p.customTasks : []).filter(validTask).slice(0, 150),
+    punishmentPool: (Array.isArray(p.punishmentPool) ? p.punishmentPool : []).filter((x) => typeof x === "string" && x.trim() !== "" && x.length <= 160).slice(0, 60),
+    demo: p.demo === true, demoSeeded: p.demoSeeded === true,
+  };
+}
+function cleanEntry(x) {
+  if (!x || !SAFE_ID.test(x.id) || !SAFE_ID.test(x.memberId) || !WEEK_KEY.test(x.weekKey) || typeof x.ts !== "number" || !Number.isFinite(x.ts)) return null;
+  const out = {
+    id: x.id, memberId: x.memberId, memberName: str(x.memberName, 80) || "?", avatarSeed: optNum(x.avatarSeed), avatarColor: optNum(x.avatarColor),
+    taskId: str(x.taskId, 80), taskName: str(x.taskName, 80), points: Math.round(num(x.points, 0, 100, 0)), category: str(x.category, 40),
+    note: str(x.note, 300), photo: dataUri(x.photo, "image"), weekKey: x.weekKey, ts: x.ts,
+  };
+  const video = dataUri(x.video, "video");
+  if (video) out.video = video;
+  return out;
+}
+function cleanLog(list) { return (list || []).map(cleanEntry).filter(Boolean); }
+function cleanFlags(map) {
+  const out = {};
+  for (const [id, voters] of Object.entries(map || {})) {
+    if (!SAFE_ID.test(id) || !voters || typeof voters !== "object") continue;
+    const v = {};
+    for (const [u, ts] of Object.entries(voters)) if (SAFE_ID.test(u)) v[u] = num(ts, 0, TS_MAX, 0);
+    out[id] = v;
+  }
+  return out;
+}
+function cleanReactions(map) {
+  const out = {};
+  for (const [id, byEmoji] of Object.entries(map || {})) {
+    if (!SAFE_ID.test(id) || !byEmoji || typeof byEmoji !== "object") continue;
+    const r = {};
+    for (const emo of REACTION_EMOJI) {
+      const voters = byEmoji[emo];
+      if (!voters || typeof voters !== "object") continue;
+      for (const [u, ts] of Object.entries(voters)) if (SAFE_ID.test(u)) (r[emo] || (r[emo] = {}))[u] = num(ts, 0, TS_MAX, 0);
+    }
+    out[id] = r;
+  }
+  return out;
+}
+function cleanComments(map) {
+  const out = {};
+  for (const [id, items] of Object.entries(map || {})) {
+    if (!SAFE_ID.test(id) || !Array.isArray(items)) continue;
+    out[id] = items.slice(0, 500).filter((c) => c && typeof c === "object" && SAFE_ID.test(c.authorId) && typeof c.text === "string")
+      .map((c) => ({ id: SAFE_ID.test(c.id) ? c.id : rid(), authorId: c.authorId, authorName: str(c.authorName, 80) || "?", text: str(c.text, 300), ts: num(c.ts, 0, TS_MAX, 0) }));
+  }
+  return out;
+}
+function cleanSeasons(map) {
+  const out = {};
+  for (const [id, s] of Object.entries(map || {})) {
+    if (!SAFE_ID.test(id) || !s || typeof s !== "object") continue;
+    const ch = s.awards && s.awards.champion;
+    out[id] = {
+      number: Math.round(num(s.number, 0, 1e4, 0)), name: str(s.name, 80), startedAt: num(s.startedAt, 0, TS_MAX, 0), endedAt: num(s.endedAt, 0, TS_MAX, 0), endedBy: str(s.endedBy, 80),
+      awards: { champion: ch && typeof ch === "object" ? { memberId: SAFE_ID.test(ch.memberId) ? ch.memberId : "", name: str(ch.name, 80), pts: num(ch.pts, 0, 1e7, 0) } : null },
+    };
+  }
+  return out;
+}
+function cleanPunishment(key, v) {
+  if (!(WEEK_KEY.test(key) || key === "overall") || !v || typeof v !== "object" || !["nominate", "vote", "final"].includes(v.phase)) return null;
+  const byId = (o, f) => { const out = {}; if (o && typeof o === "object") for (const [k, val] of Object.entries(o)) if (SAFE_ID.test(k)) { const r = f(val); if (r != null) out[k] = r; } return out; };
+  const ids = (a) => (Array.isArray(a) ? a.filter((k) => typeof k === "string" && SAFE_ID.test(k)).slice(0, 200) : []);
+  const out = {
+    phase: v.phase, targetId: SAFE_ID.test(v.targetId) ? v.targetId : "", targetName: str(v.targetName, 80), avatarSeed: optNum(v.avatarSeed), avatarColor: optNum(v.avatarColor),
+    score: num(v.score, -1e7, 1e7, 0), round: Math.round(num(v.round, 1, 1000, 1)), runoff: v.runoff === true,
+    openedBy: str(v.openedBy, 80), openedAt: num(v.openedAt, 0, TS_MAX, 0), decidedBy: str(v.decidedBy, 80), decidedAt: num(v.decidedAt, 0, TS_MAX, 0), votingSince: num(v.votingSince, 0, TS_MAX, 0),
+    nominations: byId(v.nominations, (n) => (n && typeof n === "object" && str(n.text, 160).trim() ? { text: str(n.text, 160), source: n.source === "pool" ? "pool" : "custom", ts: num(n.ts, 0, TS_MAX, 0) } : null)),
+    ballots: byId(v.ballots, (b) => (Array.isArray(b) ? ids(b) : null)),
+    results: byId(v.results, (n) => num(n, 0, 1e5, 0)),
+    options: Array.isArray(v.options) ? v.options.slice(0, 60).filter((o) => o && SAFE_ID.test(o.key)).map((o) => ({ key: o.key, text: str(o.text, 160), by: ids(o.by) })) : null,
+    winner: v.winner && typeof v.winner === "object" && SAFE_ID.test(v.winner.key) ? { key: v.winner.key, text: str(v.winner.text, 160), count: num(v.winner.count, 0, 1e5, 0) } : null,
+    footage: null, appeal: null,
+  };
+  const f = v.footage;
+  if (f && typeof f === "object" && SAFE_ID.test(f.by)) {
+    out.footage = { by: f.by, name: str(f.name, 80), note: str(f.note, 300), photo: dataUri(f.photo, "image"), ts: num(f.ts, 0, TS_MAX, 0) };
+    const vid = dataUri(f.video, "video");
+    if (vid) out.footage.video = vid;
+  }
+  if (v.appeal && typeof v.appeal === "object" && str(v.appeal.text, 300).trim()) out.appeal = { text: str(v.appeal.text, 300), by: str(v.appeal.by, 80), ts: num(v.appeal.ts, 0, TS_MAX, 0) };
+  return out;
+}
+function cleanPunishments(map) {
+  const out = {};
+  for (const [k, v] of Object.entries(map || {})) { const c = cleanPunishment(k, v); if (c) out[k] = c; }
+  return out;
+}
+
+/* ---- stored shapes ----
+   reactions/{entryId}   { [uid]: { [emoji]: ts } }   one top-level key per person, so a person can only ever touch their own
+   comments/{entryId}    { items: [ { id, authorId, authorName, text, ts } ] }   only ever appended to
+   The screens read reactions as { [emoji]: { [uid]: ts } }, so these two convert at the edge. The reader also still
+   understands the older emoji-first shape that earlier versions wrote. */
+function reactionsFromStored(doc) {
+  const out = {};
+  for (const [k, v] of Object.entries(doc || {})) {
+    if (!v || typeof v !== "object") continue;
+    if (REACTION_EMOJI.includes(k)) { for (const [u, ts] of Object.entries(v)) (out[k] || (out[k] = {}))[u] = ts; }
+    else for (const [emo, ts] of Object.entries(v)) if (REACTION_EMOJI.includes(emo)) (out[emo] || (out[emo] = {}))[k] = ts;
+  }
+  return out;
+}
+function reactionsToStored(data) {
+  const out = {};
+  for (const [emo, voters] of Object.entries(data || {})) for (const [u, ts] of Object.entries(voters || {})) (out[u] || (out[u] = {}))[emo] = ts;
+  return out;
+}
+
 /* ============================ backends ============================ */
 function makeCloud(db) {
   const P = (c) => "parties/" + c;
+  const read = async (ref) => { const d = await ref.get(); return d.exists ? d.data() : null; };
+  const lost = (what) => (e) => { console.warn("Live updates stopped for " + what, e && e.code); S.syncError = true; render(); };
+  const watch = (c, sub, each, cb) => db.collection(P(c) + "/" + sub).onSnapshot((s) => { const o = {}; s.docs.forEach((x) => each(o, x)); cb(o); }, lost(sub));
   return {
     mode: "cloud",
-    async loadParty(c) { const d = await db.doc(P(c)).get(); return d.exists ? d.data() : null; },
+    async loadParty(c) { return read(db.doc(P(c))); },
     async saveParty(c, data) { await db.doc(P(c)).set(data); },
+    /* Changes to one field, never a rewrite of the whole document, so two people editing at once don't undo each other. */
+    async patchParty(c, patch) { await db.doc(P(c)).update(patch); },
+    async arrayAdd(c, field, item) {
+      const ref = db.doc(P(c));
+      if (ref.arrayUnion) return ref.arrayUnion(field, item);
+      const cur = (await read(ref)) || {};
+      await ref.update({ [field]: [...(cur[field] || []), item] });
+    },
+    async arrayDel(c, field, item) {
+      const ref = db.doc(P(c));
+      if (ref.arrayRemove) return ref.arrayRemove(field, item);
+      const cur = (await read(ref)) || {}, k = JSON.stringify(item);
+      await ref.update({ [field]: (cur[field] || []).filter((x) => JSON.stringify(x) !== k) });
+    },
     async saveMember(c, id, data) { await db.doc(P(c) + "/members/" + id).set(data); },
     async addEntry(c, id, data) { await db.doc(P(c) + "/log/" + id).set(data); },
-    async deleteEntry(c, id) { await db.doc(P(c) + "/log/" + id).delete(); },
+    async deleteEntry(c, id) {
+      // a post's reactions and comments go with it (best effort), then the post itself
+      await Promise.allSettled([db.doc(P(c) + "/comments/" + id).delete(), db.doc(P(c) + "/reactions/" + id).delete()]);
+      await db.doc(P(c) + "/log/" + id).delete();
+    },
     async setFlags(c, entryId, voters) {
       const ref = db.doc(P(c) + "/flags/" + entryId);
       if (!voters || !Object.keys(voters).length) { await ref.delete(); } else { await ref.set({ voters }); }
@@ -990,23 +1164,41 @@ function makeCloud(db) {
     async savePunishment(c, key, data) { await db.doc(P(c) + "/punishments/" + key).set(data); },
     async patchPunishment(c, key, patch) { await db.doc(P(c) + "/punishments/" + key).update(patch); },
     async clearPunishment(c, key) { await db.doc(P(c) + "/punishments/" + key).delete(); },
-    async setReactions(c, entryId, data) {
+    /* One person's reaction: ts to add it, null to take it back. Only that person's own entry changes. */
+    async setReaction(c, entryId, emoji, uid, ts) {
       const ref = db.doc(P(c) + "/reactions/" + entryId);
-      if (!data || !Object.keys(data).length) { await ref.delete(); } else { await ref.set(data); }
+      if (ref.mergeSet) {
+        if (ts == null) await ref.deletePath([uid, emoji]); else await ref.mergeSet({ [uid]: { [emoji]: ts } });
+        return;
+      }
+      const cur = reactionsFromStored(await read(ref));
+      if (ts == null) { if (cur[emoji]) { delete cur[emoji][uid]; if (!Object.keys(cur[emoji]).length) delete cur[emoji]; } } else (cur[emoji] || (cur[emoji] = {}))[uid] = ts;
+      const next = reactionsToStored(cur);
+      if (Object.keys(next).length) await ref.set(next); else await ref.delete();
     },
-    watchReactions(c, cb) { return db.collection(P(c) + "/reactions").onSnapshot((s) => { const o = {}; s.docs.forEach((x) => (o[x.id] = x.data())); cb(o); }, () => {}); },
+    async setReactions(c, entryId, data) {
+      const ref = db.doc(P(c) + "/reactions/" + entryId), next = reactionsToStored(data);
+      if (!Object.keys(next).length) { await ref.delete(); } else { await ref.set(next); }
+    },
+    watchReactions(c, cb) { return watch(c, "reactions", (o, x) => (o[x.id] = reactionsFromStored(x.data())), cb); },
+    async addComment(c, entryId, item) {
+      const ref = db.doc(P(c) + "/comments/" + entryId);
+      if (ref.arrayUnion) return ref.arrayUnion("items", item);
+      const cur = (await read(ref)) || {};
+      await ref.set({ items: [...(cur.items || []), item] });
+    },
     async setComments(c, entryId, items) {
       const ref = db.doc(P(c) + "/comments/" + entryId);
       if (!items || !items.length) { await ref.delete(); } else { await ref.set({ items }); }
     },
-    watchComments(c, cb) { return db.collection(P(c) + "/comments").onSnapshot((s) => { const o = {}; s.docs.forEach((x) => (o[x.id] = (x.data() || {}).items || [])); cb(o); }, () => {}); },
+    watchComments(c, cb) { return watch(c, "comments", (o, x) => (o[x.id] = (x.data() || {}).items || []), cb); },
     async addSeason(c, id, data) { await db.doc(P(c) + "/seasons/" + id).set(data); },
-    watchSeasons(c, cb) { return db.collection(P(c) + "/seasons").onSnapshot((s) => { const o = {}; s.docs.forEach((x) => (o[x.id] = x.data())); cb(o); }, () => {}); },
-    watchParty(c, cb) { return db.doc(P(c)).onSnapshot((d) => { if (d.exists) cb(d.data()); }, () => {}); },
-    watchMembers(c, cb) { return db.collection(P(c) + "/members").onSnapshot((s) => { const o = {}; s.docs.forEach((x) => (o[x.id] = x.data())); cb(o); }, () => {}); },
-    watchLog(c, cb) { return db.collection(P(c) + "/log").orderBy("ts", "desc").onSnapshot((s) => cb(s.docs.map((x) => ({ id: x.id, ...x.data() }))), () => {}); },
-    watchFlags(c, cb) { return db.collection(P(c) + "/flags").onSnapshot((s) => { const o = {}; s.docs.forEach((x) => (o[x.id] = (x.data() || {}).voters || {})); cb(o); }, () => {}); },
-    watchPunishments(c, cb) { return db.collection(P(c) + "/punishments").onSnapshot((s) => { const o = {}; s.docs.forEach((x) => (o[x.id] = x.data())); cb(o); }, () => {}); },
+    watchSeasons(c, cb) { return watch(c, "seasons", (o, x) => (o[x.id] = x.data()), cb); },
+    watchParty(c, cb) { return db.doc(P(c)).onSnapshot((d) => { if (d.exists) cb(d.data()); }, lost("the party")); },
+    watchMembers(c, cb) { return watch(c, "members", (o, x) => (o[x.id] = x.data()), cb); },
+    watchLog(c, cb) { return db.collection(P(c) + "/log").orderBy("ts", "desc").onSnapshot((s) => cb(s.docs.map((x) => ({ id: x.id, ...x.data() }))), lost("the feed")); },
+    watchFlags(c, cb) { return watch(c, "flags", (o, x) => (o[x.id] = (x.data() || {}).voters || {}), cb); },
+    watchPunishments(c, cb) { return watch(c, "punishments", (o, x) => (o[x.id] = x.data()), cb); },
     /* Deleting a document never deletes anything nested under it, so every subcollection has to be
        drained explicitly before the party doc itself goes — in chunks of 25 concurrent deletes
        rather than one unbounded Promise.all, since a long-lived party's log/comments can run into
@@ -1037,9 +1229,16 @@ function makeLocal() {
     mode: "solo",
     async loadParty(c) { return rd("p:" + c); },
     async saveParty(c, data) { wr("p:" + c, data); },
+    async patchParty(c, patch) { const p = rd("p:" + c); if (!p) throw new Error("gone"); wr("p:" + c, { ...p, ...patch }); },
+    async arrayAdd(c, field, item) { const p = rd("p:" + c); if (!p) throw new Error("gone"); wr("p:" + c, { ...p, [field]: [...(p[field] || []), item] }); },
+    async arrayDel(c, field, item) { const p = rd("p:" + c); if (!p) throw new Error("gone"); const k = JSON.stringify(item); wr("p:" + c, { ...p, [field]: (p[field] || []).filter((x) => JSON.stringify(x) !== k) }); },
     async saveMember(c, id, data) { const m = rd("m:" + c) || {}; m[id] = data; wr("m:" + c, m); },
     async addEntry(c, id, data) { const l = rd("l:" + c) || {}; l[id] = data; wr("l:" + c, l); },
-    async deleteEntry(c, id) { const l = rd("l:" + c) || {}; delete l[id]; wr("l:" + c, l); },
+    async deleteEntry(c, id) {
+      const l = rd("l:" + c) || {}; delete l[id]; wr("l:" + c, l);
+      const re = rd("re:" + c) || {}; delete re[id]; wr("re:" + c, re);
+      const cm = rd("cm:" + c) || {}; delete cm[id]; wr("cm:" + c, cm);
+    },
     async setFlags(c, entryId, voters) { const f = rd("f:" + c) || {}; if (!voters || !Object.keys(voters).length) delete f[entryId]; else f[entryId] = voters; wr("f:" + c, f); },
     async savePunishment(c, key, data) { const p = rd("pu:" + c) || {}; p[key] = data; wr("pu:" + c, p); },
     async patchPunishment(c, key, patch) {
@@ -1053,8 +1252,15 @@ function makeLocal() {
       p[key] = next; wr("pu:" + c, p);
     },
     async clearPunishment(c, key) { const p = rd("pu:" + c) || {}; delete p[key]; wr("pu:" + c, p); },
+    async setReaction(c, entryId, emoji, uid, ts) {
+      const r = rd("re:" + c) || {}, cur = r[entryId] || {};
+      if (ts == null) { if (cur[emoji]) { delete cur[emoji][uid]; if (!Object.keys(cur[emoji]).length) delete cur[emoji]; } } else (cur[emoji] || (cur[emoji] = {}))[uid] = ts;
+      if (Object.keys(cur).length) r[entryId] = cur; else delete r[entryId];
+      wr("re:" + c, r);
+    },
     async setReactions(c, entryId, data) { const r = rd("re:" + c) || {}; if (!data || !Object.keys(data).length) delete r[entryId]; else r[entryId] = data; wr("re:" + c, r); },
     watchReactions(c, cb) { return sub(() => cb(rd("re:" + c) || {})); },
+    async addComment(c, entryId, item) { const cm = rd("cm:" + c) || {}; cm[entryId] = [...(cm[entryId] || []), item]; wr("cm:" + c, cm); },
     async setComments(c, entryId, items) { const cm = rd("cm:" + c) || {}; if (!items || !items.length) delete cm[entryId]; else cm[entryId] = items; wr("cm:" + c, cm); },
     watchComments(c, cb) { return sub(() => cb(rd("cm:" + c) || {})); },
     async addSeason(c, id, data) { const se = rd("se:" + c) || {}; se[id] = data; wr("se:" + c, se); },
@@ -1104,7 +1310,7 @@ const S = {
   backend: null, ready: false, pid: null, switchingParty: false, sampleAvailable: null,
   party: null, members: {}, log: [], flags: {}, punishments: {}, reactions: {}, seasons: {}, comments: {},
   tab: "home", youPage: null, profileId: null, profTab: "posts", periodSel: THIS_WEEK, actFilter: "all", boardView: "board", feedSort: "latest", feedLimit: 20, logCat: "all",
-  subs: [], anim: true,
+  subs: [], anim: true, syncError: false,
   onbMode: "create",
   onbStep: "basics", onbPartyMode: "personal", onbDraft: { partyName: "", yourName: "", theme: "", taskCount: 15 },
   aiGen: { status: "idle", tasks: [], error: null },
@@ -1136,9 +1342,15 @@ function rememberParty(code, name, mine) {
   localStorage.setItem(partiesKey(), JSON.stringify(list.slice(0, 20)));
   if (HOSTED && _fb && S.pid) _fb.db.doc("users/" + S.pid + "/parties/" + code).set(rec).catch(() => {});
 }
-function forgetParty(code) {
+function forgetParty(code, left) {
+  const rec = myParties().find((p) => p.code === code);
   localStorage.setItem(partiesKey(), JSON.stringify(myParties().filter((p) => p.code !== code)));
-  if (HOSTED && _fb && S.pid) _fb.db.doc("users/" + S.pid + "/parties/" + code).delete().catch(() => {});
+  if (HOSTED && _fb && S.pid) {
+    const ref = _fb.db.doc("users/" + S.pid + "/parties/" + code);
+    // leaving: you're still a member and your posts are still there, so this only hides the party from your list
+    if (left) ref.set({ code, name: (rec && rec.name) || "", mine: !!(rec && rec.mine), left: true }).catch(() => {});
+    else ref.delete().catch(() => {});
+  }
 }
 
 /* "Notifications" in a claude.ai Artifact can't mean real OS push — there's no service-worker
@@ -1373,6 +1585,20 @@ function estimatedDocCount() {
 }
 
 /* ============================ mutations ============================ */
+/* A change shows on screen straight away and is then saved. If the save fails the screen goes back to how it was and the
+   person is told, instead of the change quietly disappearing the next time the page refreshes. */
+const SAVE_FAILED = "Couldn't save that. Check your connection and try again.";
+async function saved(task, undo, message) {
+  try { await task(); return true; }
+  catch (e) {
+    console.warn("save failed:", e);
+    try { if (undo) undo(); } catch {}
+    render();
+    toast(message || SAVE_FAILED);
+    return false;
+  }
+}
+
 async function commitEntry(task, note, photo, video) {
   if (!photo) return toast("Add a photo or video to post this");
   if (freqCapReached(S.pid, task)) return toast(freqWaitMessage(S.pid, task));
@@ -1388,31 +1614,37 @@ async function commitEntry(task, note, photo, video) {
   if (video) entry.video = video;
   S.log = [{ id, ...entry }, ...S.log];
   const after = rankOf(S.pid, THIS_WEEK);
-  // like any social app: after posting you land on the feed, with your play at the top
+  // like any social app: after posting you land on the feed, with your post at the top
   S.tab = "home"; S.profileId = null; S.youPage = null; S.feedSort = "latest"; S.anim = false;
   render();
   scrollTo({ top: 0, behavior: "instant" });
-  await S.backend.addEntry(S.party.code, id, entry);
-  toast("Posted +" + pts + " pts" + (after ? (before && after < before ? " · now #" + after : " · you're #" + after) : ""));
+  const ok = await saved(() => S.backend.addEntry(S.party.code, id, entry), () => {
+    S.log = S.log.filter((e) => e.id !== id);
+    // hand the photo back so they can try again without taking it again
+    S.modal = { type: "log", task: { ...task, cat: task.cat || "Custom" } };
+    S.draftPhoto = photo; S.draftVideo = video || null; S.draftBusy = null; S.draftNote = note || "";
+  }, "Couldn't post that. Check your connection and try again.");
+  if (ok) toast("Posted +" + pts + " pts" + (after ? (before && after < before ? " · now #" + after : " · you're #" + after) : ""));
 }
 async function removeEntry(id) {
+  const prev = S.log;
   S.log = S.log.filter((e) => e.id !== id);
   render();
-  await S.backend.deleteEntry(S.party.code, id);
-  toast("Deleted");
+  if (await saved(() => S.backend.deleteEntry(S.party.code, id), () => { S.log = prev; }, "Couldn't delete that post. Try again.")) toast("Deleted");
 }
 async function toggleVoid(entryId) {
   const oid = partyOwnerId();
   if (S.pid !== oid) return;
   const e = S.log.find((x) => x.id === entryId);
   if (!e) return;
-  const cur = { ...(S.flags[entryId] || {}) };
+  const prev = S.flags[entryId];
+  const cur = { ...(prev || {}) };
   const nowVoiding = !cur[oid];
   if (nowVoiding) cur[oid] = Date.now(); else delete cur[oid];
   S.flags[entryId] = cur;
   render();
-  await S.backend.setFlags(S.party.code, entryId, cur);
-  toast(nowVoiding ? "Post voided" : "Void removed");
+  const ok = await saved(() => S.backend.setFlags(S.party.code, entryId, cur), () => { if (prev) S.flags[entryId] = prev; else delete S.flags[entryId]; });
+  if (ok) toast(nowVoiding ? "Post voided" : "Void removed");
 }
 const REACTION_EMOJI = ["❤️", "🔥", "👏", "😂", "💪"];
 function reactionCounts(entryId) {
@@ -1420,14 +1652,17 @@ function reactionCounts(entryId) {
   return REACTION_EMOJI.map((e) => ({ e, n: Object.keys(r[e] || {}).length, mine: !!(r[e] && r[e][S.pid]) }));
 }
 async function toggleReaction(entryId, emoji) {
+  if (!REACTION_EMOJI.includes(emoji)) return;
+  const prev = S.reactions[entryId];
   const cur = {};
-  Object.entries(S.reactions[entryId] || {}).forEach(([e, voters]) => (cur[e] = { ...voters }));
+  Object.entries(prev || {}).forEach(([e, voters]) => (cur[e] = { ...voters }));
   const voters = { ...(cur[emoji] || {}) };
-  if (voters[S.pid]) delete voters[S.pid]; else voters[S.pid] = Date.now();
+  const adding = !voters[S.pid];
+  if (adding) voters[S.pid] = Date.now(); else delete voters[S.pid];
   if (Object.keys(voters).length) cur[emoji] = voters; else delete cur[emoji];
   S.reactions[entryId] = cur;
   render();
-  await S.backend.setReactions(S.party.code, entryId, cur);
+  await saved(() => S.backend.setReaction(S.party.code, entryId, emoji, S.pid, adding ? voters[S.pid] : null), () => { if (prev) S.reactions[entryId] = prev; else delete S.reactions[entryId]; });
 }
 
 const MAX_COMMENTS = 200; // per entry — a soft guardrail, not a real limit any friend group would hit
@@ -1435,25 +1670,43 @@ let _expandedComments = new Set();
 async function addComment(entryId, text) {
   text = (text || "").trim().slice(0, 240);
   if (!text) return;
-  const cur = (S.comments[entryId] || []).slice();
-  if (cur.length >= MAX_COMMENTS) return toast("This post has enough comments already");
-  cur.push({ id: rid(), authorId: S.pid, authorName: S.members[S.pid].name, text, ts: Date.now() });
-  S.comments[entryId] = cur;
+  const prev = S.comments[entryId] || [];
+  if (prev.length >= MAX_COMMENTS) return toast("This post has enough comments already");
+  const item = { id: rid(), authorId: S.pid, authorName: S.members[S.pid].name, text, ts: Date.now() };
+  S.comments[entryId] = [...prev, item];
   _expandedComments.add(entryId);
-  const draft = document.querySelector(`.comment-input[data-id="${entryId}"]`);
+  const draft = document.querySelector(`.comment-input[data-id="${esc(entryId)}"]`);
   if (draft) draft.value = "";
   render();
-  await S.backend.setComments(S.party.code, entryId, cur);
+  await saved(() => S.backend.addComment(S.party.code, entryId, item), () => {
+    S.comments[entryId] = prev;
+    setTimeout(() => { const el = document.querySelector(`.comment-input[data-id="${esc(entryId)}"]`); if (el && !el.value) el.value = text; }, 0); // keep what they typed
+  }, "Couldn't post that comment. Try again.");
 }
-async function savePartyPatch(patch) {
+/* Changes to the party itself. Only the fields that changed are sent, so two people editing at once don't undo each other. */
+async function patchParty(patch, message) {
+  const code = S.party.code, prev = S.party;
   S.party = { ...S.party, ...patch };
   render();
-  await S.backend.saveParty(S.party.code, S.party);
+  return saved(() => S.backend.patchParty(code, patch), () => { S.party = prev; }, message);
+}
+async function addToParty(field, item, message) {
+  const code = S.party.code, prev = S.party;
+  S.party = { ...S.party, [field]: [...(S.party[field] || []), item] };
+  render();
+  return saved(() => S.backend.arrayAdd(code, field, item), () => { S.party = prev; }, message);
+}
+async function removeFromParty(field, item, message) {
+  const code = S.party.code, prev = S.party, k = JSON.stringify(item);
+  S.party = { ...S.party, [field]: (S.party[field] || []).filter((x) => JSON.stringify(x) !== k) };
+  render();
+  return saved(() => S.backend.arrayDel(code, field, item), () => { S.party = prev; }, message);
 }
 async function saveMyProfile(patch) {
-  S.members[S.pid] = { ...S.members[S.pid], ...patch };
+  const prev = S.members[S.pid];
+  S.members[S.pid] = { ...prev, ...patch };
   render();
-  await S.backend.saveMember(S.party.code, S.pid, S.members[S.pid]);
+  return saved(() => S.backend.saveMember(S.party.code, S.pid, S.members[S.pid]), () => { S.members[S.pid] = prev; });
 }
 
 /* ============================ AI task generation (sample capability) ============================ */
@@ -1486,7 +1739,7 @@ function sanitizeGeneratedFreq(raw) {
 }
 function sanitizeGeneratedTasks(data, existingNames, count) {
   const taskCap = clamp(count || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASKS);
-  const catCap = clamp(Math.round(taskCap / 4), 2, MAX_AI_CATS);
+  const catCap = MAX_AI_CATS;
   const out = [], seen = new Set((existingNames || []).map((n) => n.toLowerCase()));
   const cats = Array.isArray(data && data.categories) ? data.categories.slice(0, catCap) : [];
   for (const c of cats) {
@@ -1693,6 +1946,9 @@ const GEN_GENERIC = [
   ["Core Habits", [["Work on your main goal for 30 minutes", 12, _D("day", 2)], ["Finish one meaningful task", 15, _D("day", 2)], ["Finish something you've been putting off", 20], ["Plan tomorrow", 5, _D("day", 1)], ["Work for a focused hour with your phone away", 10, _D("day", 1)]]],
   ["Group", [["Share your progress with the group", 6, _D("day", 1)], ["Send a teammate a message about how they're doing", 4, _D("day", 2)], ["Hit your weekly goal", 25, _D("week", 1)], ["Check in with someone who's fallen behind", 8, _D("week", 2)]]],
   ["Growth", [["Learn something new related to your goal", 10, _D("day", 2)], ["Write down what's working and what isn't", 6, _D("week", 2)], ["Ask someone for feedback", 10, _D("week", 2)], ["Try something new related to your goal", 15, _D("week", 1)]]],
+  ["Routine", [["Make your bed", 3, _D("day", 1)], ["Spend 20 minutes tidying your space", 6, _D("day", 1)], ["Get everything ready for tomorrow", 5, _D("day", 1)], ["Wake up at the time you planned", 6, _D("day", 1)], ["Go to bed at the time you planned", 6, _D("day", 1)]]],
+  ["Health", [["Go for a 20-minute walk", 8, _D("day", 1)], ["Stretch for 10 minutes", 5, _D("day", 1)], ["Cook a meal at home", 10, _D("day", 1)], ["Do a 20-minute workout", 12, _D("day", 1)], ["Spend 20 minutes outside", 5, _D("day", 1)]]],
+  ["Focus", [["Work for 25 minutes without distractions", 8, _D("day", 3)], ["Turn off notifications for an hour while you work", 6, _D("day", 2)], ["Clear out your to-do list or inbox", 10, _D("week", 2)]]],
 ];
 /* extra tasks per category name so "Regenerate" gives a different list instead of the same fixed set */
 const GEN_EXTRA = {
@@ -1758,22 +2014,32 @@ function localTaskData(themeText, count) {
   const sportKey = Object.keys(SPORT_SKILLS).find((k) => words.some((w) => w.startsWith(k))) || (text.includes(" cross country ") ? "track" : undefined);
   let pools = use.flatMap((d) => d.cats.map(([c, t]) => [c, t.map((x) => x.slice()), d.id + "/" + c]));
   if (sportKey) pools = pools.map(([c, t, key]) => (c === "Skills" ? [c, SPORT_SKILLS[sportKey].map((n) => [n, 10]).concat(t.slice(1)), key] : [c, t, key]));
+  const shuffle = (a) => a.slice().sort(() => Math.random() - 0.5);
+  const nameOf = (n) => n.replace("{s}", sportWord || "sport");
   const catCount = clamp(Math.round(count / 4), 2, MAX_AI_CATS);
-  const domainCats = pools.slice().sort(() => Math.random() - 0.5);
-  const chosen = domainCats.slice(0, catCount);
-  GEN_GENERIC.forEach((g) => { if (chosen.length < catCount) chosen.push(g); });
-  const picked = chosen.map(([c, t, key]) => [c, t.concat(GEN_EXTRA[key] || []).map((x) => x.slice()).sort(() => Math.random() - 0.5)]);
-  const out = picked.map(([c]) => ({ category: c, tasks: [] }));
-  let guard = 0, total = 0;
-  while (total < count && guard++ < 200) {
+  const generic = GEN_GENERIC.map(([c, t]) => [c, t, "generic/" + c]);
+  const domainOrder = shuffle(pools);
+  const chosen = domainOrder.slice(0, catCount);
+  generic.forEach((g) => { if (chosen.length < catCount) chosen.push(g); });
+  const spare = [...domainOrder.slice(catCount), ...generic.filter((g) => !chosen.includes(g))];
+  const column = ([c, t, key]) => [c, shuffle(t.concat(GEN_EXTRA[key] || []).map((x) => x.slice()))];
+  const cols = chosen.map(column), out = cols.map(([c]) => ({ category: c, tasks: [] })), seen = new Set();
+  let total = 0, guard = 0;
+  while (total < count && guard++ < 500) {
     let moved = false;
-    picked.forEach(([c, t], i) => {
-      if (total >= count || !t.length) return;
+    for (let i = 0; i < cols.length && total < count; i++) {
+      const t = cols[i][1];
+      while (t.length && seen.has(nameOf(t[0][0]).toLowerCase())) t.shift();
+      if (!t.length) continue;
       const [name, points, freq] = t.shift();
-      out[i].tasks.push({ name: name.replace("{s}", sportWord || "sport"), points, freq: freq || null });
+      seen.add(nameOf(name).toLowerCase());
+      out[i].tasks.push({ name: nameOf(name), points, freq: freq || null });
       total++; moved = true;
-    });
-    if (!moved) break;
+    }
+    if (!moved) {
+      if (cols.length < MAX_AI_CATS && spare.length) { const next = spare.shift(); cols.push(column(next)); out.push({ category: next[0], tasks: [] }); continue; }
+      break;
+    }
   }
   return { categories: out.filter((c) => c.tasks.length) };
 }
@@ -1916,7 +2182,6 @@ function voteTally(v) {
   Object.values(v.ballots || {}).forEach((keys) => (keys || []).forEach((k) => { if (counts[k] != null) counts[k]++; }));
   return { opts, counts };
 }
-function allNominated(v) { return Object.keys(v.nominations || {}).length >= memberCount() && memberCount() > 0; }
 function allVoted(v) { return Object.keys(v.ballots || {}).length >= memberCount() && memberCount() > 0; }
 function canStartVoting(v) {
   const noms = Object.keys(v.nominations || {}).length;
@@ -1926,13 +2191,13 @@ function canStartVoting(v) {
 async function openVote(period) {
   const low = lowScorer(period);
   if (!low) return toast("There's no penalty to assign yet");
-  await S.backend.savePunishment(S.party.code, period, {
+  const ok = await saved(() => S.backend.savePunishment(S.party.code, period, {
     phase: "nominate", targetId: low.id, targetName: low.m.name,
     avatarSeed: low.m.avatarSeed ?? null, avatarColor: low.m.avatarColor ?? null,
     score: low.pts, nominations: {}, ballots: {}, round: 1,
     openedBy: S.members[S.pid].name, openedAt: Date.now(),
-  });
-  toast("Nominations are open");
+  }));
+  if (ok) toast("Nominations are open");
 }
 async function setNomination(period, text, source) {
   text = (text || "").trim().slice(0, 160);
@@ -1945,8 +2210,7 @@ async function startVoting(period) {
   if (!v || v.phase !== "nominate") return;
   if (!canStartVoting(v)) return toast("You need at least 2 different nominations, and at least half the party in");
   const options = voteOptions(v).map((o, i) => ({ key: "o" + i, text: o.text, by: o.by }));
-  await S.backend.savePunishment(S.party.code, period, { ...v, phase: "vote", options, ballots: {}, votingSince: Date.now() });
-  toast("Voting is open");
+  if (await saved(() => S.backend.savePunishment(S.party.code, period, { ...v, phase: "vote", options, ballots: {}, votingSince: Date.now() }))) toast("Voting is open");
 }
 async function castApproval(period, keys) {
   if (!keys.length) return toast("Select at least one");
@@ -1965,20 +2229,20 @@ async function finalizeVote(period) {
   const top = opts.filter((o) => counts[o.key] === max);
   if (max > 0 && top.length > 1 && !v.runoff) {
     // one automatic runoff between the tied options
-    await S.backend.savePunishment(S.party.code, period, {
+    const ok = await saved(() => S.backend.savePunishment(S.party.code, period, {
       ...v, phase: "vote", options: top.map((o, i) => ({ key: "o" + i, text: o.text, by: o.by })),
       ballots: {}, runoff: true, votingSince: Date.now(),
-    });
-    toast("It's a tie, so there's a runoff between the top options");
+    }));
+    if (ok) toast("It's a tie, so there's a runoff between the top options");
     return;
   }
   const win = (max === 0 ? opts : top)[Math.floor(Math.random() * (max === 0 ? opts.length : top.length))] || opts[0];
-  await S.backend.savePunishment(S.party.code, period, {
+  const ok = await saved(() => S.backend.savePunishment(S.party.code, period, {
     ...v, phase: "final", options: opts, results: counts,
     winner: { key: win.key, text: win.text, count: counts[win.key] || 0 },
     decidedBy: S.members[S.pid].name, decidedAt: Date.now(),
-  });
-  toast("The result is in");
+  }));
+  if (ok) toast("The result is in");
 }
 async function closeVoteEarly(period) {
   const v = S.punishments[period];
@@ -1989,8 +2253,7 @@ async function closeVoteEarly(period) {
 async function postAppeal(period, text) {
   text = (text || "").trim().slice(0, 240);
   if (!text) return;
-  await S.backend.patchPunishment(S.party.code, period, { appeal: { text, by: S.members[S.pid].name, ts: Date.now() } });
-  toast("Comment posted");
+  if (await saved(() => S.backend.patchPunishment(S.party.code, period, { appeal: { text, by: S.members[S.pid].name, ts: Date.now() } }), null, "Couldn't post that comment. Try again.")) toast("Comment posted");
 }
 function pendingFootage() {
   return Object.entries(S.punishments).filter(([, v]) => v.phase === "final" && v.targetId === S.pid && !v.footage && v.winner).map(([k, v]) => ({ k, v }));
@@ -2003,17 +2266,16 @@ async function postFootage(period, note, photo, video) {
   if (video) footage.video = video;
   S.punishments[period] = { ...v, footage };
   render();
-  await S.backend.patchPunishment(S.party.code, period, { footage });
-  toast("Posted");
+  if (await saved(() => S.backend.patchPunishment(S.party.code, period, { footage }), () => { S.punishments[period] = v; }, "Couldn't post that. Try again.")) toast("Posted");
 }
 async function reopenVote(period) {
   const v = S.punishments[period];
   if (!v) return;
-  await S.backend.savePunishment(S.party.code, period, {
+  const ok = await saved(() => S.backend.savePunishment(S.party.code, period, {
     ...v, phase: "nominate", ballots: {}, options: null, results: null, winner: null,
     runoff: false, round: (v.round || 1) + 1, reopenedAt: Date.now(), footage: null,
-  });
-  toast("Back to nominations");
+  }));
+  if (ok) toast("Back to nominations");
 }
 
 /* ---- seasons ---- */
@@ -2025,7 +2287,15 @@ function seasonWindow() {
 function longestStreakInSeason(memberId, from, to) {
   const days = new Set(S.log.filter((e) => e.memberId === memberId && !isVoid(e.id) && e.ts >= from && e.ts <= to).map((e) => dayKey(e.ts)));
   let best = 0, run = 0;
-  for (let t = from; t <= to; t += 86400000) { if (days.has(dayKey(t))) { run++; best = Math.max(best, run); } else run = 0; }
+  // step by calendar days from midday, so a daylight-saving change can't skip or repeat a day
+  const d = new Date(from); d.setHours(12, 0, 0, 0);
+  const last = dayKey(to);
+  for (;;) {
+    const k = dayKey(d.getTime());
+    if (days.has(k)) { run++; best = Math.max(best, run); } else run = 0;
+    if (k === last || d.getTime() > to + 2 * 86400000) break;
+    d.setDate(d.getDate() + 1);
+  }
   return best;
 }
 function buildSeasonSnapshot() {
@@ -2069,11 +2339,11 @@ async function endSeason(name) {
   const number = (nums.length ? Math.max(...nums) : 0) + 1;
   const id = "s" + number;
   const data = { number, name: (name || "Season " + number).trim().slice(0, 40) || "Season " + number, startedAt: snap.from, endedAt: now(), endedBy: S.members[S.pid].name, standings: snap.standings, awards: snap.awards };
+  const prev = S.seasons;
   S.seasons = { ...S.seasons, [id]: data };
   S.confirmEndSeason = false;
   render();
-  await S.backend.addSeason(S.party.code, id, data);
-  toast("Season " + number + " archived");
+  if (await saved(() => S.backend.addSeason(S.party.code, id, data), () => { S.seasons = prev; })) toast("Season " + number + " archived");
 }
 /* Owner-only, permanent. Flags the party doc "deleted" first — before touching any subcollection —
    so anyone else with it open gets a clear explanation via their own live subscription instead of
@@ -2083,7 +2353,7 @@ async function deleteParty() {
   _deletingPartyCode = code;
   S.deletingParty = true; render();
   try {
-    await savePartyPatch({ deleted: true, deletedAt: Date.now() });
+    await S.backend.patchParty(code, { deleted: true, deletedAt: Date.now() });
     await S.backend.deleteParty(code);
   } catch (err) {
     _deletingPartyCode = null;
@@ -2107,7 +2377,7 @@ async function deletePartyByCode(code) {
   if (p.ownerId !== S.pid) { S.modal = { type: "parties" }; render(); return toast("Only the party creator can delete it"); }
   S.modal = { type: "parties", busy: code }; render();
   try {
-    await S.backend.saveParty(code, { ...p, deleted: true, deletedAt: Date.now() });
+    await S.backend.patchParty(code, { deleted: true, deletedAt: Date.now() });
     await S.backend.deleteParty(code);
   } catch { S.modal = { type: "parties" }; render(); return toast("Couldn't finish deleting. Try again."); }
   cleanupAccountsFor(code);
@@ -2124,7 +2394,7 @@ function resetActiveParty() {
   S.rivalA = null; S.rivalB = null; S.confirmEndSeason = false;
   S.confirmDeleteParty = false; S.deletingParty = false;
   S.boardView = "board"; S.actFilter = "all"; S.logCat = "all"; S.feedSort = "latest"; S.feedLimit = 20; S.youPage = null; S.profileId = null; S.profTab = "posts";
-  _questCache = {}; _expandedComments = new Set();
+  S.syncError = false; _questCache = {}; _expandedComments = new Set();
 }
 /* Shared unsubscribe-and-reset-to-the-gate-screen teardown — used by switch-party, leave-party
    (when no remembered parties remain), and delete-party, so all three exit paths reset identically
@@ -2210,21 +2480,21 @@ function enterParty(code) {
   _seenFeedIds = new Set();
   const b = S.backend;
   S.subs.push(b.watchParty(code, (p) => {
-    if (p && p.deleted) {
+    if (p && p.deleted === true) {
       if (code === _deletingPartyCode) return; // this client is the one deleting it — let deleteParty() finish and tear down itself
       toast("The party creator deleted this party");
       teardownToIntro(code, "join");
       return;
     }
-    S.switchingParty = false; S.party = p; if (p) rememberParty(code, p.name, p.ownerId === S.pid); render();
+    S.switchingParty = false; S.party = cleanParty(p, code); if (S.party) rememberParty(code, S.party.name, S.party.ownerId === S.pid); renderSoon();
   }));
-  S.subs.push(b.watchMembers(code, (m) => { S.members = m; if (m[S.pid]) rememberAccount(S.pid, m[S.pid]); render(); }));
-  S.subs.push(b.watchLog(code, (l) => { S.log = l; render(); }));
-  S.subs.push(b.watchFlags(code, (f) => { S.flags = f; render(); }));
-  S.subs.push(b.watchPunishments(code, (p) => { S.punishments = p; render(); }));
-  S.subs.push(b.watchReactions(code, (r) => { S.reactions = r; render(); }));
-  S.subs.push(b.watchComments(code, (c) => { S.comments = c; render(); }));
-  S.subs.push(b.watchSeasons(code, (se) => { S.seasons = se; render(); }));
+  S.subs.push(b.watchMembers(code, (m) => { S.members = cleanMembers(m); if (S.members[S.pid]) rememberAccount(S.pid, S.members[S.pid]); renderSoon(); }));
+  S.subs.push(b.watchLog(code, (l) => { S.log = cleanLog(l); renderSoon(); }));
+  S.subs.push(b.watchFlags(code, (f) => { S.flags = cleanFlags(f); renderSoon(); }));
+  S.subs.push(b.watchPunishments(code, (p) => { S.punishments = cleanPunishments(p); renderSoon(); }));
+  S.subs.push(b.watchReactions(code, (r) => { S.reactions = cleanReactions(r); renderSoon(); }));
+  S.subs.push(b.watchComments(code, (c) => { S.comments = cleanComments(c); renderSoon(); }));
+  S.subs.push(b.watchSeasons(code, (se) => { S.seasons = cleanSeasons(se); renderSoon(); }));
 }
 
 /* ============================ photo capture ============================ */
@@ -2260,11 +2530,13 @@ const _urlCache = new Map();
 function mediaUrl(key, uri) {
   const k = key + "|" + uri.length;
   if (!_urlCache.has(k)) {
-    const [head, b64] = uri.split(",");
-    const mime = (/^data:([^;,]+)/.exec(head) || [])[1] || "video/webm";
-    const bin = atob(b64), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    _urlCache.set(k, URL.createObjectURL(new Blob([bytes], { type: mime })));
+    try {
+      const [head, b64] = uri.split(",");
+      const mime = (/^data:([^;,]+)/.exec(head) || [])[1] || "video/webm";
+      const bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      _urlCache.set(k, URL.createObjectURL(new Blob([bytes], { type: mime })));
+    } catch { _urlCache.set(k, ""); } // not a video we can play: show nothing rather than break the whole page
   }
   return _urlCache.get(k);
 }
@@ -2335,7 +2607,7 @@ function entryLike(id) {
     const v = S.punishments[String(id).slice(4)];
     if (!v || !v.footage) return null;
     const f = v.footage;
-    return { id, memberId: f.by, memberName: f.name, taskName: "Punishment: " + (v.winner ? v.winner.text : ""), photo: f.photo, video: f.video, note: f.note, ts: f.ts, spotlight: true };
+    return { id, memberId: f.by, memberName: f.name, taskName: "Penalty: " + (v.winner ? v.winner.text : ""), photo: f.photo, video: f.video, note: f.note, ts: f.ts, spotlight: true };
   }
   return S.log.find((x) => x.id === id) || null;
 }
@@ -2349,11 +2621,42 @@ function render() {
   const drafts = [...document.querySelectorAll(".comment-input")].filter((i) => i.value).map((i) => [i.dataset.id, i.value]);
   const ae = document.activeElement;
   const focusId = ae && ae.classList && ae.classList.contains("comment-input") ? ae.dataset.id : null;
-  renderApp();
+  try { renderApp(); S.renderError = null; }
+  catch (err) {
+    console.error("Couldn't draw the screen:", err);
+    S.renderError = String((err && err.message) || err);
+    app.innerHTML = `<div class="gate"><div class="hero">${brandBlock(true)}<h1>Something went wrong</h1><p>This screen couldn't be shown. Reloading usually fixes it.</p></div><button class="btn wide" data-act="reload">Reload</button></div>`;
+    return;
+  }
   postRender();
-  drafts.forEach(([id, v]) => { const el = document.querySelector(`.comment-input[data-id="${id}"]`); if (el) el.value = v; });
-  if (focusId) { const el = document.querySelector(`.comment-input[data-id="${focusId}"]`); if (el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch {} } }
+  manageFocus();
+  drafts.forEach(([id, v]) => { const el = document.querySelector(`.comment-input[data-id="${esc(id)}"]`); if (el) el.value = v; });
+  if (focusId) { const el = document.querySelector(`.comment-input[data-id="${esc(focusId)}"]`); if (el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch {} } }
   S.anim = false;
+}
+/* Sheets and the photo viewer: when one opens, keyboard focus moves into it; when it closes, focus goes back to what opened it. */
+let _dialogKey = "", _opener = null;
+function manageFocus() {
+  const dlg = document.querySelector(".sheet, .lightbox");
+  const key = dlg ? (S.modal ? "m:" + S.modal.type : "lightbox") : "";
+  if (key === _dialogKey) return;
+  const wasOpen = !!_dialogKey;
+  _dialogKey = key;
+  if (dlg) { if (!wasOpen) _opener = _lastTap; if (dlg.focus) dlg.focus({ preventScroll: true }); return; }
+  const o = _opener; _opener = null;
+  if (o && wasOpen) {
+    const el = document.querySelector(`[data-act="${o.act}"]` + (o.id ? `[data-id="${o.id}"]` : ""));
+    if (el && el.focus) el.focus({ preventScroll: true });
+  }
+}
+let _lastTap = null;
+/* The party's listeners all fire within a moment of each other (and again on every change), so they ask for a redraw and
+   it happens once per frame. */
+let _renderQueued = false;
+function renderSoon() {
+  if (_renderQueued) return;
+  _renderQueued = true;
+  requestAnimationFrame(() => { _renderQueued = false; render(); });
 }
 let _gateKey = "";
 const gateAnim = (key) => { const a = key !== _gateKey; _gateKey = key; return a ? " anim" : ""; };
@@ -2367,8 +2670,19 @@ function postRender() {
     observeVideos();
   });
 }
+/* A tab or an installed app can stay open across Monday. When the week changes, the new week starts on screen. */
+function checkWeekRollover() {
+  const wk = isoWeekKey(new Date());
+  if (wk === THIS_WEEK) return;
+  const following = S.periodSel === THIS_WEEK;
+  THIS_WEEK = wk;
+  if (following) S.periodSel = wk;
+  _questCache = {}; _memo = {}; _runCache = null;
+  if (S.ready && S.party && S.members[S.pid]) render();
+}
 // the week countdown updates without re-rendering anything
-setInterval(() => { document.querySelectorAll("[data-clock]").forEach((el) => { el.textContent = clockText(); }); }, 30000);
+setInterval(() => { checkWeekRollover(); document.querySelectorAll("[data-clock]").forEach((el) => { el.textContent = clockText(); }); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkWeekRollover(); document.querySelectorAll("[data-clock]").forEach((el) => { el.textContent = clockText(); }); } });
 function countUp(el, to) {
   const from = +el.dataset._v || 0;
   if (from === to) { el.textContent = to; return; }
@@ -2514,9 +2828,9 @@ function taskReviewPanel(kind) {
           const isCooldown = type === "cooldown";
           const cdHours = isCooldown ? freq.hours : 48;
           const cdInDays = cdHours % 24 === 0;
-          return `<div class="ai-row" data-id="${t.id}" data-source="${t.source || "ai"}">
+          return `<div class="ai-row" data-id="${esc(t.id)}" data-source="${t.source || "ai"}">
           <input type="text" class="ai-name" value="${esc(t.name)}" aria-label="Task name" />
-          <button class="chip-b rm" data-act="ai-remove-row" data-id="${t.id}" aria-label="Remove">${ico("close")}</button>
+          <button class="chip-b rm" data-act="ai-remove-row" data-id="${esc(t.id)}" aria-label="Remove">${ico("close")}</button>
           <input type="text" class="ai-cat" value="${esc(t.cat)}" aria-label="Category" />
           <input class="ai-pts" type="number" min="${MIN_AI_PTS}" max="${MAX_AI_PTS}" value="${t.points}" aria-label="Points" />
           <select class="ai-freq-type" data-act="ai-freq-type-change" aria-label="Limit">
@@ -2815,11 +3129,11 @@ function scoreStrip() {
   const board = weekBoard(THIS_WEEK);
   if (board.length < 2) return "";
   const low = lowScorer(THIS_WEEK), cutoff = Date.now() - 86400000, seen = storySeen();
-  return `<div class="strip" role="list" aria-label="This week's standings">${board.map((r) => {
+  return `<div class="strip" role="group" aria-label="This week's standings">${board.map((r) => {
     const latest = S.log.find((e) => e.memberId === r.id && e.photo && e.ts > cutoff && !isVoid(e.id));
     const live = !!latest && latest.ts > (seen[r.id] || 0);
     const hot = !!low && low.id === r.id;
-    return `<button class="pchip${r.id === S.pid ? " me" : ""}${hot ? " hot" : ""}" role="listitem" data-act="story-open" data-id="${r.id}" aria-label="${esc(r.m.name)}, rank ${r.rank}, ${r.pts} points${live ? ", new post" : ""}">
+    return `<button class="pchip${r.id === S.pid ? " me" : ""}${hot ? " hot" : ""}" data-act="story-open" data-id="${esc(r.id)}" aria-label="${esc(r.m.name)}, rank ${r.rank}, ${r.pts} points${live ? ", new post" : ""}">
       <span class="pchip-av${live ? " live" : ""}">${av(r.m, 42)}<span class="rk ${rankClass(r.rank)}">${r.rank}</span></span>
       <span class="pchip-n">${r.id === S.pid ? "You" : esc(firstName(r.m.name))}</span>
       <span class="pchip-s">${r.pts}</span>
@@ -2839,6 +3153,7 @@ function viewHome() {
 
   const notices = [];
   const av0 = activeVote();
+  if (S.syncError) notices.push({ icon: "alert", text: "<b>Can't load the latest updates.</b> Reload to try again.", act: "reload", cta: "Reload" });
   if (av0 && voteNeedsMe()) notices.push({ icon: "gavel", text: `<b>${av0.v.phase === "nominate" ? "Nominate a penalty" : "Cast your ballot"}</b> for ${esc(av0.v.targetName)}`, tab: "vote", cta: "Vote" });
   pendingFootage().forEach(({ k, v }) => notices.push({ icon: "video", text: `<b>Your penalty:</b> ${esc(v.winner.text)}`, act: "open-footage", period: k, cta: "Post proof" }));
   if (memberCount() < 3) notices.push({ icon: "users", text: `<b>Invite friends.</b> ${HOSTED ? "Send them the invite link" : "Share the party code"} so they can join.`, act: "share-invite", cta: "Invite" });
@@ -2879,12 +3194,12 @@ function likedByLine(entryId) {
   const first = ids.find((id) => id !== S.pid) || S.pid;
   const label = first === S.pid ? "you" : firstName((S.members[first] || {}).name);
   const others = ids.length - 1;
-  return `Liked by <button class="link-name" data-act="open-profile" data-id="${first}">${esc(label)}</button>${others > 0 ? ` and <button class="link-name" data-act="show-likes" data-id="${entryId}">${others} other${others === 1 ? "" : "s"}</button>` : ""}`;
+  return `Liked by <button class="link-name" data-act="open-profile" data-id="${esc(first)}">${esc(label)}</button>${others > 0 ? ` and <button class="link-name" data-act="show-likes" data-id="${esc(entryId)}">${others} other${others === 1 ? "" : "s"}</button>` : ""}`;
 }
 function postMedia(e) {
   if (!e.photo) return "";
-  if (e.video) return `<div class="post-photo-wrap" data-act="photo-tap" data-kind="video" data-id="${e.id}"><video class="post-photo post-video" src="${mediaUrl(e.id, e.video)}" poster="${e.photo}" muted loop playsinline preload="metadata"></video><span class="vid-chip">${ico("video")}</span><span class="play-ov">▶</span></div>`;
-  return `<div class="post-photo-wrap" data-act="photo-tap" data-id="${e.id}"><img class="post-photo" src="${e.photo}" alt="${esc(e.taskName)} — photo proof" draggable="false" /></div>`;
+  if (e.video) return `<div class="post-photo-wrap" role="button" tabindex="0" aria-label="Play or pause the video" data-act="photo-tap" data-kind="video" data-id="${esc(e.id)}"><video class="post-photo post-video" src="${mediaUrl(e.id, e.video)}" poster="${esc(e.photo)}" muted loop playsinline preload="metadata"></video><span class="vid-chip">${ico("video")}</span><span class="play-ov">▶</span></div>`;
+  return `<div class="post-photo-wrap" role="button" tabindex="0" aria-label="View the photo" data-act="photo-tap" data-id="${esc(e.id)}"><img class="post-photo" src="${esc(e.photo)}" alt="${esc(e.taskName)} — photo proof" draggable="false" /></div>`;
 }
 function feedPost(e, opts) {
   opts = opts || {};
@@ -2903,9 +3218,9 @@ function feedPost(e, opts) {
   return `<article class="post${voided ? " void" : ""}${sp ? " spotlight" : ""}${opts.isNew ? " feed-in" : ""}">
     ${sp ? `<div class="spot-band">${ico("gavel")}<b>Penalty completed</b>${opts.pinned ? '<span class="pin">Pinned</span>' : ""}</div>` : ""}
     <div class="post-head">
-      <button class="who-btn" data-act="open-profile" data-id="${e.memberId}" aria-label="${esc(live.name)}'s profile">${av(live, 38)}</button>
+      <button class="who-btn" data-act="open-profile" data-id="${esc(e.memberId)}" aria-label="${esc(live.name)}'s profile">${av(live, 38)}</button>
       <div class="post-who">
-        <button class="who-name" data-act="open-profile" data-id="${e.memberId}">${nm(live)}</button>
+        <button class="who-name" data-act="open-profile" data-id="${esc(e.memberId)}">${nm(live)}</button>
         <div class="post-sub">${ago(e.ts)}${voided ? ' · <span class="void-stamp">void</span>' : ""}</div>
       </div>
       ${opts.topRank ? `<span class="top-badge">${ico("trophy")}Top post #${opts.topRank}</span>` : wkRow && wkRow.pts > 0 ? `<span class="rk ${rankClass(wkRow.rank)}" title="Their rank this week">#${wkRow.rank}</span>` : ""}
@@ -2919,18 +3234,18 @@ function feedPost(e, opts) {
       ${total ? `<div class="slip-foot"><span>${e.weekKey === THIS_WEEK ? "Week total" : "Week " + weekNum(e.weekKey) + " total"}</span><b>${total} PTS</b></div>` : ""}
     </div>
     <div class="post-actions">
-      <button class="act-btn like${liked ? " on" : ""}" data-act="react" data-id="${e.id}" data-emoji="❤️" aria-label="${liked ? "Unlike" : "Like"}" aria-pressed="${liked}">${ico("heart")}</button>
-      <button class="act-btn" data-act="comment-focus" data-id="${e.id}" aria-label="Comment">${ico("comment")}</button>
-      <button class="act-btn${pickerOpen ? " open" : ""}" data-act="react-picker" data-id="${e.id}" aria-label="More reactions" aria-expanded="${pickerOpen}">${ico("smile")}</button>
+      <button class="act-btn like${liked ? " on" : ""}" data-act="react" data-id="${esc(e.id)}" data-emoji="❤️" aria-label="${liked ? "Unlike" : "Like"}" aria-pressed="${liked}">${ico("heart")}</button>
+      <button class="act-btn" data-act="comment-focus" data-id="${esc(e.id)}" aria-label="Comment">${ico("comment")}</button>
+      <button class="act-btn${pickerOpen ? " open" : ""}" data-act="react-picker" data-id="${esc(e.id)}" aria-label="More reactions" aria-expanded="${pickerOpen}">${ico("smile")}</button>
     </div>
-    ${pickerOpen ? `<div class="rx-row">${rc.filter((r) => r.e !== "❤️").map((r) => `<button class="rx-chip${r.mine ? " on" : ""}" data-act="react" data-id="${e.id}" data-emoji="${r.e}">${r.e}${r.n ? " " + r.n : ""}</button>`).join("")}</div>` : (extras.length ? `<div class="rx-row">${extras.map((r) => `<button class="rx-chip${r.mine ? " on" : ""}" data-act="react" data-id="${e.id}" data-emoji="${r.e}">${r.e} ${r.n}</button>`).join("")}</div>` : "")}
+    ${pickerOpen ? `<div class="rx-row">${rc.filter((r) => r.e !== "❤️").map((r) => `<button class="rx-chip${r.mine ? " on" : ""}" data-act="react" data-id="${esc(e.id)}" data-emoji="${r.e}">${r.e}${r.n ? " " + r.n : ""}</button>`).join("")}</div>` : (extras.length ? `<div class="rx-row">${extras.map((r) => `<button class="rx-chip${r.mine ? " on" : ""}" data-act="react" data-id="${esc(e.id)}" data-emoji="${r.e}">${r.e} ${r.n}</button>`).join("")}</div>` : "")}
     ${likes ? `<div class="post-likes">${likes}</div>` : ""}
-    ${e.note ? `<div class="post-caption"><button class="link-name" data-act="open-profile" data-id="${e.memberId}">${esc(firstName(live.name))}</button>${esc(e.note)}</div>` : ""}
+    ${e.note ? `<div class="post-caption"><button class="link-name" data-act="open-profile" data-id="${esc(e.memberId)}">${esc(firstName(live.name))}</button>${esc(e.note)}</div>` : ""}
     ${commentSection(e.id)}
     ${opts.showActions ? `<div class="post-act">
       ${mine ? `<span class="hint">your post</span>` : ""}
-      ${amOwner ? `<button class="chip-b${voided ? " on" : ""}" data-act="toggle-void" data-id="${e.id}">${voided ? "Remove void" : "Void"}</button>` : (voided ? `<span class="hint">voided by the party creator</span>` : "")}
-      ${mine && !e.photo ? `<button class="chip-b" data-act="del-entry" data-id="${e.id}">Delete</button>` : ""}
+      ${amOwner ? `<button class="chip-b${voided ? " on" : ""}" data-act="toggle-void" data-id="${esc(e.id)}">${voided ? "Remove void" : "Void"}</button>` : (voided ? `<span class="hint">voided by the party creator</span>` : "")}
+      ${mine && !e.photo ? `<button class="chip-b" data-act="del-entry" data-id="${esc(e.id)}">Delete</button>` : ""}
     </div>` : ""}
   </article>`;
 }
@@ -2941,12 +3256,12 @@ function commentSection(entryId) {
   const hiddenCount = list.length - shown.length;
   const me = S.members[S.pid] || {};
   return `<div class="post-comments">
-    ${hiddenCount > 0 ? `<button class="comment-more" data-act="comments-expand" data-id="${entryId}">View all ${list.length} comments</button>` : ""}
+    ${hiddenCount > 0 ? `<button class="comment-more" data-act="comments-expand" data-id="${esc(entryId)}">View all ${list.length} comments</button>` : ""}
     ${shown.map((c) => `<div class="comment-row"><button class="link-name" data-act="open-profile" data-id="${esc(c.authorId)}">${esc(firstName(c.authorName))}</button>${esc(c.text)}</div>`).join("")}
     <div class="comment-form">
       <span class="cf-av">${av(me, 24)}</span>
-      <input type="text" class="comment-input" data-id="${entryId}" maxlength="240" placeholder="Add a comment…" />
-      <button class="comment-send" data-act="comment-send" data-id="${entryId}">Post</button>
+      <input type="text" class="comment-input" data-id="${esc(entryId)}" maxlength="240" placeholder="Add a comment…" aria-label="Add a comment" />
+      <button class="comment-send" data-act="comment-send" data-id="${esc(entryId)}">Post</button>
     </div>
   </div>`;
 }
@@ -2974,7 +3289,7 @@ function periodSelect(sel) {
   return `<select class="sel-pill" data-act="period" aria-label="Period">
     <option value="${THIS_WEEK}" ${sel === THIS_WEEK ? "selected" : ""}>This week</option>
     <option value="overall" ${sel === "overall" ? "selected" : ""}>All time</option>
-    ${knownWeeks().filter((w) => w !== THIS_WEEK).map((w) => `<option value="${w}" ${sel === w ? "selected" : ""}>${weekLabel(w)}</option>`).join("")}
+    ${knownWeeks().filter((w) => w !== THIS_WEEK).map((w) => `<option value="${esc(w)}" ${sel === w ? "selected" : ""}>${esc(weekLabel(w))}</option>`).join("")}
   </select>`;
 }
 function banner(icon, html, cta, tab, tone) {
@@ -2995,7 +3310,7 @@ function podiumHtml(board) {
   const cols = top.length === 2 ? [top[1], top[0]] : [top[1], top[0], top[2]];
   return `<div class="podium">${cols.map((r) => {
     const place = top.indexOf(r);
-    return `<button class="pod p${place + 1}${r.id === S.pid ? " me" : ""}" data-act="open-profile" data-id="${r.id}">
+    return `<button class="pod p${place + 1}${r.id === S.pid ? " me" : ""}" data-act="open-profile" data-id="${esc(r.id)}">
       <span class="pod-av">${place === 0 ? ico("crown", "fill crown") : ""}${av(r.m, place === 0 ? 62 : 52)}</span>
       <b class="pod-n">${r.id === S.pid ? "You" : esc(firstName(r.m.name))}</b>
       <span class="pod-s">${r.pts}<small>PTS</small></span>
@@ -3013,7 +3328,7 @@ function leaderboardPanel(sel) {
   const rows = board.map((r) => {
     const zone = board.length > 1 && anyPts && r.rank === maxRank;
     const gb = anyPts && r.rank > 1 ? lead.pts - r.pts : 0;
-    return `<button class="lb-row${r.id === S.pid ? " me" : ""}${r.rank === 1 && anyPts ? " lead" : ""}${zone ? " zone" : ""}" data-act="open-profile" data-id="${r.id}">
+    return `<button class="lb-row${r.id === S.pid ? " me" : ""}${r.rank === 1 && anyPts ? " lead" : ""}${zone ? " zone" : ""}" data-act="open-profile" data-id="${esc(r.id)}">
       <span class="rk ${rankClass(r.rank)}">${r.rank}</span>
       ${av(r.m, 36)}
       <span class="lb-who"><b>${nm(r.m)}${r.id === S.pid ? '<em class="you-tag">You</em>' : ""}</b>
@@ -3045,7 +3360,7 @@ function matchupCard() {
   const tot = h.weekA + h.weekB, pctA = tot ? Math.round((h.weekA / tot) * 100) : 50, diff = h.weekA - h.weekB;
   const row = (label, a, b) => `<div class="vs-row"><b class="${a > b ? "win" : ""}">${a}</b><span>${label}</span><b class="${b > a ? "win" : ""}">${b}</b></div>`;
   const side = (m, pts, cls) => `<div class="mu-side ${cls}">${av(m, 54)}<b>${esc(firstName(m.name))}</b><span class="mu-n">${pts}</span></div>`;
-  const opts = (sel) => ids.map((id) => `<option value="${id}" ${id === sel ? "selected" : ""}>${esc(S.members[id].name)}</option>`).join("");
+  const opts = (sel) => ids.map((id) => `<option value="${esc(id)}" ${id === sel ? "selected" : ""}>${esc(S.members[id].name)}</option>`).join("");
   return `<section class="block pad">
     <div class="sec-head"><h3>Compare</h3><span class="hint">This week</span></div>
     <div class="card matchup">
@@ -3064,7 +3379,7 @@ function categoryKings(sel) {
   const champs = categoryLeaders(sel);
   if (!champs.length) return "";
   return `<section class="block"><div class="pad"><div class="sec-head"><h3>Top in each category</h3><span class="hint">${sel === "overall" ? "All time" : weekLabel(sel)}</span></div></div>
-    <div class="strip kings">${champs.map((c) => `<button class="king" data-act="open-profile" data-id="${c.topId}"><span class="lbl">${esc(c.cat)}</span><span class="king-who">${av(c.m, 30)}<b>${esc(firstName(c.m.name))}</b></span><span class="king-pts">${c.topPts}<small>PTS</small></span></button>`).join("")}</div>
+    <div class="strip kings">${champs.map((c) => `<button class="king" data-act="open-profile" data-id="${esc(c.topId)}"><span class="lbl">${esc(c.cat)}</span><span class="king-who">${av(c.m, 30)}<b>${esc(firstName(c.m.name))}</b></span><span class="king-pts">${c.topPts}<small>PTS</small></span></button>`).join("")}</div>
   </section>`;
 }
 function playsPanel() {
@@ -3149,7 +3464,7 @@ function voteBox(period) {
   if (!v) {
     if (!low) body = `<div class="empty-state"><b>${mc < 2 ? "You need at least two members" : "Nobody has points yet"}</b><span>${mc < 2 ? "Invite a friend to join." : "Once someone has points, the person in last place does the penalty."}</span></div>`;
     else body = `<div class="hotseat">${av(low.m, 56)}<div><span class="lbl hot">Last place</span><b>${esc(low.m.name)}</b><small>${low.drawn ? "tied for last with " + esc(low.tiedWith.join(", ")) + ", picked at random" : "lowest " + (period === "overall" ? "all-time" : "weekly") + " score"} · ${low.pts} pts</small></div></div>
-      <button class="btn hot wide" data-act="open-vote" data-period="${period}">Start the penalty vote</button>`;
+      <button class="btn hot wide" data-act="open-vote" data-period="${esc(period)}">Start the penalty vote</button>`;
   } else if (v.phase === "nominate") {
     const opts = voteOptions(v);
     const mine = (v.nominations || {})[S.pid];
@@ -3161,23 +3476,23 @@ function voteBox(period) {
       ${memberChips(nomIds, v.targetId)}
       <div class="nom-form">
         <span class="lbl">Your nomination</span>
-        ${pool.length ? `<select id="nom-pool-${period}" data-act="nom-pool" data-period="${period}">
+        ${pool.length ? `<select id="nom-pool-${esc(period)}" data-act="nom-pool" data-period="${esc(period)}">
           <option value="">Choose from the list…</option>
           ${pool.map((t) => `<option value="${esc(t)}" ${mine && mine.text === t ? "selected" : ""}>${esc(t.length > 70 ? t.slice(0, 70) + "…" : t)}</option>`).join("")}
         </select>` : ""}
         <div class="or-line"><span>${pool.length ? "or write your own" : "write a penalty"}</span></div>
         <div class="inline-form">
-          <input type="text" id="nom-custom-${period}" maxlength="160" placeholder="Custom penalty…" value="${mine && mine.source === "custom" ? esc(mine.text) : ""}" />
-          <button class="btn sm" data-act="nom-custom" data-period="${period}">Nominate</button>
+          <input type="text" id="nom-custom-${esc(period)}" maxlength="160" placeholder="Custom penalty…" value="${mine && mine.source === "custom" ? esc(mine.text) : ""}" />
+          <button class="btn sm" data-act="nom-custom" data-period="${esc(period)}">Nominate</button>
         </div>
         ${mine ? `<p class="hint">You nominated: “${esc(mine.text)}” · change it until voting starts</p>` : `<p class="hint">Everyone gets one nomination.</p>`}
       </div>
       ${opts.length ? `<div class="nom-list"><span class="lbl">On the ballot so far</span>
         ${opts.map((o) => `<div class="nom-item"><span>${esc(o.text)}</span><small>${o.by.length} nominated</small></div>`).join("")}</div>` : ""}
       <div class="vote-foot">
-        <button class="btn ghost sm" data-act="cancel-vote" data-period="${period}">Cancel</button>
+        <button class="btn ghost sm" data-act="cancel-vote" data-period="${esc(period)}">Cancel</button>
         <span class="grow"></span>
-        <button class="btn hot sm" data-act="start-voting" data-period="${period}" ${canStartVoting(v) ? "" : "disabled"}>Start the vote</button>
+        <button class="btn hot sm" data-act="start-voting" data-period="${esc(period)}" ${canStartVoting(v) ? "" : "disabled"}>Start the vote</button>
       </div>
       ${!canStartVoting(v) ? `<p class="hint end">You need at least 2 different nominations, and at least ${Math.max(2, Math.ceil(mc / 2))} members in.</p>` : ""}`;
   } else if (v.phase === "vote") {
@@ -3193,18 +3508,18 @@ function voteBox(period) {
       <p class="hint">Select every penalty you'd accept. Results are hidden until everyone has voted.</p>
       <div class="ballot">${opts.map((o) => {
         const on = myBallot.includes(o.key);
-        return `<button class="opt${on ? " picked" : ""}" data-act="approve-toggle" data-period="${period}" data-key="${o.key}">
+        return `<button class="opt${on ? " picked" : ""}" data-act="approve-toggle" data-period="${esc(period)}" data-key="${esc(o.key)}">
           <span class="box">${on ? ico("check") : ""}</span><span class="opt-t">${esc(o.text)}</span>
           ${sealed ? "" : `<span class="opt-n">${counts[o.key]}</span><span class="meter"><i data-w="${Math.round((counts[o.key] / mx) * 100)}%"></i></span>`}
         </button>`;
       }).join("")}</div>
       <div class="vote-foot">
-        <button class="btn ghost sm" data-act="cancel-vote" data-period="${period}">Cancel</button>
+        <button class="btn ghost sm" data-act="cancel-vote" data-period="${esc(period)}">Cancel</button>
         <span class="grow"></span>
         ${!sealed
-          ? `<button class="btn hot sm" data-act="close-early" data-period="${period}">Show the result</button>`
-          : `${votedIds.length >= Math.ceil(mc / 2) ? `<button class="btn ghost sm" data-act="close-early" data-period="${period}">Close early</button>` : ""}
-             <button class="btn sm" data-act="submit-ballot" data-period="${period}">${(v.ballots || {})[S.pid] ? "Update ballot" : "Submit ballot"}</button>`}
+          ? `<button class="btn hot sm" data-act="close-early" data-period="${esc(period)}">Show the result</button>`
+          : `${votedIds.length >= Math.ceil(mc / 2) ? `<button class="btn ghost sm" data-act="close-early" data-period="${esc(period)}">Close early</button>` : ""}
+             <button class="btn sm" data-act="submit-ballot" data-period="${esc(period)}">${(v.ballots || {})[S.pid] ? "Update ballot" : "Submit ballot"}</button>`}
       </div>
       <p class="hint end">${sealed ? (myBallot.length ? "Your ballot: " + myBallot.length + " selected" : "Nothing selected yet") : "Everyone has voted. Show the result to finish."}</p>`;
   } else {
@@ -3216,7 +3531,7 @@ function voteBox(period) {
       <div class="hotseat">${av(v, 56)}<div><span class="lbl hot">Penalty for</span><b>${esc(v.targetName)}</b><small>decided ${ago(v.decidedAt || Date.now())}${v.runoff ? " · after a runoff" : ""}</small></div></div>
       <div class="verdict"><span class="lbl">The penalty</span><b>${esc(v.winner ? v.winner.text : "")}</b><small>${v.winner ? v.winner.count + " of " + mc + " approved" : ""}</small></div>
       ${v.footage ? `<p class="hint">The penalty video is posted in the feed.</p>`
-        : iAmTarget ? `<button class="btn hot wide" style="margin-top:12px" data-act="open-footage" data-period="${period}">Post your penalty video</button>`
+        : iAmTarget ? `<button class="btn hot wide" style="margin-top:12px" data-act="open-footage" data-period="${esc(period)}">Post your penalty video</button>`
         : `<p class="hint">Waiting for ${esc(firstName(v.targetName))} to post the penalty video.</p>`}
       <div class="results"><span class="lbl">Full result</span>
         ${opts.map((o) => `<div class="res-row${v.winner && o.key === v.winner.key ? " win" : ""}">
@@ -3224,11 +3539,11 @@ function voteBox(period) {
           <span class="meter"><i data-w="${Math.round(((res[o.key] || 0) / mx) * 100)}%"></i></span></div>`).join("")}</div>
       ${v.appeal ? `<div class="appeal"><span class="lbl">${esc(v.appeal.by)}'s comment</span>“${esc(v.appeal.text)}”</div>` : ""}
       ${iAmTarget && !v.appeal ? `<div class="nom-form"><span class="lbl">Add a comment <small>(one per penalty)</small></span>
-        <div class="inline-form"><input type="text" id="appeal-${period}" maxlength="240" placeholder="Add a comment…" />
-        <button class="btn sm" data-act="post-appeal" data-period="${period}">Post</button></div></div>` : ""}
+        <div class="inline-form"><input type="text" id="appeal-${esc(period)}" maxlength="240" placeholder="Add a comment…" aria-label="Your comment on the result" />
+        <button class="btn sm" data-act="post-appeal" data-period="${esc(period)}">Post</button></div></div>` : ""}
       <div class="vote-foot"><span class="grow"></span>
-        <button class="btn ghost sm" data-act="reopen-vote" data-period="${period}">Re-open</button>
-        <button class="btn ghost sm" data-act="cancel-vote" data-period="${period}">Clear</button></div>`;
+        <button class="btn ghost sm" data-act="reopen-vote" data-period="${esc(period)}">Re-open</button>
+        <button class="btn ghost sm" data-act="cancel-vote" data-period="${esc(period)}">Clear</button></div>`;
   }
   const urgent = v && (v.phase === "nominate" ? !(v.nominations || {})[S.pid] : v.phase === "vote" ? !(v.ballots || {})[S.pid] : false);
   return `<section class="ticket${urgent ? " urgent" : ""}"><div class="ticket-h"><span class="lbl">${title}</span><span class="tag ${v && v.phase === "final" ? "gold" : v ? "hot" : ""}">${status}</span></div><div class="ticket-b">${body}</div></section>`;
@@ -3296,7 +3611,7 @@ function viewProfile(id, isMe) {
   let body;
   if (tab === "posts") {
     body = photos.length
-      ? `<div class="grid3">${photos.map((e) => `<button data-act="lightbox" data-id="${e.id}" aria-label="${esc(e.taskName)}"><img src="${e.photo}" alt="" loading="lazy" />${e.video ? `<span class="vid-chip">${ico("video")}</span>` : ""}${e.spotlight ? `<span class="spot-chip">${ico("gavel")}</span>` : ""}</button>`).join("")}</div>`
+      ? `<div class="grid3">${photos.map((e) => `<button data-act="lightbox" data-id="${esc(e.id)}" aria-label="${esc(e.taskName)}"><img src="${esc(e.photo)}" alt="" loading="lazy" />${e.video ? `<span class="vid-chip">${ico("video")}</span>` : ""}${e.spotlight ? `<span class="spot-chip">${ico("gavel")}</span>` : ""}</button>`).join("")}</div>`
       : `<div class="empty-state">${ico("camera")}<b>${isMe ? "Your posts show up here" : "No posts yet"}</b>${isMe ? '<span>Tap + to post your first.</span>' : ""}</div>`;
   } else if (tab === "stats") {
     body = statsPanel(id, isMe);
@@ -3386,7 +3701,7 @@ function viewYouActivity() {
     ${mine.length ? `<div class="list">${mine.map((e) => `<div class="list-row">
         <div class="fx"><b>${esc(e.taskName)}</b><span class="hint">${ago(e.ts)}${e.photo ? " · with proof" : ""}</span></div>
         ${isVoid(e.id) ? '<span class="void-stamp">void</span>' : `<span class="pts-pos">+${e.points}</span>`}
-        <button class="chip-b" data-act="del-entry" data-id="${e.id}">Delete</button>
+        <button class="chip-b" data-act="del-entry" data-id="${esc(e.id)}">Delete</button>
       </div>`).join("")}</div>` : '<div class="empty-state"><b>Nothing posted this week yet</b></div>'}`;
 }
 function viewYouAchievements() {
@@ -3395,7 +3710,7 @@ function viewYouAchievements() {
   return `<div class="sec-head"><h3>Your badges</h3><span class="hint">${earned.length}/${ACHIEVEMENTS.length}</span></div>
     <div class="badges">${ACHIEVEMENTS.map((a) => {
       const got = a.check(S.pid), equipped = me.equip && me.equip.title === a.id;
-      return `<div class="badge-wrap">${badgeHtml(a, got)}${got ? `<button class="chip-b${equipped ? " on" : ""}" data-act="set-title" data-id="${a.id}">${equipped ? "Showing as title" : "Use as title"}</button>` : ""}</div>`;
+      return `<div class="badge-wrap">${badgeHtml(a, got)}${got ? `<button class="chip-b${equipped ? " on" : ""}" data-act="set-title" data-id="${esc(a.id)}">${equipped ? "Showing as title" : "Use as title"}</button>` : ""}</div>`;
     }).join("")}</div>
     <div class="sec-head"><h3>Badges earned</h3></div>
     <div class="list">${achievementCounts().map((r) => `<div class="list-row">
@@ -3442,7 +3757,7 @@ function viewYouParty() {
       <div><span class="lbl">Invite code</span><b class="code">${esc(S.party.code)}</b></div>
       <div class="btn-col"><button class="btn sm" data-act="share-invite">${ico("share")}Invite</button><button class="btn ghost sm" data-act="copy-code">Copy code</button></div>
     </div>
-    <div class="list">${members.map(([id, m2]) => `<button class="list-row" data-act="open-profile" data-id="${id}">${av(m2, 30)}<span class="fx"><b>${nm(m2)}${id === S.pid ? '<em class="you-tag">You</em>' : ""}</b>
+    <div class="list">${members.map(([id, m2]) => `<button class="list-row" data-act="open-profile" data-id="${esc(id)}">${av(m2, 30)}<span class="fx"><b>${nm(m2)}${id === S.pid ? '<em class="you-tag">You</em>' : ""}</b>
         <span class="hint">${scoreFor(id, THIS_WEEK)} pts this week${streakFor(id) >= 3 ? " · " + streakFor(id) + " day streak" : ""}</span></span>
         <span class="pts-pos">${scoreFor(id, "overall")}</span></button>`).join("")}</div>
     ${HOSTED ? "" : `<p class="hint">About ${docCount.toLocaleString()} of 5,000 party records used${docCount > 4500 ? ". You're close to the limit." : ""}</p>`}
@@ -3495,7 +3810,7 @@ function viewYouTaskList() {
     <div class="sec-head"><h3>The task list</h3><span class="hint">${allTasks.length}</span></div>
     ${allTasks.length ? `<div class="list">${allTasks.map((t) => `<div class="list-row"><div class="fx"><b>${esc(t.name)}</b>
         <span class="hint">${esc(t.cat || "Goals")} · +${t.points}${freqBadge(taskFreq(t)) ? " · " + freqBadge(taskFreq(t)) : ""}${t.addedBy ? " · added by " + esc(memberFirstName(t.addedBy)) : ""}</span></div>
-        ${(t.addedBy === S.pid || amOwner) ? `<button class="chip-b" data-act="del-custom" data-id="${t.id}">Remove</button>` : ""}
+        ${(t.addedBy === S.pid || amOwner) ? `<button class="chip-b" data-act="del-custom" data-id="${esc(t.id)}">Remove</button>` : ""}
       </div>`).join("")}</div>` : '<div class="empty-state"><b>No tasks yet</b><span>Add the first one above.</span></div>'}`;
 }
 function viewYouEditProfile() {
@@ -3516,7 +3831,7 @@ function viewYouEditProfile() {
 function viewYouSettings() {
   const me = S.members[S.pid] || {};
   const pref = themePref(), P = getPrefs(), isOwner = S.pid === partyOwnerId();
-  const sw = (key, on) => `<button class="sw" role="switch" aria-checked="${on}" data-act="${key === "demolive" ? "toggle-demo-live" : "toggle-pref"}" data-k="${key}"></button>`;
+  const sw = (key, on, label) => `<button class="sw" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="${key === "demolive" ? "toggle-demo-live" : "toggle-pref"}" data-k="${key}"></button>`;
   const link = (label, act, extra, sub, tone) => `<button class="set-row link${tone ? " " + tone : ""}" data-act="${act}" ${extra || ""}><span>${label}${sub ? `<small>${sub}</small>` : ""}</span>${ico("chevRight", "chev")}</button>`;
   return `<div class="set-sec">Your account</div>
     <div class="set-list">
@@ -3528,7 +3843,7 @@ function viewYouSettings() {
     <div class="seg">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-act="set-theme" data-v="${v}" aria-current="${pref === v}">${l}</button>`).join("")}</div>
     <div class="set-sec">Preferences</div>
     <div class="set-list">
-      <div class="set-row"><span>Autoplay videos<small>Play videos silently as you scroll</small></span>${sw("autoplay", P.autoplay)}</div>
+      <div class="set-row"><span>Autoplay videos<small>Play videos silently as you scroll</small></span>${sw("autoplay", P.autoplay, "Autoplay videos")}</div>
     </div>
     <div class="set-sec">Party</div>
     <div class="set-list">
@@ -3537,7 +3852,7 @@ function viewYouSettings() {
     </div>
     ${S.party.demo && isOwner ? `<div class="set-sec">Demo tools</div>
     <div class="set-list">
-      <div class="set-row"><span>Live activity<small>Sample teammates post, like and comment while you watch</small></span>${sw("demolive", S.demoLive)}</div>
+      <div class="set-row"><span>Live activity<small>Sample teammates post, like and comment while you watch</small></span>${sw("demolive", S.demoLive, "Live activity")}</div>
       <button class="set-row link" data-act="demo-burst" ${S.demoBusy ? "disabled" : ""}><span>${S.demoBusy === "burst" ? "Adding activity…" : "Add more activity"}<small>18 new posts, about 60 reactions, about 30 comments</small></span>${ico("chevRight", "chev")}</button>
     </div>` : ""}
     ${HOSTED ? `<div class="set-sec">About</div>
@@ -3555,7 +3870,7 @@ function viewYouSettings() {
 function sheetWrap(title, body, o) {
   o = o || {};
   return `<div class="scrim" data-act="${o.lock ? "noop" : "scrim"}">
-    <div class="sheet" role="dialog" aria-modal="true"${title ? ` aria-label="${esc(String(title).replace(/<[^>]*>/g, ""))}"` : ""}><div class="sheet-card${o.cls ? " " + o.cls : ""}">
+    <div class="sheet" role="dialog" aria-modal="true" tabindex="-1"${title || o.label ? ` aria-label="${esc(String(title || o.label).replace(/<[^>]*>/g, ""))}"` : ""}><div class="sheet-card${o.cls ? " " + o.cls : ""}">
       <span class="grab"></span>
       ${title ? `<div class="sheet-head"><h2>${title}</h2>${o.noClose ? "" : `<button class="icon-btn sm" data-act="close-modal" aria-label="Close">${ico("close")}</button>`}</div>` : ""}
       ${body}
@@ -3659,10 +3974,10 @@ function renderModal() {
         const who = S.members[it.who] || { name: it.name || "Someone" };
         const line = it.k === "react" ? `reacted ${it.emojis.join(" ")} to your post`
           : `commented: ${esc(it.text.length > 70 ? it.text.slice(0, 70) + "…" : it.text)}`;
-        return `<button class="act-row${it.ts > since ? " new" : ""}" data-act="activity-open" data-who="${esc(it.who)}"${it.e ? ` data-id="${it.e.id}"` : ""}>
+        return `<button class="act-row${it.ts > since ? " new" : ""}" data-act="activity-open" data-who="${esc(it.who)}"${it.e ? ` data-id="${esc(it.e.id)}"` : ""}>
           ${av(who, 38)}
           <span class="act-text"><b>${esc(firstName(who.name))}</b> ${line} <span class="act-ago">${ago(it.ts)}</span></span>
-          ${it.e && it.e.photo ? `<img class="act-thumb" src="${it.e.photo}" alt="" />` : ""}
+          ${it.e && it.e.photo ? `<img class="act-thumb" src="${esc(it.e.photo)}" alt="" />` : ""}
         </button>`;
       }).join("")}</div>` : '<div class="empty-state"><b>Nothing yet</b><span>Likes and comments on your posts show up here.</span></div>');
   }
@@ -3717,7 +4032,7 @@ function renderModal() {
         <p class="hint">You can log back in from this device at any time. Your party and posts will still be here.</p>
       </div>
       <button class="btn hot wide" data-act="confirm-logout">Log out</button>
-      <button class="btn ghost wide" style="margin-top:8px" data-act="close-modal">Cancel</button>`);
+      <button class="btn ghost wide" style="margin-top:8px" data-act="close-modal">Cancel</button>`, { label: "Log out" });
   }
   if (m.type === "footage") {
     const v = S.punishments[m.period];
@@ -3747,9 +4062,9 @@ function renderLightbox() {
   const e = entryLike(S.lightbox);
   if (!e) return "";
   const m = S.members[e.memberId] || { name: e.memberName, avatarSeed: e.avatarSeed, avatarColor: e.avatarColor };
-  return `<div class="lightbox" data-act="close-lightbox">
+  return `<div class="lightbox" role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1" data-act="close-lightbox">
     <div class="lb-top">${av(m, 34)}<div><b>${esc(m.name)}</b><small>${esc(e.taskName)} · ${ago(e.ts)}</small></div></div>
-    ${e.video ? `<video src="${mediaUrl(e.id, e.video)}" poster="${e.photo}" autoplay loop muted playsinline controls></video>` : `<img src="${e.photo}" alt="${esc(e.taskName)} — photo proof" />`}
+    ${e.video ? `<video src="${mediaUrl(e.id, e.video)}" poster="${esc(e.photo)}" autoplay loop muted playsinline controls></video>` : `<img src="${esc(e.photo)}" alt="${esc(e.taskName)} — photo proof" />`}
     ${e.note ? `<div class="cap"><b>${esc(firstName(m.name))}</b> ${esc(e.note)}</div>` : ""}
   </div>`;
 }
@@ -3803,10 +4118,11 @@ document.addEventListener("change", async (e) => {
     if (unitSel) unitSel.style.display = isCooldown ? "" : "none";
   }
 });
-document.addEventListener("click", async (e) => {
+async function onClick(e) {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   const a = el.dataset.act, d = el.dataset;
+  if (!S.modal && !S.lightbox) _lastTap = { act: a, id: d.id && SAFE_ID.test(d.id) ? d.id : "" };
 
   if (a === "onb-mode") { S.onbMode = d.mode; renderOnboard(); return; }
   if (a === "av-shuffle") { S.draftAv.seed = (Math.random() * 1e9) | 0; renderOnboard(); return; }
@@ -3886,8 +4202,8 @@ document.addEventListener("click", async (e) => {
     const aiRows = readReviewRowsFromDOM();
     const manualRows = (S.party.customTasks || []).filter((t) => t.source !== "ai");
     S.modal = null;
-    await savePartyPatch({ customTasks: [...manualRows, ...aiRows], themeGenCount: (S.party.themeGenCount || 0) + 1 });
-    toast("Task list updated"); return;
+    if (await patchParty({ customTasks: [...manualRows, ...aiRows], themeGenCount: (S.party.themeGenCount || 0) + 1 })) toast("Task list updated");
+    return;
   }
   if (a === "open-punish-gen") {
     S.punGen = { status: "idle", severity: S.punGen.severity || "", items: [], error: null };
@@ -3914,8 +4230,8 @@ document.addEventListener("click", async (e) => {
     const items = [...document.querySelectorAll(".pg-text")].map((i) => i.value.trim()).filter(Boolean);
     if (!items.length) return toast("Nothing to save");
     S.modal = null;
-    await savePartyPatch({ punishmentPool: items });
-    toast("Penalty list replaced"); return;
+    if (await patchParty({ punishmentPool: items })) toast("Penalty list replaced");
+    return;
   }
   if (a === "pg-append") {
     const items = [...document.querySelectorAll(".pg-text")].map((i) => i.value.trim()).filter(Boolean);
@@ -3924,15 +4240,15 @@ document.addEventListener("click", async (e) => {
     const existing = S.party.punishmentPool || [];
     const seen = new Set(existing.map((p) => p.toLowerCase()));
     const merged = [...existing, ...items.filter((p) => !seen.has(p.toLowerCase()))];
-    await savePartyPatch({ punishmentPool: merged });
-    toast("Added to the penalty list"); return;
+    if (await patchParty({ punishmentPool: merged })) toast("Added to the penalty list");
+    return;
   }
   if (a === "do-join") {
     const code = ($("#f-code").value || "").trim().toUpperCase(), nm = ($("#f-name").value || "").trim();
     if (code.length !== 5) return toast("Check the code");
     if (!nm) return toast("Add your name");
     const party = await S.backend.loadParty(code);
-    if (!party) return toast("No party with that code");
+    if (!party || party.deleted === true) return toast("No party with that code");
     localStorage.setItem("rcpt:name", nm);
     await S.backend.saveMember(code, S.pid, { name: nm, avatarSeed: S.draftAv.seed, avatarColor: S.draftAv.color, joinedAt: Date.now() });
     rememberParty(code, party.name);
@@ -4021,7 +4337,7 @@ document.addEventListener("click", async (e) => {
       clearTimeout(_tap.timer); _tap = { id: null, t: 0, timer: 0 };
       const already = !!((S.reactions[d.id] || {})["❤️"] || {})[S.pid];
       if (!already) toggleReaction(d.id, "❤️");
-      const wrap = document.querySelector(`.post-photo-wrap[data-id="${d.id}"]`);
+      const wrap = document.querySelector(`.post-photo-wrap[data-id="${esc(d.id)}"]`);
       if (wrap) { wrap.insertAdjacentHTML("beforeend", `<svg class="heart-pop" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS.heart}</svg>`); setTimeout(() => { const h = wrap.querySelector(".heart-pop"); if (h) h.remove(); }, 800); }
       return;
     }
@@ -4036,7 +4352,7 @@ document.addEventListener("click", async (e) => {
     }, 320) };
     return;
   }
-  if (a === "comment-focus") { const i = document.querySelector(`.comment-input[data-id="${d.id}"]`); if (i) i.focus(); return; }
+  if (a === "comment-focus") { const i = document.querySelector(`.comment-input[data-id="${esc(d.id)}"]`); if (i) i.focus(); return; }
   if (a === "react-picker") { if (_reactPicker.has(d.id)) _reactPicker.delete(d.id); else _reactPicker.add(d.id); render(); return; }
   if (a === "open-profile") { openProfile(d.id); return; }
   if (a === "show-likes") { S.modal = { type: "likes", id: d.id }; render(); return; }
@@ -4096,7 +4412,7 @@ document.addEventListener("click", async (e) => {
   if (a === "activity-open") { S.modal = null; const en = d.id && entryLike(d.id); if (en && en.photo) { S.lightbox = d.id; render(); } else openProfile(d.who); return; }
   if (a === "comments-expand") { _expandedComments.add(d.id); render(); return; }
   if (a === "comment-send") {
-    const inp = document.querySelector(`.comment-input[data-id="${d.id}"]`);
+    const inp = document.querySelector(`.comment-input[data-id="${esc(d.id)}"]`);
     await addComment(d.id, inp ? inp.value : "");
     return;
   }
@@ -4130,20 +4446,21 @@ document.addEventListener("click", async (e) => {
     const cat = ((catInp && catInp.value) || "").trim().slice(0, 28) || "Goals";
     const freq = readFreqFromCtForm();
     if (!nameV) return toast("Name the task");
-    await savePartyPatch({ customTasks: [...(S.party.customTasks || []), { id: "custom__" + rid(), name: nameV, points: pts, cat, addedBy: S.pid, freq }] });
-    toast("Task added"); return;
+    if (await addToParty("customTasks", { id: "custom__" + rid(), name: nameV, points: pts, cat, addedBy: S.pid, freq })) toast("Task added");
+    return;
   }
   if (a === "del-custom") {
-    await savePartyPatch({ customTasks: (S.party.customTasks || []).filter((t) => t.id !== d.id) });
+    const task = (S.party.customTasks || []).find((t) => t.id === d.id);
+    if (task) await removeFromParty("customTasks", task);
     return;
   }
   if (a === "add-punish") {
     const val = ($("#pu-new").value || "").trim();
     if (!val) return;
-    await savePartyPatch({ punishmentPool: [...(S.party.punishmentPool || []), val] });
-    toast("Added"); return;
+    if (await addToParty("punishmentPool", val)) toast("Added");
+    return;
   }
-  if (a === "del-punish") { const l = [...(S.party.punishmentPool || [])]; l.splice(+d.i, 1); await savePartyPatch({ punishmentPool: l }); return; }
+  if (a === "del-punish") { const val = (S.party.punishmentPool || [])[+d.i]; if (val != null) await removeFromParty("punishmentPool", val); return; }
 
   if (a === "open-vote") { S.pendingBallot = {}; openVote(d.period); return; }
   if (a === "nom-custom") {
@@ -4169,13 +4486,13 @@ document.addEventListener("click", async (e) => {
   if (a === "close-early") { closeVoteEarly(d.period); return; }
   if (a === "post-appeal") { const inp = $("#appeal-" + d.period); postAppeal(d.period, inp ? inp.value : ""); return; }
   if (a === "reopen-vote") { S.pendingBallot = {}; reopenVote(d.period); return; }
-  if (a === "cancel-vote") { S.pendingBallot = {}; await S.backend.clearPunishment(S.party.code, d.period); toast("Cleared"); return; }
+  if (a === "cancel-vote") { S.pendingBallot = {}; if (await saved(() => S.backend.clearPunishment(S.party.code, d.period))) toast("Cleared"); return; }
 
   if (a === "save-profile") {
     const nm = ($("#pf-name").value || "").trim() || S.members[S.pid].name;
     const bio = ($("#pf-bio") ? $("#pf-bio").value : S.members[S.pid].bio || "").trim().slice(0, 150);
-    await saveMyProfile({ name: nm, bio });
-    toast("Saved"); return;
+    if (await saveMyProfile({ name: nm, bio })) toast("Saved");
+    return;
   }
   if (a === "switch-party") {
     teardownToIntro(S.party.code, "join");
@@ -4193,10 +4510,10 @@ document.addEventListener("click", async (e) => {
   if (a === "leave-party") {
     const code = d.code || (S.party && S.party.code);
     if (!code) return;
-    // Leaving only forgets the local pointer — your member doc and history stay in the party's
-    // record, so rejoining with the same code brings everything back. Surface the code so an
-    // accidental click is trivially recoverable, since there's no server-side undo for this.
-    forgetParty(code);
+    // Leaving only hides the party from your list: your member doc and posts stay in the party's record, so
+    // rejoining with the same code brings everything back. The toast shows the code so an accidental tap is
+    // easy to undo, and deleting your account still finds (and cleans up) the parties you've left.
+    forgetParty(code, true);
     toast("Left " + code + ". You can rejoin any time with that code");
     if (!S.party || code !== S.party.code) { render(); return; }
     S.modal = null;
@@ -4212,8 +4529,22 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (a === "open-parties") { S.modal = { type: "parties" }; render(); return; }
-});
+  if (a === "reload") { location.reload(); return; }
+}
+document.addEventListener("click", (e) => onClick(e).catch((err) => { console.error(err); toast("Something went wrong. Try again."); }));
 document.addEventListener("keydown", (e) => {
+  const tile = e.target && e.target.matches && e.target.matches('[role="button"][data-act]');
+  if (tile && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); return; } // photo and video tiles work from the keyboard
+  if (e.key === "Tab" && (S.modal || S.lightbox)) { // keep Tab inside the open sheet or photo viewer
+    const dlg = document.querySelector(".sheet, .lightbox");
+    const items = dlg ? [...dlg.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]):not([hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])")] : [];
+    if (dlg && items.length) {
+      const first = items[0], last = items[items.length - 1];
+      if (!dlg.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && (document.activeElement === first || document.activeElement === dlg)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  }
   if (e.key === "Escape") { if (S.lightbox) { S.lightbox = null; render(); } else if (S.modal) { S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; render(); } }
   if (e.key === "Enter" && e.target.id === "fb-pass") { e.preventDefault(); fbSubmitEmail(); return; }
   if (e.key === "Enter" && e.target.classList && e.target.classList.contains("comment-input")) {
@@ -4567,7 +4898,15 @@ function firestoreShim(fs) {
   return {
     doc(path) {
       const ref = fs.doc(path);
-      return { get: () => ref.get(), set: (d) => ref.set(clean(d)), update: (p) => ref.update(flatten(clean(p), "", {})), delete: () => ref.delete(), onSnapshot: (a, b) => ref.onSnapshot(a, b) };
+      const FV = () => firebase.firestore.FieldValue;
+      return {
+        get: () => ref.get(), set: (d) => ref.set(clean(d)), update: (p) => ref.update(flatten(clean(p), "", {})), delete: () => ref.delete(), onSnapshot: (a, b) => ref.onSnapshot(a, b),
+        // changes that don't overwrite what other people are saving at the same moment
+        mergeSet: (d) => ref.set(clean(d), { merge: true }),
+        deletePath: (parts) => ref.update(new firebase.firestore.FieldPath(...parts), FV().delete()),
+        arrayUnion: (field, item) => ref.set({ [field]: FV().arrayUnion(clean(item)) }, { merge: true }),
+        arrayRemove: (field, item) => ref.update({ [field]: FV().arrayRemove(clean(item)) }),
+      };
     },
     collection(path) { return fs.collection(path); },
   };
@@ -4591,22 +4930,31 @@ async function loadFirebase() {
 }
 /* Hosted mode only: remove the person's posts and memberships, then their login. */
 async function deleteAccount() {
-  const uid = S.pid, list = myParties();
+  const uid = S.pid;
+  let list = myParties();
+  try { // parties you left are still yours to clean up
+    const snap = await _fb.fs.collection("users/" + uid + "/parties").get();
+    snap.docs.map((d) => d.data()).forEach((r) => { if (r && r.code && !list.some((l) => l.code === r.code)) list = [...list, r]; });
+  } catch {}
   S.accountBusy = true; render();
   try {
     for (const p of list) {
       const party = await S.backend.loadParty(p.code).catch(() => null);
       if (party && !party.deleted && party.ownerId === uid) { S.accountBusy = false; S.modal = null; render(); return toast('First delete the party you created: "' + party.name + '"'); }
     }
+    const failed = [];
     for (const p of list) {
       const code = p.code;
       try {
         const snap = await _fb.fs.collection("parties/" + code + "/log").where("memberId", "==", uid).get();
-        for (const d of snap.docs) await _fb.db.doc("parties/" + code + "/log/" + d.id).delete();
+        for (const d of snap.docs) await S.backend.deleteEntry(code, d.id); // the post's reactions and comments go with it
+        const votes = await _fb.fs.collection("parties/" + code + "/punishments").get();
+        for (const d of votes.docs) { const f = (d.data() || {}).footage; if (f && f.by === uid) await _fb.db.doc("parties/" + code + "/punishments/" + d.id).update({ footage: null }); }
         await _fb.db.doc("parties/" + code + "/members/" + uid).delete();
-      } catch {}
+      } catch (e) { console.warn("couldn't clean up " + code, e); failed.push(p.name || code); continue; }
       await _fb.db.doc("users/" + uid + "/parties/" + code).delete().catch(() => {});
     }
+    if (failed.length) { S.accountBusy = false; S.modal = null; render(); return toast("Couldn't remove your posts from " + failed[0] + ". Try again."); }
     localStorage.removeItem(partiesKey());
     await _fb.auth.currentUser.delete();
     S.accountBusy = false; S.modal = null;
@@ -4619,8 +4967,9 @@ async function deleteAccount() {
 async function syncMyParties() {
   try {
     const snap = await _fb.fs.collection("users/" + S.pid + "/parties").get();
-    const remote = snap.docs.map((d) => d.data());
-    const local = myParties();
+    const all = snap.docs.map((d) => d.data()), left = new Set(all.filter((d) => d.left).map((d) => d.code));
+    const remote = all.filter((d) => !d.left);
+    const local = myParties().filter((l) => !left.has(l.code));
     const merged = [...remote, ...local.filter((l) => !remote.some((r) => r.code === l.code))];
     localStorage.setItem(partiesKey(), JSON.stringify(merged.slice(0, 20)));
     local.filter((l) => !remote.some((r) => r.code === l.code)).forEach((l) => _fb.db.doc("users/" + S.pid + "/parties/" + l.code).set(l).catch(() => {}));
@@ -4677,7 +5026,11 @@ async function onAuth(user) {
 const AUTH_MSG = {
   "auth/invalid-email": "That email address doesn't look right.",
   "auth/missing-password": "Enter your password.",
-  "auth/weak-password": "Pick a password with at least 6 characters.",
+  "auth/weak-password": "Pick a password with at least 8 characters.",
+  "auth/password-does-not-meet-requirements": "Pick a password with at least 8 characters.",
+  "auth/user-disabled": "This account has been disabled.",
+  "auth/missing-email": "Enter your email address.",
+  "auth/operation-not-allowed": "That way of signing in isn't turned on.",
   "auth/email-already-in-use": "There's already an account with that email. Try logging in.",
   "auth/invalid-credential": "Wrong email or password.",
   "auth/wrong-password": "Wrong email or password.",
@@ -4698,7 +5051,7 @@ function renderHostedLogin() {
     <div class="or-line"><span>or use email</span></div>
     <div class="card">
       <label class="field"><span class="lbl">Email</span><input type="email" id="fb-email" autocomplete="email" value="${esc(f.email)}" placeholder="you@example.com" /></label>
-      <label class="field"><span class="lbl">Password</span><input type="password" id="fb-pass" autocomplete="${up ? "new-password" : "current-password"}" placeholder="${up ? "At least 6 characters" : "Your password"}" /></label>
+      <label class="field"><span class="lbl">Password</span><input type="password" id="fb-pass" autocomplete="${up ? "new-password" : "current-password"}" placeholder="${up ? "At least 8 characters" : "Your password"}" /></label>
       ${f.error ? `<p class="hint" style="color:var(--hot);margin:0 0 10px">${esc(f.error)}</p>` : ""}
       <button class="btn wide" data-act="fb-email-submit" ${f.busy ? "disabled" : ""}>${f.busy ? "Please wait…" : up ? "Create account" : "Log in"}</button>
       <p class="foot-note" style="margin-top:14px">${up ? "Already have an account?" : "New here?"} <button class="link" data-act="fb-toggle">${up ? "Log in" : "Create an account"}</button>
@@ -4711,6 +5064,7 @@ async function fbSubmitEmail() {
   const f = S.authForm, email = ($("#fb-email").value || "").trim(), pass = $("#fb-pass").value || "";
   f.email = email; f.error = ""; f.busy = true; renderHostedLogin();
   try {
+    if (f.mode === "signup" && pass.length < 8) { const e = new Error("short password"); e.code = "auth/weak-password"; throw e; }
     if (f.mode === "signup") await _fb.auth.createUserWithEmailAndPassword(email, pass);
     else await _fb.auth.signInWithEmailAndPassword(email, pass);
   } catch (e) { f.error = AUTH_MSG[e.code] !== undefined ? AUTH_MSG[e.code] : "Couldn't sign in. Try again."; }
