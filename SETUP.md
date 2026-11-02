@@ -118,10 +118,12 @@ What the code itself enforces (and `npm test` checks):
   Everything read back from the database is also checked before a screen uses it.
 - **The AI service** only runs the server-side prompt templates, and requires App Check.
 
-Settings on the Firebase project itself (one-time; the first two are not part of a deploy):
+Settings on the Firebase project itself (one-time; the first two are not part of a deploy). **Both are already on for the live
+project** (turned on November 2, 2026); do them again on any new project:
 
 - **Password length.** The sign-up form asks for 8+ characters. To require it on the server too: Firebase console →
-  Authentication → Settings → Password policy → set the minimum length to 8 and enforce it.
+  Authentication → Settings → Password policy → set the minimum length to 8 and enforce it. (Leave "force upgrade on sign-in" off,
+  so people with an older, shorter password can still log in.)
 - **Delete protection** so the database can't be removed by accident:
   `npx firebase firestore:databases:update "(default)" --delete-protection ENABLED --project <project-id>`
 - **App Check for the database and sign-in.** It's enforced for the AI service. To also enforce it for Firestore and
@@ -140,4 +142,4 @@ Settings on the Firebase project itself (one-time; the first two are not part of
 - **Party codes** are 5 characters — fine for friend groups; a longer code or join-approval step is safer if codes get shared widely.
 - **AI limits:** Gemini's free tier allows only a few requests per minute. A busy group may see the basic fallback list now and then.
 - **Scale:** the app downloads a whole party's posts when opened. Fine for hundreds of posts; thousands will need paging.
-- **No email verification.** Anyone can sign up with any email address. The sign-up form asks for 8+ characters; the server accepts 6+ until you switch on the password policy above.
+- **No email verification.** Anyone can sign up with any email address. The live project requires 8+ characters for new passwords (the password policy above); a new project accepts 6+ until you switch that on.
