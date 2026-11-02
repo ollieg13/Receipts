@@ -148,6 +148,7 @@ await check("posting gives the three of them different scores so there is a last
   eq(cy.ev(`lowScorer(THIS_WEEK).id`), "cy");
 });
 await check("anyone can open the vote, and everyone sees it", async () => {
+  await until(() => bo.ev(`lowScorer(THIS_WEEK).id`) === "cy", "bo to see the same last place as everyone else"); // the opener works from their own copy of the posts
   await bo.ev(`openVote(THIS_WEEK)`);
   await until(() => [ada, bo, cy].every((c) => c.S.punishments[week(c)] && c.S.punishments[week(c)].phase === "nominate"), "vote to open for all");
   eq(ada.S.punishments[week(ada)].targetId, "cy");

@@ -1,5 +1,5 @@
 // Network-first for our own files, so a new deploy shows up immediately; the cache only matters offline.
-const CACHE = "receipts-v3";
+const CACHE = "receipts-v4";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
