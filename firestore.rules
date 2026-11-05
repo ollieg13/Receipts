@@ -3,7 +3,6 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function me() { return request.auth.uid; }
     function partyPath(code) { return /databases/$(database)/documents/parties/$(code); }
     function isMember(code) {
       return signedIn() && exists(/databases/$(database)/documents/parties/$(code)/members/$(request.auth.uid));
@@ -94,6 +93,36 @@ service cloud.firestore {
     function ownsLogEntry(code, id) {
       return exists(/databases/$(database)/documents/parties/$(code)/log/$(id))
         && get(/databases/$(database)/documents/parties/$(code)/log/$(id)).data.memberId == request.auth.uid;
+    }
+
+    // ---- diagnostics: the app sends small batches of usage and error reports here ----
+    // Anyone signed in can add a report about themselves, at most one a minute (the sender has to move their own "last report" time
+    // in the same write, so the limit can't be skipped). Nobody, not even the sender, can read, change or delete a report from the app.
+    // Only the site's owner can, with admin access (scripts/admin.mjs or the Firebase console), and reports expire by themselves.
+    function diagGapOk(uid) {
+      let state = /databases/$(database)/documents/telemetry_state/$(uid);
+      return !exists(state) || request.time > get(state).data.last + duration.value(60, 's');
+    }
+    match /telemetry/{id} {
+      allow read, update, delete: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'sid', 'v', 'n', 'at', 'exp', 'data'])
+        && request.resource.data.keys().hasAll(['uid', 'sid', 'v', 'n', 'at', 'exp', 'data'])
+        && request.resource.data.uid == request.auth.uid
+        && text(request.resource.data.sid, 40) && text(request.resource.data.v, 40)
+        && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 400
+        && request.resource.data.at == request.time
+        && request.resource.data.exp is timestamp && request.resource.data.exp > request.time
+        && request.resource.data.exp <= request.time + duration.value(100, 'd')
+        && request.resource.data.data is string && request.resource.data.data.size() <= 24000
+        && diagGapOk(request.auth.uid)
+        && getAfter(/databases/$(database)/documents/telemetry_state/$(request.auth.uid)).data.last == request.time;
+    }
+    match /telemetry_state/{uid} {
+      allow read, delete: if false;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['last']) && request.resource.data.last == request.time
+        && diagGapOk(uid);
     }
 
     // each user's private list of parties they've joined

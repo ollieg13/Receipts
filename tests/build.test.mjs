@@ -53,6 +53,13 @@ check("the page loads its own files with versioned names, and the script is vali
   execFileSync("node", ["--check", join(dir, "app.js")]);
   assert(!/<script|<style/.test(read(dir, "app.js").slice(0, 200)), "wrapper tags left in app.js");
 });
+check("the build id is filled in, so every usage report names the version it came from", () => {
+  const js = read(dir, "app.js");
+  assert(!js.includes("__BUILD__"), "placeholder left in app.js");
+  const id = /const BUILD_ID = "([^"]*)"/.exec(js);
+  assert(id && /^([0-9a-f]{7}\+?|nogit)\.[0-9a-f]{10}$/.test(id[1]), "build id was " + (id && id[1]));
+  assert(/src="app\.js\?v=([0-9a-f]{10})"/.test(read(dir, "index.html")), "script not versioned");
+});
 check("the site's own config file is only the config", () => {
   const c = read(prodDir, "firebase-config.js");
   assert(/^window\.RCPT_FIREBASE = \{/.test(c) && !/emulator/.test(c), "production config looks wrong: " + c.slice(0, 80));

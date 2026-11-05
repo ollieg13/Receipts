@@ -327,6 +327,79 @@ await check("the owner can tear a party down, including comments, reactions, vot
   await assertSucceeds(o.doc(`parties/${CODE}`).delete());
 });
 
+console.log("diagnostics (write-only reports for the site's owner)");
+await env.clearFirestore();
+const TS = firebase.firestore.Timestamp;
+const DAY = 86400000;
+const report = (uid, extra = {}) => ({ uid, sid: "s1", v: "abc123", n: 3, at: FV.serverTimestamp(), exp: TS.fromMillis(now() + 90 * DAY), data: JSON.stringify({ ct: now(), e: [{ t: now(), k: "view", d: { v: "home" } }] }), ...extra });
+/** what the app does: the report and the sender's own "last report" time go in one batch */
+function sendReport(uid, extra = {}, state = { last: FV.serverTimestamp() }, ctx = db(uid)) {
+  const b = ctx.batch();
+  b.set(ctx.doc("telemetry/r" + Math.random().toString(36).slice(2)), report(uid, extra));
+  b.set(ctx.doc("telemetry_state/" + uid), state);
+  return b.commit();
+}
+await check("a signed-in person can send a report about themselves", () => assertSucceeds(sendReport("rep1")));
+await check("signed-out visitors can't send reports", () => assertFails(sendReport("rep2", {}, undefined, db(null))));
+await check("a report can't be sent in someone else's name", () => assertFails(sendReport("rep3", { uid: "someone-else" })));
+await check("a report has the fixed shape: no extra fields, nothing missing", async () => {
+  await assertFails(sendReport("rep4", { extra: "x" }));
+  const { data, ...noData } = report("rep4");
+  const f = db("rep4"), b = f.batch();
+  b.set(f.doc("telemetry/missing"), noData); b.set(f.doc("telemetry_state/rep4"), { last: FV.serverTimestamp() });
+  await assertFails(b.commit());
+});
+await check("reports are size-limited and must be real counts and server times", async () => {
+  await assertFails(sendReport("rep5", { data: "x".repeat(24001) }));
+  await assertSucceeds(sendReport("rep6", { data: "x".repeat(24000) }));
+  await assertFails(sendReport("rep7", { n: 0 }));
+  await assertFails(sendReport("rep7", { n: 401 }));
+  await assertFails(sendReport("rep7", { n: 1.5 }));
+  await assertFails(sendReport("rep7", { sid: "s".repeat(41) }));
+  await assertFails(sendReport("rep7", { v: "v".repeat(41) }));
+  await assertFails(sendReport("rep7", { at: TS.fromMillis(now()) })); // must be the server's time, not the phone's
+});
+await check("a report expires within 100 days, never in the past", async () => {
+  await assertFails(sendReport("rep8", { exp: TS.fromMillis(now() - DAY) }));
+  await assertFails(sendReport("rep8", { exp: TS.fromMillis(now() + 101 * DAY) }));
+  await assertSucceeds(sendReport("rep8", { exp: TS.fromMillis(now() + 99 * DAY) }));
+});
+await check("nobody can read, list, change or delete a report, not even the person who sent it", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc("telemetry/seeded").set({ uid: "rep9", sid: "s", v: "v", n: 1, at: TS.now(), exp: TS.fromMillis(now() + DAY), data: "{}" }); });
+  const own = db("rep9");
+  await assertFails(own.doc("telemetry/seeded").get());
+  await assertFails(own.collection("telemetry").get());
+  await assertFails(own.collection("telemetry").where("uid", "==", "rep9").get());
+  await assertFails(own.doc("telemetry/seeded").update({ n: 2 }));
+  await assertFails(own.doc("telemetry/seeded").delete());
+  await assertFails(db(null).doc("telemetry/seeded").get());
+});
+await check("a report has to move the sender's own last-report time in the same write", async () => {
+  await assertFails(db("rep10").doc("telemetry/alone").set(report("rep10"))); // no batch partner
+  const f = db("rep10"), b = f.batch();
+  b.set(f.doc("telemetry/other"), report("rep10")); b.set(f.doc("telemetry_state/someone-else"), { last: FV.serverTimestamp() });
+  await assertFails(b.commit()); // moving a stranger's time doesn't count
+  await assertFails(sendReport("rep10", {}, { last: TS.fromMillis(now()) })); // and it has to be the server's time
+});
+await check("one report a minute per person", async () => {
+  await assertSucceeds(sendReport("rate1"));
+  await assertFails(sendReport("rate1")); // straight away again
+  await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc("telemetry_state/rate2").set({ last: TS.fromMillis(now() - 30000) }); });
+  await assertFails(sendReport("rate2")); // 30 seconds ago
+  await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc("telemetry_state/rate3").set({ last: TS.fromMillis(now() - 120000) }); });
+  await assertSucceeds(sendReport("rate3")); // two minutes ago
+});
+await check("the last-report record is private and holds only a server time", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc("telemetry_state/priv1").set({ last: TS.fromMillis(now() - DAY) }); });
+  await assertFails(db("priv1").doc("telemetry_state/priv1").get());
+  await assertFails(db("priv1").doc("telemetry_state/priv1").delete());
+  await assertFails(db("stranger").doc("telemetry_state/priv1").set({ last: FV.serverTimestamp() }));
+  await assertFails(db("priv1").doc("telemetry_state/priv1").set({ last: FV.serverTimestamp(), extra: 1 }));
+  await assertFails(db("priv1").doc("telemetry_state/priv1").set({ last: TS.fromMillis(now()) }));
+  await assertSucceeds(db("priv1").doc("telemetry_state/priv1").set({ last: FV.serverTimestamp() }));
+  await assertFails(db("priv1").doc("telemetry_state/priv1").set({ last: FV.serverTimestamp() })); // and not more than once a minute
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 await env.cleanup();
 process.exit(failed ? 1 : 0);

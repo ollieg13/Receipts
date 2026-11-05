@@ -8,6 +8,7 @@ reactions and comments. Points are the only currency; there is no shop.
 
 - `podium-or-penalty.html` — the whole app (also publishable as a Claude artifact).
 - `SETUP.md` — how to put it online (Firebase), including the AI suggestions.
+- `ADMIN.md` + `scripts/admin.mjs` — the owner-only usage and error reports: what the app records, and how to read it.
 - `firestore.rules` + `tests/rules.test.mjs` — the database security rules and their tests.
 - `build.mjs` — builds the deployable `site/`.
 - `tests/` — `npm test` runs the logic, security-rule, multi-person, hostile-data, claude.ai-mode and build checks.

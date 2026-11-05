@@ -1,0 +1,67 @@
+# Seeing how Receipts is used, and what breaks (owner only)
+
+The hosted app sends small usage and error reports to the project's database. **Only you can read them.** The app has no
+screen for them, and the database rules give nobody who uses the app any way to read, change or delete a report, not even
+the person it's about. You read them with `scripts/admin.mjs`, which signs in with your own Firebase login. (In this repo's
+Claude session, just ask: "how's the app doing?", "any errors?", "what did Ada do?" and it runs the commands below.)
+
+## What the app records
+Only on the hosted site, never in the claude.ai version, and never before someone has signed in:
+
+| Kind | What it holds |
+|---|---|
+| `session` | the device and browser, screen size, language, time zone, light or dark, whether it runs as an installed home-screen app, how long Firebase took to load, a random id for that phone, the build version |
+| `view` | which screen opened (`home`, `standings:board`, `sheet:create`, `you:settings`...): a short label, no names or ids |
+| `act` | which button was pressed (`react`, `tab`, `confirm-log`...): the button's name only |
+| `post`, `party_new`, `party_join`, `login`, `signup`, `ai`, `install`, `perf` | a few results: points and photo or video for a post, whether an AI suggestion worked (and from which source, how long), how fast the first screen appeared |
+| `err` | what broke: where it was caught (`window`, `promise`, `render`, `click`, `save`, `sync`, `boot`, `csp`), the message, the first lines of the stack, the error code, the screen it happened on, and how many times |
+| `feedback` | what someone typed into Settings → Send feedback, with the screen they were on |
+
+**Left out on purpose:** captions, comments, names, task and category names, photos and videos, emails, passwords. Every
+report is linked to the person's account id, and your commands join that to the name they use in their party and the
+email on their account. `/privacy.html` tells people all of this.
+
+## How it's stored and kept in check
+- A phone keeps a short list of events and sends it in one report at most once every ~75 seconds, when the app is hidden,
+  and straight away for errors and feedback. Anything unsent survives a closed tab and goes out next time.
+- Each report is one document in `telemetry` (at most 24,000 characters, 90-day expiry). The server allows each person one
+  report a minute, enforced in `firestore.rules` through a private `telemetry_state/{uid}` marker, so a bug or a hostile
+  client can't use up the free daily write allowance. That's about 2 writes per report, so around 12 writes per person per day.
+- The same error is recorded the first three times in a visit, then only every doubling (4th, 8th, 16th...).
+- Reports are deleted automatically 90 days after arriving (Firestore TTL on `telemetry.exp`; set up once with
+  `npm run admin -- setup`, already done for the live project).
+- Every report carries the build id (`<git commit>.<script hash>`, a `+` after the commit means uncommitted changes), so a
+  problem is tied to the exact version it happened on.
+
+## The commands
+Run from this folder after `npx firebase login`. Add `--emulator` to use the local emulators, `--days N` to change how far back.
+
+| Command | Shows |
+|---|---|
+| `npm run admin -- report` | one page: people, sessions, posts, problems, feedback, AI use, sign-up funnel, speed, per-day chart, top screens and buttons, devices, versions (last 7 days) |
+| `npm run admin -- errors` | problems grouped by what went wrong: how often, how many people, newest first, with where and the top of the stack (`--all` for the whole stack) |
+| `npm run admin -- users` | everyone with an account: name, email, joined, last seen, sessions, posts, devices, errors |
+| `npm run admin -- user ada` | one person (name, email or start of an id): account, parties, devices, activity, their problems, their last 40 events |
+| `npm run admin -- feedback` | the notes people sent, newest first, with who, which screen and which build |
+| `npm run admin -- activity` | day by day, then every screen and every button, with counts |
+| `npm run admin -- tail --minutes 30` | the raw recent events as they happened |
+| `npm run admin -- json --days 7` | every event as one JSON line, for any other analysis |
+| `npm run admin -- setup` | one time: tell Firestore to delete reports 90 days after they arrive |
+| `npm run admin -- prune --days 100` | how many reports are older than that (add `--yes` to delete them) |
+| `npm run admin -- prune --uid <id> --yes` | delete everything recorded about one person (if they ask) |
+| `npm run admin -- prune --all --yes` | delete every report |
+
+Reading costs Firestore reads from the free daily allowance (one per report). A week of reports for a friend group is a few
+hundred, so it's fine; the commands read only the period you ask for.
+
+## Turning it off, or deleting what's there
+- **Off for everyone:** add `"diag": false` to `firebase-config.json` and `npm run deploy`. The app then records and sends
+  nothing, and Settings no longer mentions it.
+- **Delete it all:** `npm run admin -- prune --all --yes`.
+- The privacy page (`assets/privacy.html`) describes this; change it if you change what's recorded.
+
+## Where it lives
+`podium-or-penalty.html` (the "diagnostics" section: `dx()`, `dxFlush()`, `dxCaptureError()`) records and sends;
+`firestore.rules` (`telemetry`, `telemetry_state`) controls who can write and read; `scripts/admin-lib.mjs` and
+`scripts/admin.mjs` read and count; tests are `tests/diag.test.mjs`, `tests/admin.test.mjs` and the diagnostics part of
+`tests/rules.test.mjs`.

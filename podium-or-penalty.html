@@ -1130,7 +1130,7 @@ function reactionsToStored(data) {
 function makeCloud(db) {
   const P = (c) => "parties/" + c;
   const read = async (ref) => { const d = await ref.get(); return d.exists ? d.data() : null; };
-  const lost = (what) => (e) => { console.warn("Live updates stopped for " + what, e && e.code); S.syncError = true; render(); };
+  const lost = (what) => (e) => { console.warn("Live updates stopped for " + what, e && e.code); dxCaptureError("sync", e, { what }); S.syncError = true; render(); };
   const watch = (c, sub, each, cb) => db.collection(P(c) + "/" + sub).onSnapshot((s) => { const o = {}; s.docs.forEach((x) => each(o, x)); cb(o); }, lost(sub));
   return {
     mode: "cloud",
@@ -1326,6 +1326,157 @@ function selfId() {
   let id = localStorage.getItem("rcpt:self");
   if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : rid() + rid() + rid(); localStorage.setItem("rcpt:self", id); }
   return id;
+}
+
+/* ============================ diagnostics ============================ */
+/* On the hosted site the app keeps a short log of what people do and what goes wrong, and sends it in small batches to a
+   collection that the people using the app can't read (firestore.rules). The site's owner reads it with scripts/admin.mjs
+   (see ADMIN.md). It records which screens open, which buttons are pressed, a few results (a post was made, an AI suggestion
+   worked or failed) and errors. It never records what people write (names, captions, comments) or their photos.
+   Nothing in here is allowed to throw, change what's on screen, or get in the way: every entry point is wrapped. */
+const BUILD_ID = "__BUILD__"; // build.mjs puts the real build id here
+const DX_ON = HOSTED && window.RCPT_FIREBASE.diag !== false;
+const DX_KEY = "rcpt:dx", DX_NEXT = "rcpt:dxnext";
+const DX_MAX_CHARS = 20000, DX_MAX_QUEUE = 400, DX_MAX_ACTS = 400, DX_GAP = 75000; // the server allows one report a minute
+const DX_QUIET = new Set(["noop", "scrim"]);
+const DX = { q: [], sid: rid() + rid(), shownAt: Date.now(), view: "", seen: {}, acts: 0, busy: false, fails: 0, timer: 0, nextTry: 0, sessionSent: false, perfSent: false, how: "", fbMs: 0, off: false, inErr: false };
+const dxClean = (s, n) => String(s == null ? "" : s).replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{16,}/gi, "data:…").slice(0, n);
+
+/* Record one thing that happened. `urgent` ones (errors, feedback) are sent as soon as the server's one-a-minute limit allows. */
+function dx(kind, data, urgent) {
+  if (!DX_ON || DX.off) return;
+  try {
+    if (!urgent && DX.q.length >= DX_MAX_QUEUE) return;
+    if (kind === "act" && ++DX.acts > DX_MAX_ACTS) return;
+    const ev = { t: Date.now(), k: kind, u: S.pid || "" };
+    if (S.party && S.party.code) ev.p = S.party.code;
+    if (data) ev.d = data;
+    DX.q.push(ev);
+    if (urgent) dxFlush(); else dxSchedule();
+  } catch {}
+}
+function dxSchedule(ms) {
+  if (!DX_ON || DX.off || DX.timer) return;
+  DX.timer = setTimeout(() => { DX.timer = 0; dxFlush(); }, ms != null ? ms : Math.max(20000, DX.nextTry - Date.now()));
+}
+async function dxFlush() {
+  if (!DX_ON || DX.off || DX.busy || !DX.q.length) return;
+  try {
+    const user = _fb && _fb.auth && _fb.auth.currentUser;
+    if (!user) return;
+    const wait = DX.nextTry - Date.now();
+    if (wait > 0) { dxSchedule(wait + 500); return; }
+    const mine = DX.q.filter((e) => !e.u || e.u === user.uid), sent = [];
+    let size = 40;
+    for (const e of mine) {
+      const n = JSON.stringify(e).length + 1;
+      if (size + n > DX_MAX_CHARS) break;
+      size += n; sent.push(e);
+    }
+    if (!sent.length) { if (mine.length) DX.q = DX.q.filter((e) => e !== mine[0]); return; } // a single event too big to send is dropped
+    DX.busy = true;
+    const FV = firebase.firestore.FieldValue, T = firebase.firestore.Timestamp;
+    const body = JSON.stringify({ ct: Date.now(), e: sent.map(({ u, ...rest }) => rest) });
+    try {
+      await _fb.db.setAll([
+        { path: "telemetry/" + rid() + rid() + rid(), data: { uid: user.uid, sid: DX.sid, v: BUILD_ID, n: sent.length, at: FV.serverTimestamp(), exp: T.fromMillis(Date.now() + 90 * 86400000), data: body } },
+        { path: "telemetry_state/" + user.uid, data: { last: FV.serverTimestamp() } },
+      ]);
+      const gone = new Set(sent);
+      DX.q = DX.q.filter((e) => !gone.has(e));
+      DX.fails = 0; DX.nextTry = Date.now() + DX_GAP;
+      try { localStorage.setItem(DX_NEXT, String(DX.nextTry)); } catch {}
+      dxSave();
+      if (DX.q.some((e) => !e.u || e.u === user.uid)) dxSchedule(DX_GAP + 500);
+    } catch (err) { // never turned into an event itself: that would be a loop
+      DX.fails++; DX.nextTry = Date.now() + Math.min(900000, 60000 * Math.pow(2, DX.fails - 1));
+      if (DX.fails >= 8) DX.off = true;
+      dxSchedule(DX.nextTry - Date.now() + 500);
+    }
+  } catch {} finally { DX.busy = false; }
+}
+/* what's still unsent survives a closed tab or a reload, and goes out the next time */
+function dxSave() {
+  try { const keep = DX.q.slice(-200); if (keep.length) localStorage.setItem(DX_KEY, JSON.stringify(keep)); else localStorage.removeItem(DX_KEY); } catch {}
+}
+function dxRestore() {
+  try {
+    const old = JSON.parse(localStorage.getItem(DX_KEY) || "[]"), cutoff = Date.now() - 7 * 86400000;
+    localStorage.removeItem(DX_KEY); // taken over by this tab, so a second open tab doesn't send the same things again
+    if (Array.isArray(old)) DX.q = old.filter((e) => e && typeof e.k === "string" && typeof e.t === "number" && e.t > cutoff).slice(-200).concat(DX.q);
+    DX.nextTry = Math.max(DX.nextTry, Math.min(+localStorage.getItem(DX_NEXT) || 0, Date.now() + DX_GAP));
+  } catch {}
+}
+/* Which screen is showing, as a short label with no names or ids in it. */
+function dxViewKey() {
+  if (!S.ready) return "";
+  if (S.loggedOut) return "login";
+  if (!S.party || !S.members[S.pid]) return "onboard:" + (S.onbMode === "join" ? "join" : S.onbStep || "basics");
+  if (S.lightbox) return "photo";
+  if (S.modal) return "sheet:" + S.modal.type;
+  if (S.profileId) return "profile:other";
+  if (S.tab === "you") return "you:" + (S.youPage || S.profTab || "posts");
+  if (S.tab === "standings") return "standings:" + (S.boardView || "board");
+  return S.tab || "home";
+}
+function dxTrackView() {
+  if (!DX_ON) return;
+  try { const v = dxViewKey(); if (v && v !== DX.view) { DX.view = v; dx("view", { v }); } } catch {}
+}
+function dxDevice() {
+  const out = { fb: DX.fbMs };
+  try {
+    const n = navigator, c = n.connection || {};
+    out.ua = dxClean(n.userAgent, 180); out.lang = n.language || ""; out.net = c.effectiveType || "";
+    out.pwa = isStandalone(); out.theme = themePref(); out.inv = !!pendingInvite();
+    if (typeof screen !== "undefined") out.scr = screen.width + "x" + screen.height;
+    if (typeof innerWidth === "number") out.vp = innerWidth + "x" + innerHeight;
+    out.dpr = window.devicePixelRatio || 1;
+    try { out.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+    try { out.ref = document.referrer ? new URL(document.referrer).hostname : ""; } catch {}
+    try { let dev = localStorage.getItem("rcpt:dev"); if (!dev) { dev = rid() + rid(); localStorage.setItem("rcpt:dev", dev); } out.dev = dev; } catch {} // tells one person's phones apart
+  } catch {}
+  return out;
+}
+/* Something broke. The same problem is recorded the first three times, then only every doubling (4th, 8th, 16th…). */
+function dxCaptureError(src, err, extra) {
+  if (!DX_ON || DX.off || DX.inErr) return;
+  DX.inErr = true;
+  try {
+    const msg = dxClean(err && err.message != null ? err.message : err, 200) || "unknown";
+    const stack = dxClean(err && err.stack, 600).split("\n").slice(0, 6).join("\n");
+    const code = err && err.code ? dxClean(err.code, 60) : "";
+    const fp = src + "|" + code + "|" + msg.slice(0, 80) + "|" + (stack.split("\n")[1] || "").trim().slice(0, 80);
+    const rec = DX.seen[fp] || (DX.seen[fp] = { n: 0 });
+    rec.n++;
+    if (rec.n > 3 && (rec.n & (rec.n - 1)) !== 0) return;
+    if (Object.keys(DX.seen).length > 80) return;
+    dx("err", { src, m: msg, ...(code ? { c: code } : {}), ...(stack ? { s: stack } : {}), n: rec.n, v: DX.view, ...(extra || {}) }, true);
+  } catch {} finally { DX.inErr = false; }
+}
+/* run `fn` once what's waiting has had a moment to go out (used right before signing out, when nothing can be sent any more) */
+function dxFlushThen(fn) {
+  let done = false;
+  const go = () => { if (!done) { done = true; fn(); } };
+  try { Promise.race([dxFlush(), new Promise((r) => setTimeout(r, 1500))]).then(go, go); } catch { go(); }
+}
+function dxVisibility() {
+  try {
+    if (document.hidden) { dx("hide", { dur: Math.round((Date.now() - DX.shownAt) / 1000) }); dxSave(); dxFlush(); }
+    else DX.shownAt = Date.now();
+  } catch {}
+}
+if (DX_ON) {
+  dxRestore();
+  try {
+    addEventListener("error", (e) => dxCaptureError("window", e && (e.error || e.message), { l: e && e.lineno, c: e && e.colno }));
+    addEventListener("unhandledrejection", (e) => dxCaptureError("promise", e && e.reason));
+    addEventListener("securitypolicyviolation", (e) => dxCaptureError("csp", { message: (e.violatedDirective || "") + " " + (e.blockedURI || "") }));
+    addEventListener("online", () => { dx("net", { on: 1 }); dxSchedule(3000); });
+    addEventListener("offline", () => dx("net", { on: 0 }));
+    addEventListener("pagehide", dxSave);
+    document.addEventListener("visibilitychange", dxVisibility);
+  } catch {}
 }
 
 /* A person stays server-side a member of every party they've ever joined — this list is only the
@@ -1592,6 +1743,7 @@ async function saved(task, undo, message) {
   try { await task(); return true; }
   catch (e) {
     console.warn("save failed:", e);
+    dxCaptureError("save", e, message ? { ui: dxClean(message, 80) } : null);
     try { if (undo) undo(); } catch {}
     render();
     toast(message || SAVE_FAILED);
@@ -1624,6 +1776,7 @@ async function commitEntry(task, note, photo, video) {
     S.modal = { type: "log", task: { ...task, cat: task.cat || "Custom" } };
     S.draftPhoto = photo; S.draftVideo = video || null; S.draftBusy = null; S.draftNote = note || "";
   }, "Couldn't post that. Check your connection and try again.");
+  if (ok) dx("post", { pts, media: video ? "video" : "photo", note: !!entry.note });
   if (ok) toast("Posted +" + pts + " pts" + (after ? (before && after < before ? " · now #" + after : " · you're #" + after) : ""));
 }
 async function removeEntry(id) {
@@ -2084,15 +2237,18 @@ async function aiJson(prompt, localFn, tpl) {
 }
 
 async function generateTasksWithAI(themeText, existingNames, count) {
+  const t0 = Date.now();
   const taskCount = clamp(count || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASK_COUNT);
   const avoid = (existingNames || []).slice(0, 40).join("; ");
   try {
     const { data, source } = await aiJson(buildTaskGenPrompt(themeText, taskCount, avoid), () => localTaskData(themeText, taskCount), AI_TPL.tasks(themeText, taskCount, avoid));
     const cleaned = sanitizeGeneratedTasks(data, existingNames, taskCount);
     const minOk = Math.max(3, Math.ceil(taskCount * 0.5));
-    if (cleaned.length < minOk) return { ok: false, reason: "empty" };
+    if (cleaned.length < minOk) { dx("ai", { kind: "tasks", ok: false, reason: "empty", ms: Date.now() - t0 }); return { ok: false, reason: "empty" }; }
+    dx("ai", { kind: "tasks", ok: true, src: source, n: cleaned.length, ms: Date.now() - t0 });
     return { ok: true, tasks: cleaned, source };
   } catch (err) {
+    dx("ai", { kind: "tasks", ok: false, reason: (err && err.code) || "upstream_error", ms: Date.now() - t0 });
     return { ok: false, reason: (err && err.code) || "upstream_error", message: err && err.message };
   }
 }
@@ -2105,13 +2261,16 @@ Reply with ONLY JSON matching: {"points": integer, "category": string}. No other
 /* Manual add-task clamps 1-50 (matches #ct-pts' own bounds) — wider than the 3-40 batch-generation
    range above, since this fills the same field a human would otherwise type any 1-50 value into. */
 async function suggestTaskPoints(name, existingCategories) {
+  const t0 = Date.now();
   try {
     const { data } = await aiJson(buildPointSuggestPrompt(name, existingCategories), () => localPointSuggestion(name, existingCategories), AI_TPL.points(name, existingCategories));
     const raw = Math.round(Number(data && data.points));
     const points = clamp(Number.isFinite(raw) ? raw : 10, 1, 50);
     const category = String((data && data.category) || "").trim().slice(0, 28);
+    dx("ai", { kind: "points", ok: true, ms: Date.now() - t0 });
     return { ok: true, points, category };
   } catch (err) {
+    dx("ai", { kind: "points", ok: false, reason: (err && err.code) || "upstream_error", ms: Date.now() - t0 });
     return { ok: false, reason: (err && err.code) || "upstream_error", message: err && err.message };
   }
 }
@@ -2152,12 +2311,15 @@ function sanitizeGeneratedPunishments(data, existingPool) {
   return out;
 }
 async function generatePunishmentsWithAI(severityText, existingPool) {
+  const t0 = Date.now();
   try {
     const { data, source } = await aiJson(buildPunishmentGenPrompt(severityText), () => localPunishments(severityText), AI_TPL.penalties(severityText, 10));
     const cleaned = sanitizeGeneratedPunishments(data, existingPool);
-    if (cleaned.length < MIN_PUN_OK) return { ok: false, reason: "empty" };
+    if (cleaned.length < MIN_PUN_OK) { dx("ai", { kind: "penalties", ok: false, reason: "empty", ms: Date.now() - t0 }); return { ok: false, reason: "empty" }; }
+    dx("ai", { kind: "penalties", ok: true, src: source, n: cleaned.length, ms: Date.now() - t0 });
     return { ok: true, punishments: cleaned, source };
   } catch (err) {
+    dx("ai", { kind: "penalties", ok: false, reason: (err && err.code) || "upstream_error", ms: Date.now() - t0 });
     return { ok: false, reason: (err && err.code) || "upstream_error", message: err && err.message };
   }
 }
@@ -2424,7 +2586,7 @@ function rememberAccount(id, m) {
 }
 function logout() {
   demoLiveStop();
-  if (HOSTED && _fb) { S.modal = null; _fb.auth.signOut(); return; }
+  if (HOSTED && _fb) { S.modal = null; dx("logout"); dxFlushThen(() => _fb.auth.signOut()); return; }
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
   resetActiveParty();
@@ -2614,6 +2776,7 @@ function entryLike(id) {
 
 /* ============================ render ============================ */
 function render() {
+  dxTrackView();
   if (!S.ready || S.switchingParty) return renderSplash();
   if (S.loggedOut) return HOSTED ? renderHostedLogin() : renderLogin();
   if (!S.party || !S.members[S.pid]) return renderOnboard();
@@ -2624,6 +2787,7 @@ function render() {
   try { renderApp(); S.renderError = null; }
   catch (err) {
     console.error("Couldn't draw the screen:", err);
+    dxCaptureError("render", err);
     S.renderError = String((err && err.message) || err);
     app.innerHTML = `<div class="gate"><div class="hero">${brandBlock(true)}<h1>Something went wrong</h1><p>This screen couldn't be shown. Reloading usually fixes it.</p></div><button class="btn wide" data-act="reload">Reload</button></div>`;
     return;
@@ -2898,6 +3062,7 @@ function readReviewRowsFromDOM() {
 }
 
 function renderOnboard() {
+  dxTrackView();
   const pref = (S.members[S.pid] && S.members[S.pid].name) || localStorage.getItem("rcpt:name") || "";
   const toggle = (mode) => `<div class="seg" style="margin-bottom:14px">
       <button data-act="onb-mode" data-mode="create" aria-current="${mode === "create"}">Start a party</button>
@@ -2946,6 +3111,7 @@ async function finishCreate() {
   });
   await S.backend.saveMember(code, S.pid, { name: S.onbDraft.yourName, avatarSeed: S.draftAv.seed, avatarColor: S.draftAv.color, joinedAt: Date.now() });
   localStorage.setItem("rcpt:name", S.onbDraft.yourName);
+  dx("party_new", { mode: modeV, tasks: customTasks.length });
   rememberParty(code, S.onbDraft.partyName);
   localStorage.removeItem("rcpt:invite"); S.invite = null; S.joinCode = "";
   enterParty(code);
@@ -3061,7 +3227,8 @@ async function shareInvite() {
   try { await navigator.clipboard.writeText(msg); toast(HOSTED ? "Invite link copied" : "Invite copied"); } catch { toast(HOSTED ? inviteUrl(code) : code); }
 }
 let _installEvt = null;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); _installEvt = e; if (S.ready && S.party && !S.modal) render(); });
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); _installEvt = e; dx("install", { a: "offered" }); if (S.ready && S.party && !S.modal) render(); });
+addEventListener("appinstalled", () => dx("install", { a: "installed" }));
 const isStandalone = () => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch { return false; } };
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 /* "Add to home screen": Android/Chrome gives us a real install prompt; iOS Safari needs the manual steps. */
@@ -3857,7 +4024,11 @@ function viewYouSettings() {
       <button class="set-row link" data-act="demo-burst" ${S.demoBusy ? "disabled" : ""}><span>${S.demoBusy === "burst" ? "Adding activity…" : "Add more activity"}<small>18 new posts, about 60 reactions, about 30 comments</small></span>${ico("chevRight", "chev")}</button>
     </div>` : ""}
     ${HOSTED ? `<div class="set-sec">About</div>
-    <div class="set-list"><a class="set-row link" href="privacy.html" target="_blank" rel="noopener"><span>Privacy and house rules</span>${ico("chevRight", "chev")}</a></div>` : ""}
+    <div class="set-list">
+      ${DX_ON ? link("Send feedback", "open-feedback", "", "Report a problem or suggest something") : ""}
+      <a class="set-row link" href="privacy.html" target="_blank" rel="noopener"><span>Privacy and house rules</span>${ico("chevRight", "chev")}</a>
+    </div>
+    ${DX_ON ? `<p class="hint">Receipts sends basic usage and error reports to the person who runs this site. They never include your posts, comments or photos.</p>` : ""}` : ""}
     <div class="set-sec">Session</div>
     <div class="set-list">
       ${link("Switch account", "open-logout")}
@@ -4050,6 +4221,12 @@ function renderModal() {
     const ids = Object.keys(by);
     return sheetWrap("Reactions", ids.length ? `<div class="act-list">${ids.map((id) => { const mm = S.members[id] || { name: "Someone" }; return `<button class="act-row" data-act="open-profile" data-id="${esc(id)}">${av(mm, 38)}<span class="act-text"><b>${esc(mm.name)}</b></span><span class="rx-all">${by[id].join(" ")}</span></button>`; }).join("")}</div>` : '<div class="empty-state"><b>No reactions yet</b></div>');
   }
+  if (m.type === "feedback") {
+    return sheetWrap("Send feedback", `
+      <p class="hint" style="margin-top:0">Tell us what went wrong, or what you'd like to see. It goes to the person who runs this site, along with which screen you were on and which version of the app you have.</p>
+      <textarea id="feedback-text" data-act="feedback-text" rows="5" maxlength="600" placeholder="What happened?">${esc(S.feedbackText || "")}</textarea>
+      <button class="btn wide" style="margin-top:12px" data-act="send-feedback">Send</button>`);
+  }
   if (m.type !== "log") return "";
   const t = m.task;
   const ready = S.draftPhoto && S.draftBusy == null;
@@ -4079,6 +4256,7 @@ document.addEventListener("input", (e) => {
     render(); const again = $("#log-q"); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch {} }
   }
   if (el.dataset.act === "log-note") S.draftNote = el.value;
+  if (el.dataset.act === "feedback-text") S.feedbackText = el.value;
 });
 document.addEventListener("change", async (e) => {
   const el = e.target.closest("[data-act]");
@@ -4123,6 +4301,7 @@ async function onClick(e) {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   const a = el.dataset.act, d = el.dataset;
+  if (!DX_QUIET.has(a)) dx("act", { a });
   if (!S.modal && !S.lightbox) _lastTap = { act: a, id: d.id && SAFE_ID.test(d.id) ? d.id : "" };
 
   if (a === "onb-mode") { S.onbMode = d.mode; renderOnboard(); return; }
@@ -4253,6 +4432,7 @@ async function onClick(e) {
     localStorage.setItem("rcpt:name", nm);
     await S.backend.saveMember(code, S.pid, { name: nm, avatarSeed: S.draftAv.seed, avatarColor: S.draftAv.color, joinedAt: Date.now() });
     rememberParty(code, party.name);
+    dx("party_join", { via: S.invite ? "invite" : "code" });
     localStorage.removeItem("rcpt:invite"); S.invite = null; S.joinCode = "";
     enterParty(code); return;
   }
@@ -4265,10 +4445,18 @@ async function onClick(e) {
   if (a === "install-app") {
     if (_installEvt) {
       const evt = _installEvt; _installEvt = null;
-      try { evt.prompt(); const r = await evt.userChoice; if (r && r.outcome === "accepted") localStorage.setItem("rcpt:a2hs", "1"); } catch {}
+      try { evt.prompt(); const r = await evt.userChoice; dx("install", { a: (r && r.outcome) || "unknown" }); if (r && r.outcome === "accepted") localStorage.setItem("rcpt:a2hs", "1"); } catch {}
       render(); return;
     }
     S.modal = { type: "install" }; render(); return;
+  }
+  if (a === "open-feedback") { S.feedbackFrom = dxViewKey(); S.modal = { type: "feedback" }; render(); return; }
+  if (a === "send-feedback") {
+    const text = ((($("#feedback-text") || {}).value) || S.feedbackText || "").trim();
+    if (!text) return toast("Write a few words first");
+    dx("feedback", { text: text.slice(0, 600), from: S.feedbackFrom || "" }, true);
+    S.feedbackText = ""; S.modal = null; render(); toast("Thanks, we got it");
+    return;
   }
   if (a === "install-dismiss") { localStorage.setItem("rcpt:a2hs", "1"); S.modal = null; render(); return; }
 
@@ -4371,8 +4559,10 @@ async function onClick(e) {
   if (a === "noop") return;
   if (a === "fb-google") {
     const f = S.authForm; f.error = ""; f.busy = true; renderHostedLogin();
+    DX.how = "google";
     try { await _fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
     catch (e) {
+      dx("auth_err", { how: "google", c: dxClean(e && e.code, 60) });
       if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") { try { await _fb.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider()); return; } catch {} }
       f.error = AUTH_MSG[e.code] !== undefined ? AUTH_MSG[e.code] : "Google sign-in didn't work. Try email instead.";
     }
@@ -4532,7 +4722,7 @@ async function onClick(e) {
   if (a === "open-parties") { S.modal = { type: "parties" }; render(); return; }
   if (a === "reload") { location.reload(); return; }
 }
-document.addEventListener("click", (e) => onClick(e).catch((err) => { console.error(err); toast("Something went wrong. Try again."); }));
+document.addEventListener("click", (e) => onClick(e).catch((err) => { console.error(err); dxCaptureError("click", err, { a: e.target && e.target.closest && e.target.closest("[data-act]") ? e.target.closest("[data-act]").dataset.act : "" }); toast("Something went wrong. Try again."); }));
 document.addEventListener("keydown", (e) => {
   const tile = e.target && e.target.matches && e.target.matches('[role="button"][data-act]');
   if (tile && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); return; } // photo and video tiles work from the keyboard
@@ -4910,6 +5100,8 @@ function firestoreShim(fs) {
       };
     },
     collection(path) { return fs.collection(path); },
+    // several documents, all or none (used by the diagnostics, which write a report and move a rate-limit marker together)
+    async setAll(ops) { const b = fs.batch(); ops.forEach((o) => b.set(fs.doc(o.path), o.data)); return b.commit(); },
   };
 }
 async function loadFirebase() {
@@ -4957,6 +5149,7 @@ async function deleteAccount() {
     }
     if (failed.length) { S.accountBusy = false; S.modal = null; render(); return toast("Couldn't remove your posts from " + failed[0] + ". Try again."); }
     localStorage.removeItem(partiesKey());
+    dx("account_deleted"); await Promise.race([dxFlush(), new Promise((r) => setTimeout(r, 1500))]);
     await _fb.auth.currentUser.delete();
     S.accountBusy = false; S.modal = null;
     toast("Your account was deleted");
@@ -4988,6 +5181,8 @@ async function onAuth(user) {
   S.pid = user.uid; localStorage.setItem("rcpt:self", user.uid);
   if (user.displayName && !localStorage.getItem("rcpt:name")) localStorage.setItem("rcpt:name", user.displayName.split(" ")[0]);
   S.loggedOut = false; S.modal = null;
+  if (!DX.sessionSent) { DX.sessionSent = true; dx("session", dxDevice()); }
+  if (DX.how) { dx(DX.how === "password-new" || (user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime) ? "signup" : "login", { how: DX.how.replace("-new", "") }); DX.how = ""; }
   await syncMyParties();
   const inviteCode = pendingInvite();
   if (inviteCode) {
@@ -5018,7 +5213,12 @@ async function onAuth(user) {
       try { party = await S.backend.loadParty(code); failed = false; break; }
       catch { failed = true; await new Promise((r) => setTimeout(r, 700)); }
     }
-    if (party && !party.deleted) { S.party = party; enterParty(code); return; }
+    if (party && !party.deleted) {
+      S.party = party; enterParty(code);
+      if (!DX.perfSent) { DX.perfSent = true; try { dx("perf", { entered: Math.round(performance.now()) }); } catch {} }
+      return;
+    }
+    if (failed) dxCaptureError("load", { message: "couldn't load a party after 3 tries", code: "party-load" });
     if (!party && !failed) forgetParty(code); // only forget a party that is truly gone, never one we just couldn't reach
   }
   resetActiveParty(); S.party = null; S.members = {};
@@ -5042,6 +5242,7 @@ const AUTH_MSG = {
   "auth/cancelled-popup-request": "",
 };
 function renderHostedLogin() {
+  dxTrackView();
   const f = S.authForm || (S.authForm = { mode: "signin", error: "", email: "", busy: false });
   const up = f.mode === "signup";
   app.innerHTML = `<div class="gate login${gateAnim("hostedlogin")}">
@@ -5064,16 +5265,17 @@ function renderHostedLogin() {
 async function fbSubmitEmail() {
   const f = S.authForm, email = ($("#fb-email").value || "").trim(), pass = $("#fb-pass").value || "";
   f.email = email; f.error = ""; f.busy = true; renderHostedLogin();
+  DX.how = f.mode === "signup" ? "password-new" : "password";
   try {
     if (f.mode === "signup" && pass.length < 8) { const e = new Error("short password"); e.code = "auth/weak-password"; throw e; }
     if (f.mode === "signup") await _fb.auth.createUserWithEmailAndPassword(email, pass);
     else await _fb.auth.signInWithEmailAndPassword(email, pass);
-  } catch (e) { f.error = AUTH_MSG[e.code] !== undefined ? AUTH_MSG[e.code] : "Couldn't sign in. Try again."; }
+  } catch (e) { dx("auth_err", { how: DX.how, c: dxClean(e && e.code, 60) }); DX.how = ""; f.error = AUTH_MSG[e.code] !== undefined ? AUTH_MSG[e.code] : "Couldn't sign in. Try again."; }
   f.busy = false; if (S.loggedOut) renderHostedLogin();
 }
 async function bootHosted() {
-  try { await loadFirebase(); }
-  catch (e) { app.innerHTML = `<div class="gate${gateAnim("err")}"><div class="hero">${brandBlock(true)}<p style="margin-top:14px">Couldn't reach the server. Check your connection and reload.</p></div></div>`; return; }
+  try { const t0 = performance.now(); await loadFirebase(); DX.fbMs = Math.round(performance.now() - t0); }
+  catch (e) { dxCaptureError("boot", e); app.innerHTML = `<div class="gate${gateAnim("err")}"><div class="hero">${brandBlock(true)}<p style="margin-top:14px">Couldn't reach the server. Check your connection and reload.</p></div></div>`; return; }
   S.backend = makeCloud(_fb.db);
   S.sampleAvailable = true;
   S.ready = true;

@@ -43,14 +43,19 @@
       <li><b>Your profile:</b> your display name, avatar and an optional bio.</li>
       <li><b>What you post:</b> photos and short videos, captions, comments, reactions and your scores. Photos and videos are re-saved at a smaller size before they're uploaded, which also drops location data and other details stored inside the original file.</li>
       <li><b>Your parties:</b> which parties you belong to.</li>
+      <li><b>Usage and error reports:</b> see "Usage and error reports" below.</li>
     </ul>
 
     <h2>Who can see it</h2>
     <p>Only people in the same party can see your profile and your posts. Nobody outside the party can read them. The person who runs this site can open the database in Google's Firebase console, so don't post anything you wouldn't show your group.</p>
 
     <h2>What it doesn't do</h2>
-    <p>No ads, and your information is never sold. The app itself has no analytics or tracking code. Google, which hosts it, keeps ordinary server logs.</p>
+    <p>No ads, and your information is never sold. There are no advertising or third-party analytics trackers in the app. Google, which hosts it, keeps ordinary server logs.</p>
     <p>Two other things come from Google when you use the app. The fonts are downloaded from Google Fonts, and Google reCAPTCHA (through Firebase App Check) checks that requests come from a real browser rather than a script. Google receives your IP address and some browser details when they load or run. This site is protected by reCAPTCHA, and the Google <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>
+
+    <h2>Usage and error reports</h2>
+    <p>So the person who runs this site can fix problems and see how the app is being used, the app sends them short reports, linked to your account. They say which screens you open and which buttons you press, a few results (for example that a post was made or that an AI suggestion worked or failed), what kind of phone or browser you use and which version of the app you have, and any errors that happen. They never include the text of your posts, comments, names or captions, and never your photos or videos. If you use <b>Settings → Send feedback</b>, what you type there is sent too.</p>
+    <p>Only the person who runs this site can read these reports. Nobody else, including the other people in your party, can see them. They are deleted automatically 90 days after they are sent. They aren't removed when you delete your account, so if you want yours gone sooner, ask the person who runs this site.</p>
 
     <h2>AI suggestions</h2>
     <p>The app can suggest a task list, a list of penalties, or a point value for a task. When you ask for one, the description you typed is sent to Google's Gemini through Firebase AI Logic to write the suggestions. For task lists, the names of the tasks already in your party are sent too, so it doesn't repeat them, and for point values, your party's category names are sent. Nothing else from your account or party is sent. On Google's free tier, the content you send may be used to improve Google's products, so don't put private details in those descriptions. If the AI can't be reached, the app falls back to a basic built-in list.</p>
@@ -75,7 +80,7 @@
     </ul>
   </div>
 
-  <p class="meta">Last updated October 26, 2026. If this page changes in a way that matters, the date changes too.</p>
+  <p class="meta">Last updated November 5, 2026. If this page changes in a way that matters, the date changes too.</p>
 </main>
 </body>
 </html>

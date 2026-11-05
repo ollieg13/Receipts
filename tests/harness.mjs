@@ -34,13 +34,17 @@ function toHost(x) {
 }
 function wrapFirestore(fs) {
   const ref = (r) => ({
+    raw: r,
     get: () => r.get(),
     set: (d, o) => r.set(toHost(d), o),
     update: (...a) => r.update(...a.map(toHost)),
     delete: () => r.delete(),
     onSnapshot: (a, b) => r.onSnapshot(a, b),
   });
-  return { doc: (p) => ref(fs.doc(p)), collection: (p) => fs.collection(p), raw: fs };
+  return {
+    doc: (p) => ref(fs.doc(p)), collection: (p) => fs.collection(p), raw: fs,
+    batch: () => { const b = fs.batch(), w = { set: (r, d, o) => { b.set(r.raw || r, toHost(d), o); return w; }, commit: () => b.commit() }; return w; },
+  };
 }
 
 // stands in for a canvas context: any property is a function that returns something that is also anything
@@ -97,7 +101,7 @@ export function createClient({ uid, fs, config = {}, hosted = true, now }) {
       static now() { return now(); }
     };
   }
-  if (hosted) g.RCPT_FIREBASE = { apiKey: "demo", projectId: "demo-receipts", ai: false, ...config };
+  if (hosted) g.RCPT_FIREBASE = { apiKey: "demo", projectId: "demo-receipts", ai: false, diag: false, ...config }; // usage reports are off unless a test turns them on (config: { diag: true })
   const ctx = vm.createContext(g);
   ctx.window = ctx;
   vm.runInContext(SCRIPT, ctx, { filename: "podium-or-penalty.html" });
@@ -205,7 +209,7 @@ export function renderEverything(c) {
   const firstEntry = c.S.log[0];
   const modals = [
     "{ type: 'create' }", "{ type: 'parties' }", "{ type: 'statement', period: THIS_WEEK }", "{ type: 'punish-gen' }", "{ type: 'regen' }", "{ type: 'activity', since: 0 }",
-    "{ type: 'install' }", "{ type: 'welcome' }", "{ type: 'logout' }", "{ type: 'delete-account' }", "{ type: 'fill-demo' }",
+    "{ type: 'install' }", "{ type: 'welcome' }", "{ type: 'logout' }", "{ type: 'delete-account' }", "{ type: 'fill-demo' }", "{ type: 'feedback' }",
     ...(firstEntry ? [`{ type: 'likes', id: ${JSON.stringify(firstEntry.id)} }`, `{ type: 'log', task: { id: 't', name: 'x', points: 5, cat: 'c' } }`] : []),
     ...Object.keys(c.S.punishments).map((k) => `{ type: 'footage', period: ${JSON.stringify(k)} }`),
   ];

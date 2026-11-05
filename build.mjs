@@ -9,6 +9,7 @@
 // (Content-Security-Policy). The same single file still works on its own, e.g. as a claude.ai artifact.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 
 const emulator = process.argv.includes("--emulator");
 const outArg = process.argv.indexOf("--out");
@@ -58,6 +59,14 @@ const csp = [
 const privacyCsp = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'none'";
 
 const hash = (s) => createHash("sha256").update(s).digest("hex").slice(0, 10);
+// The build id travels with every usage report, so a problem can be tied to the exact version it happened on:
+// <git commit>.<hash of the script>, with a + after the commit when the files had uncommitted changes.
+const git = (...a) => execFileSync("git", a, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+let sha = "nogit";
+try { sha = git("rev-parse", "--short=7", "HEAD") + (git("status", "--porcelain") ? "+" : ""); } catch {}
+const buildId = `${sha}.${hash(js)}`;
+if (!js.includes('"__BUILD__"')) { console.error("podium-or-penalty.html changed shape: can't find the build id placeholder"); process.exit(1); }
+const jsOut = js.replace('"__BUILD__"', JSON.stringify(buildId));
 const swRegister = `// Registers the service worker (it keeps the app opening offline and refreshes files whenever there is a connection).
 if ("serviceWorker" in navigator && !(window.RCPT_FIREBASE && window.RCPT_FIREBASE.emulator)) {
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
@@ -88,7 +97,7 @@ const page = `<!doctype html>
 </head>
 <body>
 ${body}
-<script src="app.js?v=${hash(js)}"></script>
+<script src="app.js?v=${hash(jsOut)}"></script>
 <script src="sw-register.js"></script>
 </body>
 </html>
@@ -97,7 +106,7 @@ ${body}
 mkdirSync(OUT, { recursive: true });
 writeFileSync(`${OUT}/index.html`, page);
 writeFileSync(`${OUT}/app.css`, css.replace(/^\n+/, "").replace(/\s+$/, "") + "\n");
-writeFileSync(`${OUT}/app.js`, js.replace(/^\n+/, "").replace(/\s+$/, "") + "\n");
+writeFileSync(`${OUT}/app.js`, jsOut.replace(/^\n+/, "").replace(/\s+$/, "") + "\n");
 writeFileSync(`${OUT}/sw-register.js`, swRegister);
 writeFileSync(`${OUT}/firebase-config.js`, "window.RCPT_FIREBASE = " + JSON.stringify(config, null, 2) + ";\n");
 for (const f of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "apple-touch-icon.png"]) {
@@ -108,4 +117,4 @@ const privacy = readFileSync("assets/privacy.html", "utf8").replace("<meta chars
 writeFileSync(`${OUT}/privacy.html`, privacy);
 const notFound = readFileSync("assets/404.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
 writeFileSync(`${OUT}/404.html`, notFound); // Firebase Hosting serves this for any address that doesn't exist
-console.log(`Built ${OUT}/ ` + (emulator ? "(emulator mode)" : "for project " + config.projectId));
+console.log(`Built ${OUT}/ ` + (emulator ? "(emulator mode)" : "for project " + config.projectId) + `, build ${buildId}`);
