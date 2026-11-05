@@ -3,9 +3,8 @@
 Track tasks with friends. Post what you get done with a photo or video as proof, earn points, and see who's ahead
 each week. Whoever finishes last does a penalty the group votes on.
 
-The app combines a leaderboard (this week's standings, rank changes) with a photo feed that has likes,
-reactions and comments. Points are the only currency; there is no shop. It looks and behaves like a phone app (system
-fonts, light and dark themes that follow the device, installable to the home screen).
+The app combines a leaderboard (this week's standings, a podium, rank changes) with a photo feed that has likes,
+reactions and comments. Points are the only currency; there is no shop.
 
 - `podium-or-penalty.html` — the whole app (also publishable as a Claude artifact).
 - `SETUP.md` — how to put it online (Firebase), including the AI suggestions.
