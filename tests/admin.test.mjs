@@ -31,6 +31,7 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   const f = ctx.firestore();
   await f.doc("parties/ABCDE").set({ name: "Study Group", code: "ABCDE", ownerId: "u1", createdAt: now - 30 * DAY });
   for (const [id, name] of [["u1", "Ada"], ["u2", "Bo"], ["u3", "Cy"]]) await f.doc(`parties/ABCDE/members/${id}`).set({ name, avatarSeed: 1, avatarColor: 1, joinedAt: now - 20 * DAY });
+  await f.doc("parties/ABCDE/members/demo_zed").set({ name: "Zed", avatarSeed: 1, avatarColor: 1, joinedAt: now - 20 * DAY });
   await f.doc("parties/ABCDE/log/e1").set({ memberId: "u1", memberName: "Ada", taskId: "t", taskName: "Read", points: 10, category: "Study", photo: "data:image/jpeg;base64,AAAA", weekKey: "2026-W45", ts: now - 3 * 3600000 });
   await f.doc("parties/ABCDE/log/e2").set({ memberId: "u2", memberName: "Bo", taskId: "t", taskName: "Run", points: 20, category: "Fitness", photo: "data:image/jpeg;base64,AAAA", weekKey: "2026-W40", ts: now - 30 * DAY });
 });
@@ -160,6 +161,9 @@ await check("report, errors, users, feedback, activity, tail and json all run ag
   assert((await run(["errors", "--emulator"])).out.includes("×3"), "errors");
   const u = (await run(["users", "--emulator"])).out;
   assert(u.includes("Ada") && u.includes("Bo") && u.includes("Cy"), "users: " + u);
+  assert(!u.includes("Zed") && u.includes("1 demo teammate hidden"), "demo teammates should be hidden: " + u);
+  const all = (await run(["users", "--emulator", "--all"])).out;
+  assert(all.includes("Zed") && all.includes("(demo teammate)") && !all.includes("account deleted"), "users --all: " + all);
   const f = (await run(["feedback", "--emulator"])).out;
   assert(f.includes("The vote button is stuck") && f.includes("from vote") && f.includes("Ada"), "feedback: " + f);
   const act = (await run(["activity", "--emulator"])).out;

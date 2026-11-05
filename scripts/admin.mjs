@@ -101,10 +101,13 @@ async function cmdUsers(c, o) {
   const uids = new Set([...people.idx.keys(), ...[...byUid.keys()].filter(Boolean)]);
   const rows = [...uids].map((uid) => {
     const p = people.get(uid), x = byUid.get(uid);
-    return { uid, name: [...p.names][0] || "", email: p.email, joined: p.created, seen: Math.max(x ? x.last : 0, p.lastLogin || 0), sessions: x ? x.sessions.size : 0, posts: posts.get(uid) || 0, devices: x ? x.devices.size : 0, errors: x ? x.errors : 0, parties: p.parties.filter((q) => !q.demo || true).length, note: p.inAuth ? (p.disabled ? "disabled" : "") : "(account deleted)" };
+    const demo = uid.startsWith("demo_"); // the sample teammates a demo party adds: they have no account
+    return { uid, demo, name: [...p.names][0] || "", email: p.email, joined: p.created, seen: Math.max(x ? x.last : 0, p.lastLogin || 0), sessions: x ? x.sessions.size : 0, posts: posts.get(uid) || 0, devices: x ? x.devices.size : 0, errors: x ? x.errors : 0, note: demo ? "(demo teammate)" : p.inAuth ? (p.disabled ? "disabled" : "") : g.users.length ? "(account deleted)" : "" };
   }).sort((a, b) => b.seen - a.seen);
-  console.log(`${plural(rows.length, "person", "people")} (activity from the last ${plural(days, "day")})\n`);
-  console.log(table(rows.map((r) => [r.name || "—", r.email || "—", r.uid.slice(0, 8), r.joined ? when(r.joined).slice(0, 10) : "—", r.seen ? ago(r.seen, g.now) : "never", r.sessions, r.posts, r.devices, r.errors, r.note]), ["Name", "Email", "Id", "Joined", "Last seen", "Sessions", "Posts", "Devices", "Errors", ""]));
+  const hidden = o.all ? [] : rows.filter((r) => r.demo);
+  const shown = o.all ? rows : rows.filter((r) => !r.demo);
+  console.log(`${plural(shown.length, "person", "people")} (activity from the last ${plural(days, "day")})${hidden.length ? `; ${plural(hidden.length, "demo teammate")} hidden, --all shows them` : ""}\n`);
+  console.log(table(shown.map((r) => [r.name || "—", r.email || "—", r.uid.slice(0, 8), r.joined ? when(r.joined).slice(0, 10) : "—", r.seen ? ago(r.seen, g.now) : "never", r.sessions, r.posts, r.devices, r.errors, r.note]), ["Name", "Email", "Id", "Joined", "Last seen", "Sessions", "Posts", "Devices", "Errors", ""]));
 }
 async function cmdUser(c, o) {
   const q = (o._[1] || "").toLowerCase();
