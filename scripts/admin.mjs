@@ -7,13 +7,14 @@
 //   npm run admin -- feedback          notes people sent from Settings
 //   npm run admin -- activity          day by day, every screen and button
 //   npm run admin -- tail              the most recent raw events
-//   npm run admin -- setup             one-time: have old reports deleted automatically
+//   npm run admin -- setup             one-time, paid plan only: have Firestore delete old reports by itself
 //   npm run admin -- prune             delete old reports (or one person's, or --all), asks before doing it
 //   npm run admin -- json              raw events, one per line, for any other analysis
-// Options: --days N (how far back; default depends on the command), --emulator (use the local emulators), --project <id>
+// Options: --days N (how far back; default depends on the command), --emulator (use the local emulators), --project <id>,
+//          --keep-expired (don't delete reports past their 90 days first; every command does that otherwise)
 // It reads with your own Firebase login (`npx firebase login`). Nothing in the app lets anyone else see this data.
 import { pathToFileURL } from "node:url";
-import { connect, loadReports, parseReports, loadParties, analyze, errorGroups, peopleIndex, deviceLabel, DAY } from "./admin-lib.mjs";
+import { connect, loadReports, parseReports, loadParties, pruneExpired, analyze, errorGroups, peopleIndex, deviceLabel, DAY } from "./admin-lib.mjs";
 
 /* ------------------------------------------------------------------ small formatting helpers ------------------------------------------------------------------ */
 const two = (n) => String(n).padStart(2, "0");
@@ -34,7 +35,8 @@ const top = (pairs, n = 10) => pairs.slice(0, n).map(([k, v]) => `${k} ${v}`).jo
 async function safe(fn, fallback, what) {
   try { return await fn(); } catch (e) { console.error(`(couldn't read ${what}: ${e.message.split("\n")[0]})`); return fallback; }
 }
-async function gather(c, days, now = Date.now()) {
+async function gather(c, days, o = {}, now = Date.now()) {
+  if (!o.keepExpired) { const n = await safe(() => pruneExpired(c, now), 0, "the expired reports"); if (n) console.error(`(deleted ${plural(n, "report")} past their 90 days)`); }
   const since = now - days * DAY;
   const [docs, users, parties] = await Promise.all([loadReports(c, since), safe(() => c.authUsers(), [], "the account list"), safe(() => loadParties(c), [], "the parties")]);
   return { since, now, docs, users, parties, events: parseReports(docs) };
@@ -83,15 +85,15 @@ export function renderErrors(groups, days, all = false, now = Date.now()) {
 }
 
 async function cmdReport(c, o) {
-  const days = o.days || 7, g = await gather(c, days);
+  const days = o.days || 7, g = await gather(c, days, o);
   console.log(renderReport(analyze({ events: g.events, users: g.users, parties: g.parties, since: g.since, now: g.now }), c, days));
 }
 async function cmdErrors(c, o) {
-  const days = o.days || 14, g = await gather(c, days);
+  const days = o.days || 14, g = await gather(c, days, o);
   console.log(renderErrors(errorGroups(g.events.filter((e) => e.t >= g.since)), days, o.all, g.now));
 }
 async function cmdUsers(c, o) {
-  const days = o.days || 30, g = await gather(c, days);
+  const days = o.days || 30, g = await gather(c, days, o);
   const people = peopleIndex(g.parties, g.users);
   const byUid = new Map();
   for (const e of g.events) { const x = byUid.get(e.uid) || { sessions: new Set(), devices: new Set(), last: 0, posts: 0, errors: 0 }; x.sessions.add(e.sid); x.last = Math.max(x.last, e.t); if (e.k === "session" && e.d.dev) x.devices.add(e.d.dev); if (e.k === "post") x.posts++; if (e.k === "err") x.errors++; byUid.set(e.uid, x); }
@@ -107,7 +109,7 @@ async function cmdUsers(c, o) {
 async function cmdUser(c, o) {
   const q = (o._[1] || "").toLowerCase();
   if (!q) return console.log("Who? Try: npm run admin -- user <name, email or the start of an id>");
-  const days = o.days || 30, g = await gather(c, days), people = peopleIndex(g.parties, g.users);
+  const days = o.days || 30, g = await gather(c, days, o), people = peopleIndex(g.parties, g.users);
   const uids = new Set([...people.idx.keys(), ...g.events.map((e) => e.uid).filter(Boolean)]);
   const hits = [...uids].filter((uid) => { const p = people.get(uid); return uid.toLowerCase().startsWith(q) || p.email.toLowerCase().includes(q) || [...p.names].some((n) => n.toLowerCase().includes(q)); });
   if (!hits.length) return console.log(`Nobody matches "${q}".`);
@@ -124,33 +126,37 @@ async function cmdUser(c, o) {
 }
 const detail = (e) => { const d = e.d && Object.keys(e.d).length ? JSON.stringify(e.d) : ""; return (e.p ? `[${e.p}] ` : "") + (d.length > 110 ? d.slice(0, 109) + "…" : d); };
 async function cmdFeedback(c, o) {
-  const days = o.days || 60, g = await gather(c, days), people = peopleIndex(g.parties, g.users);
+  const days = o.days || 60, g = await gather(c, days, o), people = peopleIndex(g.parties, g.users);
   const notes = g.events.filter((e) => e.k === "feedback").reverse();
   if (!notes.length) return console.log(`No feedback in the last ${plural(days, "day")}.`);
   console.log(`${plural(notes.length, "note")} in the last ${plural(days, "day")}, newest first\n`);
   notes.forEach((e) => console.log(`${when(e.t)} · ${people.label(e.uid)} · from ${e.d.from || "?"} · build ${e.v}\n  ${String(e.d.text || "").replace(/\n/g, "\n  ")}\n`));
 }
 async function cmdActivity(c, o) {
-  const days = o.days || 14, g = await gather(c, days), a = analyze({ events: g.events, users: g.users, parties: g.parties, since: g.since, now: g.now });
+  const days = o.days || 14, g = await gather(c, days, o), a = analyze({ events: g.events, users: g.users, parties: g.parties, since: g.since, now: g.now });
   console.log(`Activity, last ${plural(days, "day")}\n`);
   console.log(table(a.perDay.map((d) => [d.day, d.sessions, d.people, d.posts, d.errors]), ["Day", "Sessions", "People", "Posts", "Errors"]));
   console.log("\nScreens opened:\n" + table(a.views.map(([k, v]) => [k, v]), ["Screen", "Times"]));
   console.log("\nButtons pressed:\n" + table(a.acts.map(([k, v]) => [k, v]), ["Button", "Times"]));
 }
 async function cmdTail(c, o) {
-  const minutes = o.minutes || 60, g = await gather(c, minutes / 1440), people = peopleIndex(g.parties, g.users);
+  const minutes = o.minutes || 60, g = await gather(c, minutes / 1440, o), people = peopleIndex(g.parties, g.users);
   const evs = g.events.filter((e) => e.t >= g.now - minutes * 60000);
   console.log(`${plural(evs.length, "event")} in the last ${plural(minutes, "minute")}\n`);
   evs.slice(-200).forEach((e) => console.log(`${clock(e.t)}  ${people.short(e.uid).padEnd(14).slice(0, 14)} ${e.k.padEnd(10)} ${detail(e)}`));
 }
 async function cmdJson(c, o) {
-  const g = await gather(c, o.days || 7);
+  const g = await gather(c, o.days || 7, o);
   g.events.forEach((e) => console.log(JSON.stringify({ ...e, time: new Date(e.t).toISOString() })));
 }
 async function cmdSetup(c) {
   if (c.emulator) return console.log("The emulator can't delete reports by date; nothing to set up there.");
   const field = `${c.fsBase}/collectionGroups/telemetry/fields/exp`;
-  await c.call("PATCH", field + "?updateMask=ttlConfig", { name: `projects/${c.project}/databases/(default)/collectionGroups/telemetry/fields/exp`, ttlConfig: {} });
+  try { await c.call("PATCH", field + "?updateMask=ttlConfig", { name: `projects/${c.project}/databases/(default)/collectionGroups/telemetry/fields/exp`, ttlConfig: {} }); }
+  catch (e) {
+    if (e.status === 403 && /billing/i.test(e.message)) return console.log("Firestore only deletes things by date on the paid (Blaze) plan, and this project isn't on it, so nothing was changed.\nThat's fine: every command here deletes reports past their 90 days before it runs (skip that with --keep-expired), and `prune` does it on demand.");
+    throw e;
+  }
   const f = await c.call("GET", field);
   console.log(`Firestore will now delete each report once its expiry time passes (the app sets that to 90 days after it arrives).\nState: ${(f.ttlConfig && f.ttlConfig.state) || "requested"} (it can take a few minutes to become ACTIVE).`);
 }
@@ -173,7 +179,7 @@ export function parseArgs(argv) {
   const o = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--emulator") o.emulator = true; else if (a === "--yes") o.yes = true; else if (a === "--all") o.all = true;
+    if (a === "--emulator") o.emulator = true; else if (a === "--yes") o.yes = true; else if (a === "--all") o.all = true; else if (a === "--keep-expired") o.keepExpired = true;
     else if (a === "--days" || a === "--minutes" || a === "--project" || a === "--uid") { const v = argv[++i]; o[a.slice(2)] = a === "--days" || a === "--minutes" ? Math.max(0.01, +v || 0) : v; }
     else o._.push(a);
   }
@@ -183,7 +189,7 @@ const COMMANDS = { report: cmdReport, errors: cmdErrors, users: cmdUsers, user: 
 export async function main(argv) {
   const o = parseArgs(argv), name = o._[0] || "report";
   if (name === "help" || o._[0] === "--help" || !COMMANDS[name]) {
-    console.log("Commands: " + Object.keys(COMMANDS).join(", ") + "\nOptions:  --days N  --minutes N  --emulator  --project <id>  --uid <id>  --yes  --all\nSee ADMIN.md.");
+    console.log("Commands: " + Object.keys(COMMANDS).join(", ") + "\nOptions:  --days N  --minutes N  --emulator  --project <id>  --uid <id>  --yes  --all  --keep-expired\nSee ADMIN.md.");
     return name === "help" || !argv.length ? 0 : 1;
   }
   const c = await connect({ emulator: o.emulator, project: o.project });

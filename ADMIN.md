@@ -28,8 +28,10 @@ email on their account. `/privacy.html` tells people all of this.
   report a minute, enforced in `firestore.rules` through a private `telemetry_state/{uid}` marker, so a bug or a hostile
   client can't use up the free daily write allowance. That's about 2 writes per report, so around 12 writes per person per day.
 - The same error is recorded the first three times in a visit, then only every doubling (4th, 8th, 16th...).
-- Reports are deleted automatically 90 days after arriving (Firestore TTL on `telemetry.exp`; set up once with
-  `npm run admin -- setup`, already done for the live project).
+- Each report expires 90 days after it arrives (the `exp` field). Firestore can delete expired documents by itself only on the paid
+  (Blaze) plan, which this project isn't on, so **every admin command first deletes the reports whose 90 days are up** (add
+  `--keep-expired` to skip that), and `prune` does it on demand. If you ever move to Blaze, `npm run admin -- setup` turns on
+  Firestore's own automatic deletion. Until a command is run, expired reports simply sit there unread.
 - Every report carries the build id (`<git commit>.<script hash>`, a `+` after the commit means uncommitted changes), so a
   problem is tied to the exact version it happened on.
 
@@ -46,7 +48,7 @@ Run from this folder after `npx firebase login`. Add `--emulator` to use the loc
 | `npm run admin -- activity` | day by day, then every screen and every button, with counts |
 | `npm run admin -- tail --minutes 30` | the raw recent events as they happened |
 | `npm run admin -- json --days 7` | every event as one JSON line, for any other analysis |
-| `npm run admin -- setup` | one time: tell Firestore to delete reports 90 days after they arrive |
+| `npm run admin -- setup` | only on the paid plan: tell Firestore to delete expired reports by itself (otherwise it explains and changes nothing) |
 | `npm run admin -- prune --days 100` | how many reports are older than that (add `--yes` to delete them) |
 | `npm run admin -- prune --uid <id> --yes` | delete everything recorded about one person (if they ask) |
 | `npm run admin -- prune --all --yes` | delete every report |

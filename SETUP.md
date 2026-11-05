@@ -119,8 +119,8 @@ What the code itself enforces (and `npm test` checks):
 - **The AI service** only runs the server-side prompt templates, and requires App Check.
 - **Usage and error reports** go to a write-only `telemetry` collection: the app can add a report about the signed-in person (one a
   minute, size-limited, expiring) and nothing in the app can read, change or delete one. Only the project owner reads them, with
-  `npm run admin` (see `ADMIN.md`). After deploying to a new project, run `npm run admin -- setup` once so old reports are deleted
-  automatically after 90 days.
+  `npm run admin` (see `ADMIN.md`). Reports expire after 90 days; the admin tool deletes expired ones each time it runs (Firestore's
+  own automatic deletion needs the paid plan: `npm run admin -- setup` turns it on if the project has it).
 
 Settings on the Firebase project itself (one-time; the first two are not part of a deploy). **Both are already on for the live
 project** (turned on November 2, 2026); do them again on any new project:

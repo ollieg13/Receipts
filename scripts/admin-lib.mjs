@@ -117,6 +117,15 @@ export function parseReports(docs) {
   }
   return events.sort((a, b) => a.t - b.t);
 }
+/** Delete the reports whose 90 days are up. Firestore can do this by itself only on the paid plan, so the tool does it whenever it runs. */
+export async function pruneExpired(c, now = Date.now()) {
+  let n = 0;
+  for (;;) {
+    const docs = await c.query("", { from: [{ collectionId: "telemetry" }], where: { fieldFilter: { field: { fieldPath: "exp" }, op: "LESS_THAN", value: { timestampValue: new Date(now).toISOString() } } }, select: { fields: [{ fieldPath: "__name__" }] }, limit: 400 });
+    if (!docs.length) return n;
+    await c.deleteDocs(docs.map((d) => d.name)); n += docs.length;
+  }
+}
 /** parties with their members and a light summary of their posts (never the photos) */
 export async function loadParties(c) {
   const out = [];

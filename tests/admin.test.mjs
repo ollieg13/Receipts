@@ -78,7 +78,7 @@ await check("any number of reports can be read (they come in pages)", async () =
   const many = Array.from({ length: 650 }, (_, i) => rep("bulk", "b" + (i % 7), "ccc.333", [E(now - 1000 - i, "view", { v: "home" })], { at: now - 60000 + i }));
   await env.withSecurityRulesDisabled(async (ctx) => { const f = ctx.firestore(); for (let i = 0; i < many.length; i += 400) { const b = f.batch(); many.slice(i, i + 400).forEach((r) => b.set(f.collection("telemetry").doc(), r)); await b.commit(); } });
   const all = await loadReports(c, since);
-  eq(all.length, 4 + 650);
+  eq(all.length, 4 + 650, JSON.stringify(Object.entries(all.reduce((m, d) => ((m[d.uid] = (m[d.uid] || 0) + 1), m), {}))));
   eq(new Set(all.map((d) => d._id)).size, 654, "a report was returned twice");
   await env.withSecurityRulesDisabled(async (ctx) => {
     const f = ctx.firestore(), s = await f.collection("telemetry").where("uid", "==", "bulk").get();
@@ -178,6 +178,17 @@ await check("one person: their devices, activity, problems and latest events", a
 await check("an unknown command says what the commands are", async () => {
   const r = await run(["frobnicate"]);
   assert(r.code === 1 && r.out.includes("Commands:"), r.out);
+});
+
+console.log("retention");
+await check("every command first deletes the reports whose 90 days are up, unless told not to", async () => {
+  const count = async () => { let n = 0; await env.withSecurityRulesDisabled(async (ctx) => { n = (await ctx.firestore().collection("telemetry").get()).size; }); return n; };
+  await add(rep("exp1", "e1", "aaa.111", [E(now - 100 * DAY, "view", { v: "home" })], { at: now - 100 * DAY })); // its expiry was ten days ago
+  eq(await count(), 5);
+  await run(["report", "--emulator", "--keep-expired"]);
+  eq(await count(), 5, "--keep-expired should leave it alone");
+  await run(["errors", "--emulator"]);
+  eq(await count(), 4, "the expired report should be gone, and nothing else");
 });
 
 console.log("maintenance");
