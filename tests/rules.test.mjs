@@ -327,6 +327,54 @@ await check("the owner can tear a party down, including comments, reactions, vot
   await assertSucceeds(o.doc(`parties/${CODE}`).delete());
 });
 
+console.log("post pictures (a small picture in the post, the full photo saved beside it)");
+await seed();
+const THUMB = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMC";
+const splitEntry = (memberId, extra = {}) => { const { photo, ...rest } = entry(memberId); return { ...rest, thumb: THUMB, ...extra }; };
+const writeBoth = (ctx, id, post, media) => { const b = ctx.batch(); b.set(ctx.doc(`parties/${CODE}/log/${id}`), post); b.set(ctx.doc(`parties/${CODE}/media/${id}`), media); return b.commit(); };
+await check("a post with a small picture and its full photo saved together is accepted", () => assertSucceeds(writeBoth(db("alice"), "s1", splitEntry("alice"), { photo: PHOTO })));
+await check("a clip's full photo and video go in the media document", () => assertSucceeds(writeBoth(db("alice"), "s2", splitEntry("alice", { vid: true }), { photo: PHOTO, video: "data:video/webm;base64,AAAA" })));
+await check("posts saved the original way, with the photo inside, are still accepted", () => assertSucceeds(db("alice").doc(`parties/${CODE}/log/old1`).set(entry("alice"))));
+await check("a post must carry proof: a photo, or a small picture with the full photo beside it", async () => {
+  await assertFails(db("alice").doc(`parties/${CODE}/log/p1`).set(splitEntry("alice"))); // small picture but no full photo saved with it
+  const { photo, ...none } = entry("alice");
+  await assertFails(db("alice").doc(`parties/${CODE}/log/p2`).set(none)); // no picture at all
+  await assertFails(writeBoth(db("alice"), "p3", none, { photo: PHOTO })); // a full photo, but the post has no small picture and no photo of its own
+});
+await check("the full photo can't be saved without its post, or for someone else's post", async () => {
+  await assertFails(db("alice").doc(`parties/${CODE}/media/lonely`).set({ photo: PHOTO }));
+  await assertFails(db("alice").doc(`parties/${CODE}/media/e_bob`).set({ photo: PHOTO })); // bob's existing post
+  await assertFails(writeBoth(db("alice"), "f1", splitEntry("bob"), { photo: PHOTO })); // a post written in bob's name
+});
+await check("the picture documents have a fixed shape and size", async () => {
+  await assertFails(writeBoth(db("alice"), "z1", splitEntry("alice", { thumb: "x".repeat(30001) }), { photo: PHOTO }));
+  await assertFails(writeBoth(db("alice"), "z2", splitEntry("alice", { thumb: "data:text/html;base64,AAAA" }), { photo: PHOTO }));
+  await assertFails(writeBoth(db("alice"), "z3", splitEntry("alice", { vid: "yes" }), { photo: PHOTO }));
+  await assertFails(writeBoth(db("alice"), "z4", splitEntry("alice"), { photo: PHOTO, extra: "x" }));
+  await assertFails(writeBoth(db("alice"), "z5", splitEntry("alice"), { photo: "x".repeat(250001) }));
+  await assertFails(writeBoth(db("alice"), "z6", splitEntry("alice"), { photo: "javascript:alert(1)" }));
+  await assertFails(writeBoth(db("alice"), "z7", splitEntry("alice"), { photo: PHOTO, video: "data:text/html;base64,AAAA" }));
+  await assertFails(writeBoth(db("alice"), "z8", splitEntry("alice", { evil: 1 }), { photo: PHOTO }));
+});
+await check("only members read the full photo; nobody changes it", async () => {
+  await assertSucceeds(db("bob").doc(`parties/${CODE}/media/s1`).get());
+  await assertFails(db("stranger").doc(`parties/${CODE}/media/s1`).get());
+  await assertFails(db(null).doc(`parties/${CODE}/media/s1`).get());
+  await assertFails(db("stranger").collection(`parties/${CODE}/media`).get());
+  await assertFails(db("alice").doc(`parties/${CODE}/media/s1`).update({ photo: PHOTO }));
+  await assertFails(db("alice").doc(`parties/${CODE}/media/s1`).set({ photo: PHOTO }));
+});
+await check("the author and the party's creator can delete a post's full photo; another member can't", async () => {
+  await assertFails(db("bob").doc(`parties/${CODE}/media/s1`).delete());
+  await assertSucceeds(db("alice").doc(`parties/${CODE}/media/s1`).delete());
+  await assertSucceeds(db("owner").doc(`parties/${CODE}/media/s2`).delete());
+});
+await check("a post and its full photo go together, as the app deletes them", async () => {
+  await assertSucceeds(writeBoth(db("alice"), "d1", splitEntry("alice"), { photo: PHOTO }));
+  await assertSucceeds(db("alice").doc(`parties/${CODE}/media/d1`).delete()); // media first, while the post still exists
+  await assertSucceeds(db("alice").doc(`parties/${CODE}/log/d1`).delete());
+});
+
 console.log("diagnostics (write-only reports for the site's owner)");
 await env.clearFirestore();
 const TS = firebase.firestore.Timestamp;

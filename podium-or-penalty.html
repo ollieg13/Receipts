@@ -317,6 +317,7 @@
   .post-photo-wrap { position: relative; aspect-ratio: 1 / 1; background: var(--raised); overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
   .post-photo { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; }
   .post-video { background: #000; }
+  .post-photo-wrap.waiting .post-photo { filter: blur(3px); }
   .vid-chip { position: absolute; top: 10px; right: 10px; color: #fff; pointer-events: none; }
   .vid-chip .i { width: 22px; height: 22px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
   .play-ov { position: absolute; inset: 0; display: none; place-items: center; color: #fff; font-size: 3.4rem; background: rgba(0, 0, 0, 0.25); pointer-events: none; }
@@ -801,7 +802,7 @@ const ACHIEVEMENTS = [
   { id: "century_club", name: "100 posts", tier: "gold", desc: "Post 100 tasks.",
     check: (id) => S.log.filter((e) => e.memberId === id && !isVoid(e.id)).length >= 100 },
   { id: "photographer", name: "20 photos", tier: "silver", desc: "Post 20 tasks with a photo.",
-    check: (id) => S.log.filter((e) => e.memberId === id && e.photo && !isVoid(e.id)).length >= 20 },
+    check: (id) => S.log.filter((e) => e.memberId === id && hasPhoto(e) && !isVoid(e.id)).length >= 20 },
   { id: "podium_finish", name: "Top three", tier: "silver", desc: "Finish a week in the top three.",
     check: (id) => finishedWeeks().some((wk) => weekBoard(wk).some((r) => r.id === id && r.rank <= 3 && r.pts > 0)) },
   { id: "week_winner", name: "Week winner", tier: "gold", desc: "Finish a week in first place.",
@@ -837,7 +838,7 @@ const QUEST_DEFS = [
   { id: "photo",
     gen: (rng) => ({ n: 2 + Math.floor(rng() * 3) }),
     label: (p) => `Post a photo ${p.n} times`,
-    progress: (id, period) => entriesFor(id, period).filter((e) => e.photo).length },
+    progress: (id, period) => entriesFor(id, period).filter(hasPhoto).length },
   { id: "variety",
     gen: (rng) => ({ n: 3 + Math.floor(rng() * 2) }),
     label: (p) => `Post tasks from ${p.n} different categories`,
@@ -1026,6 +1027,9 @@ function cleanEntry(x) {
     taskId: str(x.taskId, 80), taskName: str(x.taskName, 80), points: Math.round(num(x.points, 0, 100, 0)), category: str(x.category, 40),
     note: str(x.note, 300), photo: dataUri(x.photo, "image"), weekKey: x.weekKey, ts: x.ts,
   };
+  const thumb = dataUri(x.thumb, "image");
+  if (thumb) out.thumb = thumb;
+  if (x.vid === true) out.vid = true;
   const video = dataUri(x.video, "video");
   if (video) out.video = video;
   return out;
@@ -1132,6 +1136,9 @@ function makeCloud(db) {
   const read = async (ref) => { const d = await ref.get(); return d.exists ? d.data() : null; };
   const lost = (what) => (e) => { console.warn("Live updates stopped for " + what, e && e.code); dxCaptureError("sync", e, { what }); S.syncError = true; render(); };
   const watch = (c, sub, each, cb) => db.collection(P(c) + "/" + sub).onSnapshot((s) => { const o = {}; s.docs.forEach((x) => each(o, x)); cb(o); }, lost(sub));
+  // the hosted site saves a post's full photo or clip beside the post (media/{id}) and watches only some posts' reactions and comments
+  const split = HOSTED && typeof db.setAll === "function";
+  const some = (c, sub, ids, each, cb) => db.collection(P(c) + "/" + sub).where(firebase.firestore.FieldPath.documentId(), "in", ids).onSnapshot((s) => { const o = {}; s.docs.forEach((x) => each(o, x)); cb(o); }, lost(sub));
   return {
     mode: "cloud",
     async loadParty(c) { return read(db.doc(P(c))); },
@@ -1151,10 +1158,15 @@ function makeCloud(db) {
       await ref.update({ [field]: (cur[field] || []).filter((x) => JSON.stringify(x) !== k) });
     },
     async saveMember(c, id, data) { await db.doc(P(c) + "/members/" + id).set(data); },
-    async addEntry(c, id, data) { await db.doc(P(c) + "/log/" + id).set(data); },
+    async addEntry(c, id, data) {
+      if (!split || !data.thumb) { await db.doc(P(c) + "/log/" + id).set(data); return; } // one document, the photo inside it
+      const { photo, video, ...post } = data;
+      await db.setAll([{ path: P(c) + "/log/" + id, data: post }, { path: P(c) + "/media/" + id, data: video ? { photo, video } : { photo } }]);
+    },
+    async getMedia(c, id) { return read(db.doc(P(c) + "/media/" + id)); },
     async deleteEntry(c, id) {
-      // a post's reactions and comments go with it (best effort), then the post itself
-      await Promise.allSettled([db.doc(P(c) + "/comments/" + id).delete(), db.doc(P(c) + "/reactions/" + id).delete()]);
+      // a post's reactions, comments and full picture go with it (best effort), then the post itself
+      await Promise.allSettled([db.doc(P(c) + "/comments/" + id).delete(), db.doc(P(c) + "/reactions/" + id).delete(), db.doc(P(c) + "/media/" + id).delete()]);
       await db.doc(P(c) + "/log/" + id).delete();
     },
     async setFlags(c, entryId, voters) {
@@ -1192,6 +1204,10 @@ function makeCloud(db) {
       if (!items || !items.length) { await ref.delete(); } else { await ref.set({ items }); }
     },
     watchComments(c, cb) { return watch(c, "comments", (o, x) => (o[x.id] = (x.data() || {}).items || []), cb); },
+    ...(split ? {
+      watchReactionsFor(c, ids, cb) { return some(c, "reactions", ids, (o, x) => (o[x.id] = reactionsFromStored(x.data())), cb); },
+      watchCommentsFor(c, ids, cb) { return some(c, "comments", ids, (o, x) => (o[x.id] = (x.data() || {}).items || []), cb); },
+    } : {}),
     async addSeason(c, id, data) { await db.doc(P(c) + "/seasons/" + id).set(data); },
     watchSeasons(c, cb) { return watch(c, "seasons", (o, x) => (o[x.id] = x.data()), cb); },
     watchParty(c, cb) { return db.doc(P(c)).onSnapshot((d) => { if (d.exists) cb(d.data()); }, lost("the party")); },
@@ -1206,7 +1222,7 @@ function makeCloud(db) {
     async deleteParty(c) {
       const base = P(c);
       // "purchases" is a leftover from the old shop — still drained on claude.ai so old parties delete cleanly
-      const subs = ["log", "flags", "punishments", ...(HOSTED ? [] : ["purchases"]), "reactions", "comments", "seasons", "members"];
+      const subs = [...(split ? ["media"] : []), "log", "flags", "punishments", ...(HOSTED ? [] : ["purchases"]), "reactions", "comments", "seasons", "members"];
       for (const sub of subs) {
         const snap = await db.collection(base + "/" + sub).get();
         for (let i = 0; i < snap.docs.length; i += 25) {
@@ -1308,7 +1324,7 @@ function setPref(k, v) { localStorage.setItem("rcpt:prefs", JSON.stringify({ ...
 
 const S = {
   backend: null, ready: false, pid: null, switchingParty: false, sampleAvailable: null,
-  party: null, members: {}, log: [], flags: {}, punishments: {}, reactions: {}, seasons: {}, comments: {},
+  party: null, members: {}, log: [], flags: {}, punishments: {}, reactions: {}, seasons: {}, comments: {}, media: {},
   tab: "home", youPage: null, profileId: null, profTab: "posts", periodSel: THIS_WEEK, actFilter: "all", boardView: "board", feedSort: "latest", feedLimit: 20, logCat: "all",
   subs: [], anim: true, syncError: false,
   onbMode: "create",
@@ -1722,7 +1738,7 @@ function weekStatement(memberId, period) {
   const prevWeek = period !== "overall" && idx >= 0 ? weeks[idx + 1] : null;
   const prevTotal = prevWeek ? scoreFor(memberId, prevWeek) : null;
   return {
-    period, total, taskCount: entries.length, photoCount: entries.filter((e) => e.photo).length,
+    period, total, taskCount: entries.length, photoCount: entries.filter(hasPhoto).length,
     byCat: Object.entries(byCat).sort((a, b) => b[1] - a[1]),
     prevTotal, delta: prevTotal != null ? total - prevTotal : null,
   };
@@ -1765,12 +1781,17 @@ async function commitEntry(task, note, photo, video) {
   };
   if (video) entry.video = video;
   S.log = [{ id, ...entry }, ...S.log];
+  S.media[id] = { photo, ...(video ? { video } : {}) }; // my own post: the full picture is already here
   const after = rankOf(S.pid, THIS_WEEK);
   // like any social app: after posting you land on the feed, with your post at the top
   S.tab = "home"; S.profileId = null; S.youPage = null; S.feedSort = "latest"; S.anim = false;
   render();
   scrollTo({ top: 0, behavior: "instant" });
-  const ok = await saved(() => S.backend.addEntry(S.party.code, id, entry), () => {
+  const ok = await saved(async () => {
+    // on the hosted site the post carries a small picture and the full one is saved beside it (see "post pictures")
+    const thumb = HOSTED && S.backend.getMedia ? await makeThumb(photo) : "";
+    return S.backend.addEntry(S.party.code, id, thumb ? { ...entry, thumb, ...(video ? { vid: true } : {}) } : entry);
+  }, () => {
     S.log = S.log.filter((e) => e.id !== id);
     // hand the photo back so they can try again without taking it again
     S.modal = { type: "log", task: { ...task, cat: task.cat || "Custom" } };
@@ -1806,6 +1827,7 @@ function reactionCounts(entryId) {
 }
 async function toggleReaction(entryId, emoji) {
   if (!REACTION_EMOJI.includes(emoji)) return;
+  if (_win) _win.ensure([entryId]);
   const prev = S.reactions[entryId];
   const cur = {};
   Object.entries(prev || {}).forEach(([e, voters]) => (cur[e] = { ...voters }));
@@ -1823,6 +1845,7 @@ let _expandedComments = new Set();
 async function addComment(entryId, text) {
   text = (text || "").trim().slice(0, 240);
   if (!text) return;
+  if (_win) _win.ensure([entryId]);
   const prev = S.comments[entryId] || [];
   if (prev.length >= MAX_COMMENTS) return toast("This post has enough comments already");
   const item = { id: rid(), authorId: S.pid, authorName: S.members[S.pid].name, text, ts: Date.now() };
@@ -2552,7 +2575,7 @@ async function deletePartyByCode(code) {
    reset identically instead of hand-duplicating the list in two places. */
 function resetActiveParty() {
   S.party = null; S.members = {}; S.log = []; S.flags = {}; S.punishments = {};
-  S.reactions = {}; S.seasons = {}; S.comments = {};
+  S.reactions = {}; S.seasons = {}; S.comments = {}; S.media = {}; _mediaBusy.clear();
   S.rivalA = null; S.rivalB = null; S.confirmEndSeason = false;
   S.confirmDeleteParty = false; S.deletingParty = false;
   S.boardView = "board"; S.actFilter = "all"; S.logCat = "all"; S.feedSort = "latest"; S.feedLimit = 20; S.youPage = null; S.profileId = null; S.profTab = "posts";
@@ -2586,7 +2609,7 @@ function rememberAccount(id, m) {
 }
 function logout() {
   demoLiveStop();
-  if (HOSTED && _fb) { S.modal = null; dx("logout"); dxFlushThen(() => _fb.auth.signOut()); return; }
+  if (HOSTED && _fb) { S.modal = null; dx("logout"); dxFlushThen(() => Promise.resolve(_fb.auth.signOut()).finally(clearCacheAndReload)); return; }
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
   resetActiveParty();
@@ -2651,11 +2674,16 @@ function enterParty(code) {
     S.switchingParty = false; S.party = cleanParty(p, code); if (S.party) rememberParty(code, S.party.name, S.party.ownerId === S.pid); renderSoon();
   }));
   S.subs.push(b.watchMembers(code, (m) => { S.members = cleanMembers(m); if (S.members[S.pid]) rememberAccount(S.pid, S.members[S.pid]); renderSoon(); }));
-  S.subs.push(b.watchLog(code, (l) => { S.log = cleanLog(l); renderSoon(); }));
+  const win = HOSTED && b.watchReactionsFor ? makeWindow(code, b) : null;
+  _win = win;
+  if (win) S.subs.push(() => win.stop());
+  S.subs.push(b.watchLog(code, (l) => { S.log = cleanLog(l); syncWindow(); renderSoon(); }));
   S.subs.push(b.watchFlags(code, (f) => { S.flags = cleanFlags(f); renderSoon(); }));
   S.subs.push(b.watchPunishments(code, (p) => { S.punishments = cleanPunishments(p); renderSoon(); }));
-  S.subs.push(b.watchReactions(code, (r) => { S.reactions = cleanReactions(r); renderSoon(); }));
-  S.subs.push(b.watchComments(code, (c) => { S.comments = cleanComments(c); renderSoon(); }));
+  if (!win) { // claude.ai and local mode watch everything, as before; the hosted site watches only the posts that matter
+    S.subs.push(b.watchReactions(code, (r) => { S.reactions = cleanReactions(r); renderSoon(); }));
+    S.subs.push(b.watchComments(code, (c) => { S.comments = cleanComments(c); renderSoon(); }));
+  }
   S.subs.push(b.watchSeasons(code, (se) => { S.seasons = cleanSeasons(se); renderSoon(); }));
 }
 
@@ -2764,6 +2792,86 @@ function observeVideos() {
   }), { threshold: [0, 0.6, 1] });
   vids.forEach((v) => _vidObs.observe(v));
 }
+/* ============================ post pictures ============================ */
+/* On the hosted site a post is saved as two documents: the post itself with a small picture (thumb), and media/{id} with the full
+   photo or clip. The list of posts then stays light, and a full picture is fetched only when its post is on screen or opened.
+   Posts saved the old way (the photo inside the post) still work: they have `photo` and never need a second fetch. */
+function hasPhoto(e) { return !!(e && (e.photo || e.thumb)); }
+function thumbOf(e) { return (e && (e.thumb || e.photo)) || ""; }
+function isClip(e) { return !!(e && (e.video || e.vid)); }
+const _mediaBusy = new Set();
+/* the post as it should look full size: what came with it, plus the full picture once it has been fetched */
+function fullOf(e) {
+  if (!e || e.photo) return e;
+  const m = S.media[e.id];
+  return m && m.photo ? { ...e, photo: m.photo, ...(m.video ? { video: m.video } : {}) } : e;
+}
+function ensureMedia(id) {
+  try {
+    const e = S.log.find((x) => x.id === id), have = S.media[id];
+    if (!e || e.photo || !e.thumb || _mediaBusy.has(id) || !S.backend || !S.backend.getMedia || !S.party) return;
+    if (have && (!have.failed || Date.now() - have.failed < 15000)) return; // loaded, or failed a moment ago
+    _mediaBusy.add(id);
+    S.backend.getMedia(S.party.code, id).then((m) => {
+      const photo = dataUri(m && m.photo, "image"), video = dataUri(m && m.video, "video");
+      S.media[id] = photo ? { photo, ...(video ? { video } : {}) } : { failed: Date.now() };
+    }, () => { S.media[id] = { failed: Date.now() }; }).finally(() => { _mediaBusy.delete(id); renderSoon(); });
+  } catch {}
+}
+/* the posts on screen (and a screenful either side) get their full picture */
+function loadVisibleMedia() {
+  try {
+    const limit = (window.innerHeight || 800) + 900;
+    document.querySelectorAll(".post-photo-wrap[data-pending]").forEach((el) => { const r = el.getBoundingClientRect(); if (r.bottom > -600 && r.top < limit) ensureMedia(el.dataset.id); });
+  } catch {}
+}
+let _mediaScroll = 0;
+addEventListener("scroll", () => { if (_mediaScroll) return; _mediaScroll = requestAnimationFrame(() => { _mediaScroll = 0; loadVisibleMedia(); }); }, { passive: true });
+/* a small square copy of a photo, for the post list and the photo grid */
+async function makeThumb(src, px) {
+  px = px || 220;
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+    const cv = document.createElement("canvas"); cv.width = cv.height = px;
+    const side = Math.min(img.width, img.height);
+    cv.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, px, px);
+    let q = 0.62, url = cv.toDataURL("image/jpeg", q);
+    while (url.length > 24000 && q > 0.3) { q -= 0.09; url = cv.toDataURL("image/jpeg", q); }
+    return url.startsWith("data:image/") && url.length <= 30000 ? url : "";
+  } catch { return ""; }
+}
+/* The hosted site doesn't read every reaction and comment ever made when a party opens. It watches them for the posts that can be on
+   screen: the newest ones (more when "Show more" is pressed), this week's, and your own from the last month. The post list itself
+   still holds every post, so scores, streaks and badges are unaffected. */
+let _win = null;
+function syncWindow() { try { if (_win) _win.sync(); } catch {} }
+function makeWindow(code, b) {
+  const subs = [], seen = new Set(), got = { reactions: new Map(), comments: new Map() };
+  let n = 0;
+  const publish = () => {
+    const merge = (m) => Object.assign({}, ...m.values());
+    S.reactions = cleanReactions(merge(got.reactions)); S.comments = cleanComments(merge(got.comments)); renderSoon();
+  };
+  const watchIds = (ids) => {
+    const k = n++;
+    subs.push(b.watchReactionsFor(code, ids, (o) => { got.reactions.set(k, o); publish(); }));
+    subs.push(b.watchCommentsFor(code, ids, (o) => { got.comments.set(k, o); publish(); }));
+    ids.forEach((id) => seen.add(id));
+  };
+  const stop = () => { subs.splice(0).forEach((u) => { try { u(); } catch {} }); got.reactions.clear(); got.comments.clear(); seen.clear(); };
+  const ensure = (ids) => { const fresh = ids.filter((id) => !seen.has(id)); if (fresh.length) watchIds(fresh.slice(0, 30)); };
+  return {
+    sync() {
+      const want = new Set(), keep = (S.feedLimit || 20) + 40, since = Date.now() - 30 * 86400000;
+      S.log.forEach((e, i) => { if (i < keep || e.weekKey === THIS_WEEK || (e.memberId === S.pid && e.ts >= since)) want.add(e.id); });
+      let fresh = [...want].filter((id) => !seen.has(id));
+      if (!fresh.length) return;
+      if (subs.length >= 24) { stop(); fresh = [...want]; } // many small additions in a long visit: start over with full groups
+      for (let i = 0; i < fresh.length; i += 30) watchIds(fresh.slice(i, i + 30));
+    },
+    ensure, stop,
+  };
+}
 function entryLike(id) {
   if (String(id).startsWith("pun-")) {
     const v = S.punishments[String(id).slice(4)];
@@ -2771,7 +2879,7 @@ function entryLike(id) {
     const f = v.footage;
     return { id, memberId: f.by, memberName: f.name, taskName: "Penalty: " + (v.winner ? v.winner.text : ""), photo: f.photo, video: f.video, note: f.note, ts: f.ts, spotlight: true };
   }
-  return S.log.find((x) => x.id === id) || null;
+  return fullOf(S.log.find((x) => x.id === id) || null) || null;
 }
 
 /* ============================ render ============================ */
@@ -2832,6 +2940,7 @@ function postRender() {
     document.querySelectorAll("[data-w]").forEach((i) => { i.style.width = i.dataset.w; });
     document.querySelectorAll("[data-h]").forEach((i) => { i.style.height = i.dataset.h; });
     if (S.anim) document.querySelectorAll("[data-count]").forEach((el) => countUp(el, +el.dataset.count));
+    loadVisibleMedia();
     observeVideos();
   });
 }
@@ -3298,7 +3407,7 @@ function scoreStrip() {
   if (board.length < 2) return "";
   const low = lowScorer(THIS_WEEK), cutoff = Date.now() - 86400000, seen = storySeen();
   return `<div class="strip" role="group" aria-label="This week's standings">${board.map((r) => {
-    const latest = S.log.find((e) => e.memberId === r.id && e.photo && e.ts > cutoff && !isVoid(e.id));
+    const latest = S.log.find((e) => e.memberId === r.id && hasPhoto(e) && e.ts > cutoff && !isVoid(e.id));
     const live = !!latest && latest.ts > (seen[r.id] || 0);
     const hot = !!low && low.id === r.id;
     return `<button class="pchip${r.id === S.pid ? " me" : ""}${hot ? " hot" : ""}" data-act="story-open" data-id="${esc(r.id)}" aria-label="${esc(r.m.name)}, rank ${r.rank}, ${r.pts} points${live ? ", new post" : ""}">
@@ -3364,10 +3473,13 @@ function likedByLine(entryId) {
   const others = ids.length - 1;
   return `Liked by <button class="link-name" data-act="open-profile" data-id="${esc(first)}">${esc(label)}</button>${others > 0 ? ` and <button class="link-name" data-act="show-likes" data-id="${esc(entryId)}">${others} other${others === 1 ? "" : "s"}</button>` : ""}`;
 }
-function postMedia(e) {
-  if (!e.photo) return "";
-  if (e.video) return `<div class="post-photo-wrap" role="button" tabindex="0" aria-label="Play or pause the video" data-act="photo-tap" data-kind="video" data-id="${esc(e.id)}"><video class="post-photo post-video" src="${mediaUrl(e.id, e.video)}" poster="${esc(e.photo)}" muted loop playsinline preload="metadata"></video><span class="vid-chip">${ico("video")}</span><span class="play-ov">▶</span></div>`;
-  return `<div class="post-photo-wrap" role="button" tabindex="0" aria-label="View the photo" data-act="photo-tap" data-id="${esc(e.id)}"><img class="post-photo" src="${esc(e.photo)}" alt="${esc(e.taskName)} — photo proof" draggable="false" /></div>`;
+function postMedia(e0) {
+  const e = fullOf(e0), src = e.photo || e.thumb;
+  if (!src) return "";
+  const waiting = !e.photo; // only the small picture is here so far; the full one is fetched as the post comes into view
+  const mark = `data-id="${esc(e.id)}"${waiting ? " data-pending" : ""}`;
+  if (e.video) return `<div class="post-photo-wrap" role="button" tabindex="0" aria-label="Play or pause the video" data-act="photo-tap" data-kind="video" ${mark}><video class="post-photo post-video" src="${mediaUrl(e.id, e.video)}" poster="${esc(src)}" muted loop playsinline preload="metadata"></video><span class="vid-chip">${ico("video")}</span><span class="play-ov">▶</span></div>`;
+  return `<div class="post-photo-wrap${waiting ? " waiting" : ""}" role="button" tabindex="0" aria-label="${isClip(e) ? "Open the video" : "View the photo"}" data-act="photo-tap" ${mark}><img class="post-photo" src="${esc(src)}" alt="${esc(e.taskName)} — photo proof" draggable="false" />${isClip(e) ? `<span class="vid-chip">${ico("video")}</span>` : ""}</div>`;
 }
 function feedPost(e, opts) {
   opts = opts || {};
@@ -3413,7 +3525,7 @@ function feedPost(e, opts) {
     ${opts.showActions ? `<div class="post-act">
       ${mine ? `<span class="hint">your post</span>` : ""}
       ${amOwner ? `<button class="chip-b${voided ? " on" : ""}" data-act="toggle-void" data-id="${esc(e.id)}">${voided ? "Remove void" : "Void"}</button>` : (voided ? `<span class="hint">voided by the party creator</span>` : "")}
-      ${mine && !e.photo ? `<button class="chip-b" data-act="del-entry" data-id="${esc(e.id)}">Delete</button>` : ""}
+      ${mine && !hasPhoto(e) ? `<button class="chip-b" data-act="del-entry" data-id="${esc(e.id)}">Delete</button>` : ""}
     </div>` : ""}
   </article>`;
 }
@@ -3554,7 +3666,7 @@ function playsPanel() {
   const f = S.actFilter;
   let list = combinedFeed();
   if (f === "mine") list = list.filter((it) => it.data.memberId === S.pid);
-  else if (f === "photo") list = list.filter((it) => it.t === "task" && it.data.photo);
+  else if (f === "photo") list = list.filter((it) => it.t === "task" && hasPhoto(it.data));
   else if (f === "void") list = list.filter((it) => it.t === "task" && isVoid(it.data.id));
   const amOwner = S.pid === partyOwnerId();
   return `<div class="pad">
@@ -3748,7 +3860,7 @@ function statsPanel(id, isMe) {
   const best = Math.max(0, ...wks.map((w) => w.pts));
   const bars = wks.map((w) => `<span class="fb${w.w === THIS_WEEK ? " now" : ""}${best > 0 && w.pts === best ? " best" : ""}"><b>${w.pts || ""}</b><span class="fb-track"><i data-h="${Math.round((w.pts / mx) * 100)}%"></i></span><em>${w.w === THIS_WEEK ? "Now" : "W" + weekNum(w.w)}</em></span>`).join("");
   const got = earnedAchievements(id);
-  const photoCount = S.log.filter((e) => e.memberId === id && e.photo && !isVoid(e.id)).length;
+  const photoCount = S.log.filter((e) => e.memberId === id && hasPhoto(e) && !isVoid(e.id)).length;
   const cells = [
     ["Best week", bestWeekPts(id), "PTS"], ["Weeks won", weeksWon(id), ""], ["Longest streak", longestStreakInSeason(id, (S.party && S.party.createdAt) || 0, now()), "DAYS"],
     ["Penalties taken", timesPenalized(id), ""], ["With proof", photoCount, "POSTS"], ["Badges", got.length + "/" + ACHIEVEMENTS.length, ""],
@@ -3768,7 +3880,7 @@ function viewProfile(id, isMe) {
   const posts = S.log.filter((e) => e.memberId === id && !isVoid(e.id));
   const spots = Object.entries(S.punishments).filter(([, v]) => v.phase === "final" && v.footage && v.footage.by === id)
     .map(([k, v]) => ({ id: "pun-" + k, taskName: "Penalty", photo: v.footage.photo, video: v.footage.video, ts: v.footage.ts, spotlight: true }));
-  const photos = [...posts.filter((e) => e.photo), ...spots].sort((a, b) => b.ts - a.ts);
+  const photos = [...posts.filter(hasPhoto), ...spots].sort((a, b) => b.ts - a.ts);
   const all = weekBoard("overall").find((r) => r.id === id);
   const wk = weekBoard(THIS_WEEK).find((r) => r.id === id);
   const tabIds = isMe ? ["posts", "stats", "more"] : ["posts", "stats"];
@@ -3779,7 +3891,7 @@ function viewProfile(id, isMe) {
   let body;
   if (tab === "posts") {
     body = photos.length
-      ? `<div class="grid3">${photos.map((e) => `<button data-act="lightbox" data-id="${esc(e.id)}" aria-label="${esc(e.taskName)}"><img src="${esc(e.photo)}" alt="" loading="lazy" />${e.video ? `<span class="vid-chip">${ico("video")}</span>` : ""}${e.spotlight ? `<span class="spot-chip">${ico("gavel")}</span>` : ""}</button>`).join("")}</div>`
+      ? `<div class="grid3">${photos.map((e) => `<button data-act="lightbox" data-id="${esc(e.id)}" aria-label="${esc(e.taskName)}"><img src="${esc(thumbOf(e))}" alt="" loading="lazy" />${isClip(e) ? `<span class="vid-chip">${ico("video")}</span>` : ""}${e.spotlight ? `<span class="spot-chip">${ico("gavel")}</span>` : ""}</button>`).join("")}</div>`
       : `<div class="empty-state">${ico("camera")}<b>${isMe ? "Your posts show up here" : "No posts yet"}</b>${isMe ? '<span>Tap + to post your first.</span>' : ""}</div>`;
   } else if (tab === "stats") {
     body = statsPanel(id, isMe);
@@ -3867,7 +3979,7 @@ function viewYouActivity() {
     </div>
     <div class="sec-head"><h3>This week</h3></div>
     ${mine.length ? `<div class="list">${mine.map((e) => `<div class="list-row">
-        <div class="fx"><b>${esc(e.taskName)}</b><span class="hint">${ago(e.ts)}${e.photo ? " · with proof" : ""}</span></div>
+        <div class="fx"><b>${esc(e.taskName)}</b><span class="hint">${ago(e.ts)}${hasPhoto(e) ? " · with proof" : ""}</span></div>
         ${isVoid(e.id) ? '<span class="void-stamp">void</span>' : `<span class="pts-pos">+${e.points}</span>`}
         <button class="chip-b" data-act="del-entry" data-id="${esc(e.id)}">Delete</button>
       </div>`).join("")}</div>` : '<div class="empty-state"><b>Nothing posted this week yet</b></div>'}`;
@@ -4149,7 +4261,7 @@ function renderModal() {
         return `<button class="act-row${it.ts > since ? " new" : ""}" data-act="activity-open" data-who="${esc(it.who)}"${it.e ? ` data-id="${esc(it.e.id)}"` : ""}>
           ${av(who, 38)}
           <span class="act-text"><b>${esc(firstName(who.name))}</b> ${line} <span class="act-ago">${ago(it.ts)}</span></span>
-          ${it.e && it.e.photo ? `<img class="act-thumb" src="${esc(it.e.photo)}" alt="" />` : ""}
+          ${it.e && hasPhoto(it.e) ? `<img class="act-thumb" src="${esc(thumbOf(it.e))}" alt="" />` : ""}
         </button>`;
       }).join("")}</div>` : '<div class="empty-state"><b>Nothing yet</b><span>Likes and comments on your posts show up here.</span></div>');
   }
@@ -4237,12 +4349,13 @@ function renderModal() {
     <button class="btn wide" data-act="confirm-log" ${ready ? "" : "disabled"}>${ready ? "Post · +" + t.points + " pts" : "Add a photo or video to post"}</button>`);
 }
 function renderLightbox() {
+  ensureMedia(S.lightbox);
   const e = entryLike(S.lightbox);
   if (!e) return "";
   const m = S.members[e.memberId] || { name: e.memberName, avatarSeed: e.avatarSeed, avatarColor: e.avatarColor };
   return `<div class="lightbox" role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1" data-act="close-lightbox">
     <div class="lb-top">${av(m, 34)}<div><b>${esc(m.name)}</b><small>${esc(e.taskName)} · ${ago(e.ts)}</small></div></div>
-    ${e.video ? `<video src="${mediaUrl(e.id, e.video)}" poster="${esc(e.photo)}" autoplay loop muted playsinline controls></video>` : `<img src="${esc(e.photo)}" alt="${esc(e.taskName)} — photo proof" />`}
+    ${e.video ? `<video src="${mediaUrl(e.id, e.video)}" poster="${esc(thumbOf(e))}" autoplay loop muted playsinline controls></video>` : `<img src="${esc(thumbOf(e))}" alt="${esc(e.taskName)} — photo proof" />`}
     ${e.note ? `<div class="cap"><b>${esc(firstName(m.name))}</b> ${esc(e.note)}</div>` : ""}
   </div>`;
 }
@@ -4476,7 +4589,7 @@ async function onClick(e) {
   if (a === "board-view") { S.boardView = d.v; S.anim = true; render(); return; }
   if (a === "log-cat") { S.logCat = d.c; render(); return; }
   if (a === "feed-sort") { S.feedSort = d.v; S.feedLimit = 20; S.anim = false; render(); return; }
-  if (a === "feed-more") { S.feedLimit += 20; render(); return; }
+  if (a === "feed-more") { S.feedLimit += 20; syncWindow(); render(); return; }
   if (a === "copy-code") { try { await navigator.clipboard.writeText(S.party.code); toast("Code copied"); } catch { toast(S.party.code); } return; }
 
   if (a === "pick-task") {
@@ -4549,7 +4662,7 @@ async function onClick(e) {
   if (a === "profile-tab") { S.profTab = d.t; render(); return; }
   if (a === "story-open") {
     const cutoff = Date.now() - 86400000;
-    const latest = S.log.filter((e) => e.memberId === d.id && e.photo && e.ts > cutoff && !isVoid(e.id)).sort((x, y) => y.ts - x.ts)[0];
+    const latest = S.log.filter((e) => e.memberId === d.id && hasPhoto(e) && e.ts > cutoff && !isVoid(e.id)).sort((x, y) => y.ts - x.ts)[0];
     if (latest && latest.ts > (storySeen()[d.id] || 0)) { markStorySeen(d.id, latest.ts); S.lightbox = latest.id; render(); }
     else if (d.id === S.pid) { S.modal = { type: "create" }; render(); }
     else openProfile(d.id);
@@ -4600,7 +4713,7 @@ async function onClick(e) {
     localStorage.setItem(key, String(Date.now()));
     S.modal = { type: "activity", since }; render(); return;
   }
-  if (a === "activity-open") { S.modal = null; const en = d.id && entryLike(d.id); if (en && en.photo) { S.lightbox = d.id; render(); } else openProfile(d.who); return; }
+  if (a === "activity-open") { S.modal = null; const en = d.id && entryLike(d.id); if (en && hasPhoto(en)) { S.lightbox = d.id; render(); } else openProfile(d.who); return; }
   if (a === "comments-expand") { _expandedComments.add(d.id); render(); return; }
   if (a === "comment-send") {
     const inp = document.querySelector(`.comment-input[data-id="${esc(d.id)}"]`);
@@ -5119,7 +5232,20 @@ async function loadFirebase() {
   const auth = firebase.auth(), fs = firebase.firestore();
   const em = cfg.emulator;
   if (em) { auth.useEmulator("http://127.0.0.1:" + (em.auth || 9099)); fs.useEmulator("127.0.0.1", em.firestore || 8088); }
-  _fb = { auth, fs, db: firestoreShim(fs), appCheck };
+  // Keep a copy of the party on the phone: reopening is quick, and what hasn't changed isn't downloaded (or paid for) again.
+  // Off for the local emulators unless asked for (config: { cache: true }). Cleared when someone logs out (clearCacheAndReload).
+  let cached = false;
+  if (cfg.cache === true || (cfg.cache !== false && !em)) {
+    try {
+      if (localStorage.getItem("rcpt:clearcache")) { await fs.clearPersistence().catch(() => {}); localStorage.removeItem("rcpt:clearcache"); }
+      await fs.enablePersistence({ synchronizeTabs: true }); cached = true;
+    } catch {} // a browser without local storage for this (private windows) simply goes without
+  }
+  _fb = { auth, fs, db: firestoreShim(fs), appCheck, cached };
+}
+/* The copy of the party kept on the phone belongs to whoever was signed in, so it is wiped at the next start after they leave. */
+function clearCacheAndReload() {
+  try { if (_fb && _fb.cached) { localStorage.setItem("rcpt:clearcache", "1"); location.reload(); } } catch {}
 }
 /* Hosted mode only: remove the person's posts and memberships, then their login. */
 async function deleteAccount() {
@@ -5153,6 +5279,7 @@ async function deleteAccount() {
     await _fb.auth.currentUser.delete();
     S.accountBusy = false; S.modal = null;
     toast("Your account was deleted");
+    setTimeout(clearCacheAndReload, 1500);
   } catch (e) {
     S.accountBusy = false; S.modal = null; render();
     toast(e && e.code === "auth/requires-recent-login" ? "For security, log out and back in, then try again" : "Couldn't delete your account. Try again.");

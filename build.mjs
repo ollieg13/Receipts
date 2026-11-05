@@ -19,7 +19,7 @@ const cfgArg = process.argv.indexOf("--config");
 const CONFIG = cfgArg > 0 ? process.argv[cfgArg + 1] : "firebase-config.json";
 let config;
 if (emulator) {
-  config = { apiKey: "demo-key", authDomain: "demo-receipts.firebaseapp.com", projectId: "demo-receipts", appId: "demo-app", emulator: { auth: 9099, firestore: 8088 } };
+  config = { apiKey: "demo-key", authDomain: "demo-receipts.firebaseapp.com", projectId: "demo-receipts", appId: "demo-app", emulator: { auth: 9099, firestore: 8088 }, ...(process.env.RCPT_CACHE ? { cache: true } : {}) }; // RCPT_CACHE=1 turns the offline cache on for local testing
 } else {
   if (!existsSync(CONFIG)) {
     console.error(`\nMissing ${CONFIG} — create it from the Firebase console (see SETUP.md, step 4).\n`);
