@@ -378,6 +378,34 @@ await check("the owner can delete the whole party and everything in it", async (
   }
 });
 
+console.log("the way to a first post");
+await check("a new party with no tasks lets you add one and go straight to the photo", async () => {
+  const zed = await person("zed");
+  await startParty(zed, "Fresh Team", "Zed");
+  await zed.click("open-create");
+  assert(zed.html.includes('id="qt-name"') && /Add the first one/.test(zed.html), "the form should be there at once");
+  zed.set("#qt-name", "Stretch for ten minutes").set("#qt-pts", "99").set("#qt-cat", "");
+  await zed.click("quick-task");
+  await until(() => zed.S.modal && zed.S.modal.type === "log", "the photo step");
+  const t = zed.S.modal.task;
+  assert(t.name === "Stretch for ten minutes" && t.points === 50 && t.cat === "Goals", "task was " + JSON.stringify(t)); // points are capped at 50 and the category has a default
+  assert((zed.S.party.customTasks || []).some((x) => x.name === t.name), "the task should be saved in the party");
+  zed.ev(`S.draftPhoto = ${JSON.stringify(PHOTO)}`);
+  await zed.click("confirm-log");
+  await until(() => zed.S.log.length === 1, "the post");
+  eq(zed.S.log[0].taskName, "Stretch for ten minutes");
+});
+await check("an empty name is refused, and a task can be added from a sheet that already has tasks", async () => {
+  const zed = clients.find((c) => c.uid === "zed");
+  await zed.click("open-create");
+  assert(zed.html.includes('data-act="quick-open"') && !zed.html.includes('id="qt-name"'), "a New task button, with the form hidden");
+  await zed.click("quick-open");
+  assert(zed.html.includes('id="qt-name"'), "the form should open above the list");
+  zed.set("#qt-name", "   ");
+  await zed.click("quick-task");
+  assert(/name the task/i.test(zed.lastToast()) && zed.S.modal.type === "create", "toast was: " + zed.lastToast());
+});
+
 for (const c of clients) c.stop();
 console.log(`\n${passed} passed, ${failed} failed`);
 await env.cleanup();

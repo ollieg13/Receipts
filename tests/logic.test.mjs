@@ -1,7 +1,7 @@
 // The game's rules and the helpers behind the screens, checked without a database.
 // Run with: node tests/logic.test.mjs   (also part of npm test)
 process.env.TZ = "America/Los_Angeles"; // a zone with daylight-saving changes, to catch day-counting mistakes
-import { createClient } from "./harness.mjs";
+import { createClient, markupProblems } from "./harness.mjs";
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -219,6 +219,229 @@ check("every way the AI can fail has a plain explanation", () => {
     const t = ev(`aiErrorCopy(${JSON.stringify(reason)}).text`);
     assert(t && t.length > 15 && !/[—]/.test(t) && !/!/.test(t), reason + ": " + t);
   }
+});
+
+console.log("nudging the group and sharing results");
+const toastText = () => ev(`$("#toast").textContent`);
+const goTo = (y, m, d, h = 12) => { clock = at(y, m, d, h); ev("THIS_WEEK = isoWeekKey(new Date()); S.periodSel = THIS_WEEK; _memo = {}; _runCache = null"); };
+const nudge = () => ev("nudgeNotice()");
+check("the week-ending nudge appears in the last day and a half, once, and comes back next week", () => {
+  c.storage.clear();
+  setup([["a", 30], ["b", 20]]);
+  goTo(2026, 10, 30, 12); // Friday: three days to go
+  eq(nudge(), null);
+  goTo(2026, 11, 1, 12); // Sunday noon
+  const n = nudge();
+  assert(n && n.kind === "week" && /12h 0m left/.test(n.text), JSON.stringify(n));
+  ev(`S.ready = true; S.loggedOut = false; S.tab = "home"; S.modal = null; render()`);
+  assert(c.html.includes('data-act="nudge-go"') && c.html.includes('data-act="nudge-dismiss"'), "the notice should have both buttons");
+  return c.click("nudge-dismiss").then(() => {
+    eq(nudge(), null);
+    assert(!c.html.includes('data-act="nudge-go"'), "dismissed means gone");
+    setup([["a", 30], ["b", 20], ["a", 10, "2026-W45"]]);
+    goTo(2026, 11, 8, 12); // the next Sunday is a new week
+    const again = nudge();
+    assert(again && again.kind === "week", "a new week should ask again: " + JSON.stringify(again));
+  });
+});
+check("a finished week's results are offered Monday to Wednesday, only when someone scored", () => {
+  c.storage.clear();
+  setup([["a", 30, "2026-W44"], ["b", 20, "2026-W44"]]);
+  goTo(2026, 11, 2, 12); // Monday of week 45
+  const n = nudge();
+  assert(n && n.kind === "results" && n.period === "2026-W44" && /Week 44 is final/.test(n.text), JSON.stringify(n));
+  goTo(2026, 11, 5, 12); // Thursday: too late to bother
+  eq(nudge(), null);
+  setup([["a", 30, "2026-W40"]]); // nobody scored in week 44
+  goTo(2026, 11, 2, 12);
+  eq(nudge(), null);
+});
+check("when the person has already voted, they're offered a reminder with a count of who hasn't", () => {
+  c.storage.clear();
+  const vote = (extra) => ({ "2026-W44": { phase: "vote", targetId: "d", targetName: "Dee", options: [{ key: "o0", text: "Dishes", by: ["a"] }, { key: "o1", text: "Karaoke", by: ["b"] }], ballots: {}, nominations: {}, round: 1, ...extra } });
+  setup([["a", 30], ["b", 20]], { punishments: vote({ ballots: { a: ["o0"] } }) });
+  goTo(2026, 10, 28, 12);
+  const n = nudge();
+  assert(n && n.kind === "vote" && /3 of 4 haven't voted yet/.test(n.text), JSON.stringify(n));
+  ev(`S.pid = "b"`); // someone who hasn't voted gets their own notice instead
+  assert(!nudge() || nudge().kind !== "vote", "the person who still has to vote isn't nudged to nudge others");
+  ev(`S.pid = "a"`);
+  setup([["a", 30], ["b", 20]], { punishments: vote({ ballots: { a: ["o0"], b: ["o0"], c: ["o1"], d: ["o0"] } }) });
+  assert(!nudge() || nudge().kind !== "vote", "everyone is in");
+  setup([["a", 30], ["b", 20]], { punishments: vote({ phase: "nominate", nominations: { a: { text: "x" } }, ballots: {} }) });
+  assert(/haven't nominated yet/.test(nudge().text), nudge().text);
+});
+check("a reminder is asked again when the vote reaches a runoff", () => {
+  c.storage.clear();
+  const v = (extra) => ({ "2026-W44": { phase: "vote", targetId: "d", targetName: "Dee", options: [{ key: "o0", text: "x", by: ["a"] }], ballots: { a: ["o0"] }, round: 1, ...extra } });
+  setup([["a", 30]], { punishments: v({}) });
+  goTo(2026, 10, 28, 12);
+  const first = nudge();
+  ev(`markNudged(${JSON.stringify(first.key)})`);
+  eq(nudge(), null);
+  setup([["a", 30]], { punishments: v({ runoff: true }) });
+  assert(nudge() && nudge().kind === "vote", "the runoff is a new round of voting");
+});
+check("the messages are short, plain and complete", () => {
+  c.storage.clear();
+  setup([["a", 30, "2026-W44"], ["b", 20, "2026-W44"], ["c", 5, "2026-W44"]], { punishments: { "2026-W44": { phase: "final", targetId: "d", targetName: "Dee", winner: { key: "o0", text: "Do the dishes", count: 3 }, options: [], results: {} } } });
+  goTo(2026, 11, 1, 12);
+  eq(ev(`nudgeText("week")`), "T, week 44: 12h 0m left. Ann leads with 30 points. Post your tasks before it ends.");
+  goTo(2026, 11, 2, 12);
+  eq(ev(`nudgeText("results", "2026-W44")`), "T · Week of Oct 26\n1. Ann 30\n2. Bea 20\n3. Cal 5\n4. Dee 0\nLast place: Dee, 0 points. Penalty: Do the dishes");
+  setup([["a", 30, "2026-W44"]], { punishments: { "2026-W44": { phase: "vote", targetId: "d", targetName: "Dee", options: [], ballots: { a: ["o0"] }, round: 1 } } });
+  goTo(2026, 10, 28, 12); // a vote is only live in the week it belongs to
+  eq(ev(`nudgeText("vote")`), "T: voting is open for Dee's penalty and 1 of 4 are in. Cast your vote.");
+  setup([["a", 30]]);
+  eq(ev(`nudgeText("results", THIS_WEEK).split("\\n")[0]`), "T · This week so far");
+  for (const t of [ev(`nudgeText("week")`), ev(`nudgeText("results", "2026-W44")`), ev(`nudgeText("vote")`)])
+    assert(!/[!—]|hot seat|stakes|verdict|crew/i.test(t), "tone: " + t);
+});
+check("text goes to the share sheet on the hosted app, and to the clipboard when that isn't available or fails", async () => {
+  ev(`__shared = []; __copied = []; navigator.clipboard = { writeText: async (t) => { __copied.push(t); } }; navigator.share = async (d) => { __shared.push(d); }`);
+  eq(await ev(`shareText("T", "hello", "https://x.test/")`), true);
+  eq(ev("__shared"), [{ title: "T", text: "hello", url: "https://x.test/" }]);
+  eq(ev("__copied"), []);
+  ev(`navigator.share = async () => { throw Object.assign(new Error("closed"), { name: "AbortError" }); }`);
+  eq(await ev(`shareText("T", "hello", "https://x.test/")`), false); // closing the sheet isn't a failure to fix
+  eq(ev("__copied"), []);
+  ev(`navigator.share = async () => { throw Object.assign(new Error("no"), { name: "NotAllowedError" }); }`);
+  eq(await ev(`shareText("T", "hello", "https://x.test/")`), true);
+  eq(ev("__copied"), ["hello\nhttps://x.test/"]);
+  assert(/Copied/.test(toastText()), toastText());
+  ev(`navigator.share = undefined; __copied = []`);
+  eq(await ev(`shareText("T", "hello", "https://x.test/")`), true);
+  eq(ev("__copied"), ["hello\nhttps://x.test/"]);
+  ev(`navigator.clipboard = { writeText: async () => { throw new Error("blocked"); } }`);
+  eq(await ev(`shareText("T", "hello", "https://x.test/")`), false);
+  assert(/Couldn't share/.test(toastText()), toastText());
+});
+check("in the claude.ai version the share sheet isn't used and the link is the party code", async () => {
+  const art = createClient({ uid: "me", fs: null, hosted: false, now: () => clock });
+  art.ev(`S.party = { code: "ABCDE", name: "T" }; __shared = []; __copied = []; navigator.share = async (d) => { __shared.push(d); }; navigator.clipboard = { writeText: async (t) => { __copied.push(t); } }`);
+  eq(art.ev("joinLine()"), "Party code: ABCDE");
+  eq(await art.ev(`shareText("T", "hello", joinLine())`), true);
+  eq(art.ev("__shared"), []);
+  eq(art.ev("__copied"), ["hello\nParty code: ABCDE"]);
+  art.stop();
+});
+
+/* a canvas that remembers what was drawn on it, plus the few browser classes the picture code uses */
+function drawingKit() {
+  ev(`__orig = { create: document.createElement };
+    __draw = []; __canvases = [];
+    document.createElement = (t) => {
+      if (t !== "canvas") return __orig.create(t);
+      const cv = { width: 0, height: 0, toDataURL: () => "data:image/png;base64,iVBORw0KGgo=" };
+      const ctx = new Proxy({}, { get: (o, k) => (k === "measureText" ? (s) => ({ width: String(s).length * 20 }) : (...a) => { __draw.push([String(k), ...a]); }), set: (o, k, v) => { __draw.push(["set:" + String(k), v]); return true; } });
+      cv.getContext = () => ctx; __canvases.push(cv); return cv;
+    };
+    globalThis.File = class { constructor(parts, name, o) { this.parts = parts; this.name = name; this.type = o.type; } };
+    globalThis.Path2D = class {};
+    globalThis.Image = class { set src(v) { this._s = v; __images = (globalThis.__images || []).concat(v); setTimeout(() => this.onload && this.onload(), 0); } };
+    __images = [];`);
+}
+function dropKit() { ev(`document.createElement = __orig.create; delete globalThis.File; delete globalThis.Path2D; delete globalThis.Image; navigator.canShare = undefined; navigator.share = undefined`); }
+const drawn = (kind) => ev(`__draw.filter((d) => d[0] === ${JSON.stringify(kind)})`);
+check("the results picture has a row for each person, marks last place, and shows the penalty once there is one", async () => {
+  drawingKit();
+  try {
+    c.storage.clear();
+    setup([["a", 30, "2026-W44"], ["b", 20, "2026-W44"], ["c", 5, "2026-W44"]], { punishments: { "2026-W44": { phase: "final", targetId: "d", targetName: "Dee", winner: { key: "o0", text: "Do the dishes", count: 3 }, options: [], results: {} } } });
+    goTo(2026, 11, 2, 12);
+    const card = await ev(`resultsCard("2026-W44")`);
+    eq(card.name, "receipts-2026-W44.png");
+    assert(card.dataUrl.startsWith("data:image/png;base64,") && card.file && card.file.type === "image/png" && card.file.name === card.name, "a PNG file");
+    const words = drawn("fillText").map((d) => d[1]);
+    for (const w of ["RECEIPTS", "T", "WEEK OF OCT 26", "Ann", "Bea", "Cal", "Dee", "30", "20", "5", "0", "LAST", "PENALTY FOR DEE", "Do the dishes"]) assert(words.includes(w), "missing " + w + " in " + JSON.stringify(words));
+    eq(words.filter((w) => w === "LAST").length, 1);
+    eq(ev("__images.length"), 4); // one avatar per row
+    assert(ev("__images").every((u) => u.startsWith("data:image/svg+xml") && decodeURIComponent(u).includes('xmlns="http://www.w3.org/2000/svg"')), "avatars are standalone SVG pictures");
+    const h = ev("__canvases[0].height"); assert(h >= 1080 && h <= 2400, "height " + h);
+    eq(ev("__canvases[0].width"), 1080);
+  } finally { dropKit(); }
+});
+check("a long list shows the top five and last place, a long penalty is cut to three lines, and nothing breaks without graphics support", async () => {
+  drawingKit();
+  try {
+    c.storage.clear();
+    const many = {}; for (let i = 0; i < 12; i++) many["m" + String(i).padStart(2, "0")] = { name: "Person " + String.fromCharCode(65 + i) };
+    const entries = Object.keys(many).map((id, i) => [id, 100 - i * 7, "2026-W44"]);
+    ev(`S.pid = "m00"; S.party = { code: "ABCDE", name: "A team with a very long name that goes on and on and on", ownerId: "m00", customTasks: [], punishmentPool: [], mode: "personal" }; S.members = ${JSON.stringify(many)};
+        S.log = ${JSON.stringify(entries.map((e, i) => ({ id: "e" + i, memberId: e[0], points: e[1], weekKey: e[2], ts: clock - i * 1000, category: "Study", photo: "data:image/jpeg;base64,AA", taskId: "t", taskName: "x" })))};
+        S.flags = {}; S.punishments = { "2026-W44": { phase: "final", targetId: "m11", targetName: "Person L", winner: { key: "o0", text: ${JSON.stringify("Wear a ridiculous hat to every class this week and explain why to anyone who asks about it ".repeat(4))}, count: 3 }, options: [], results: {} } }; S.reactions = {}; S.comments = {}; S.seasons = {}; _memo = {}; _runCache = null;`);
+    goTo(2026, 11, 2, 12);
+    await ev(`resultsCard("2026-W44")`);
+    const words = drawn("fillText").map((d) => d[1]);
+    const people = words.filter((w) => /^Person [A-L]$/.test(w));
+    eq(people, ["Person A", "Person B", "Person C", "Person D", "Person E", "Person L"]);
+    const penLines = words.filter((w) => /ridiculous|class this week|anyone who asks|…$/.test(w) && !/^PENALTY/.test(w));
+    assert(penLines.length === 3 && penLines[2].endsWith("…"), JSON.stringify(penLines));
+    // and with no canvas, File, Image or Path2D at all the picture code still produces something or fails cleanly
+    dropKit();
+    const bare = await ev(`resultsCard("2026-W44").then((x) => ({ ok: true, file: x.file }), (e) => ({ ok: false, why: String(e && e.message) }))`);
+    assert(bare.ok ? bare.file === null || bare.file === undefined : true, JSON.stringify(bare));
+  } finally { dropKit(); }
+});
+check("sharing results: the picture goes through the share sheet when the phone can share files", async () => {
+  drawingKit();
+  try {
+    c.storage.clear();
+    setup([["a", 30, "2026-W44"], ["b", 20, "2026-W44"]]);
+    goTo(2026, 11, 2, 12);
+    ev(`__shared = []; navigator.canShare = (d) => !!(d && d.files && d.files.length); navigator.share = async (d) => { __shared.push(d); }; navigator.clipboard = { writeText: async () => {} }`);
+    await ev(`shareResults("2026-W44", "results:2026-W44")`);
+    const sent = ev("__shared");
+    assert(sent.length === 1 && sent[0].files.length === 1 && /1\. Ann 30/.test(sent[0].text) && sent[0].text.includes("https://receipts.test/?join=ABCDE"), JSON.stringify(sent));
+    eq(ev(`wasNudged("results:2026-W44")`), true);
+    eq(ev("S.modal"), null);
+  } finally { dropKit(); }
+});
+check("sharing results: closing the sheet changes nothing; a refusal opens the picture with buttons that each work", async () => {
+  drawingKit();
+  try {
+    c.storage.clear();
+    setup([["a", 30, "2026-W44"], ["b", 20, "2026-W44"]]);
+    goTo(2026, 11, 2, 12);
+    ev(`__shared = []; __copied = []; navigator.canShare = () => true; navigator.clipboard = { writeText: async (t) => { __copied.push(t); } };
+        navigator.share = async () => { throw Object.assign(new Error("closed"), { name: "AbortError" }); }`);
+    await ev(`shareResults("2026-W44", "results:2026-W44")`);
+    eq(ev(`wasNudged("results:2026-W44")`), false);
+    eq(ev("S.modal"), null);
+    ev(`navigator.share = async () => { throw Object.assign(new Error("needs a tap"), { name: "NotAllowedError" }); }`);
+    await ev(`shareResults("2026-W44", "results:2026-W44")`);
+    eq(ev("S.modal.type"), "card");
+    eq(ev(`wasNudged("results:2026-W44")`), true);
+    ev(`S.ready = true; S.loggedOut = false; render()`);
+    const html = c.html;
+    assert(html.includes('data-act="card-share"') && html.includes("Save the picture") && html.includes('data-act="card-copy"') && html.includes('download="receipts-2026-W44.png"') && html.includes('src="data:image/png;base64,'), "the sheet's buttons");
+    eq(markupProblems(html), []);
+    ev(`navigator.share = async (d) => { __shared.push(d); }`);
+    await c.click("card-share");
+    assert(ev("__shared").length === 1 && ev("__shared")[0].files.length === 1, "Share should open the sheet straight from the tap");
+    await c.click("card-copy");
+    assert(/1\. Ann 30/.test(ev("__copied")[0]) && ev("__copied")[0].includes("?join=ABCDE"), "the text should be copied: " + ev("__copied"));
+    ev(`S.modal = null; render()`);
+  } finally { dropKit(); }
+});
+check("sharing results on a computer shows the picture without a Share button, and an empty board says so", async () => {
+  drawingKit();
+  try {
+    c.storage.clear();
+    setup([["a", 30, "2026-W44"]]);
+    goTo(2026, 11, 2, 12);
+    ev(`navigator.share = undefined; navigator.canShare = undefined`);
+    await c.click("share-results");
+    eq(ev("S.modal"), null); // the Standings button follows the period on screen: this week (45) has no points yet
+    assert(/Nobody has points/.test(toastText()), toastText());
+    ev(`S.periodSel = "2026-W44"`);
+    await c.click("share-results");
+    eq(ev("S.modal.type"), "card");
+    ev(`S.ready = true; S.loggedOut = false; render()`);
+    assert(!c.html.includes('data-act="card-share"') && c.html.includes("Save the picture"), "no Share button where files can't be shared");
+    ev(`S.modal = null; S.periodSel = THIS_WEEK; S.tab = "standings"; S.boardView = "board"; render()`);
+    assert(c.html.includes('data-act="share-results"') && c.html.includes('aria-label="Share these standings"'), "the Standings screen has the button");
+  } finally { dropKit(); }
 });
 
 console.log("what the screens call things");

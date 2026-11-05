@@ -125,6 +125,7 @@
 
   /* ---- buttons + inputs ---- */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 10px; padding: 13px 18px; background: var(--go); color: var(--go-ink); font-weight: 800; font-stretch: 84%; font-size: 0.92rem; text-transform: uppercase; letter-spacing: 0.05em; transition: transform 0.12s, filter 0.15s; }
+  a.btn { text-decoration: none; }
   .btn:hover { filter: brightness(1.08); }
   .btn:active { transform: scale(0.98); }
   .btn:disabled { opacity: 0.4; transform: none; filter: none; }
@@ -155,6 +156,8 @@
   .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
   .btn-row.end { justify-content: flex-end; }
   .btn-row.between { justify-content: flex-start; }
+  .head-tools { display: flex; gap: 6px; align-items: center; }
+  .share-card { display: block; max-width: 100%; max-height: 52vh; margin: 0 auto 4px; border-radius: 12px; border: 1px solid var(--line-2); }
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
   .form-grid .span2 { grid-column: 1 / -1; }
 
@@ -3335,6 +3338,179 @@ async function shareInvite() {
   const msg = HOSTED ? text + "\n" + inviteUrl(code) + "\nParty code: " + code : text + " Code: " + code;
   try { await navigator.clipboard.writeText(msg); toast(HOSTED ? "Invite link copied" : "Invite copied"); } catch { toast(HOSTED ? inviteUrl(code) : code); }
 }
+/* ---------- bringing people back: nudging the group and sharing a week's results ---------- */
+/* Push notifications need a server, so people are brought back the way friends do it: a message in the group chat. These build the
+   message (and a picture of the standings) and hand it to the phone's share sheet. */
+const joinLine = () => (HOSTED ? inviteUrl(S.party.code) : "Party code: " + S.party.code);
+const nativeShare = () => HOSTED && typeof navigator.share === "function";
+const nudgeKey = (k) => "rcpt:nudge:" + S.party.code + ":" + k;
+function wasNudged(k) { try { return localStorage.getItem(nudgeKey(k)) === "1"; } catch { return true; } }
+function markNudged(k) { try { localStorage.setItem(nudgeKey(k), "1"); } catch {} }
+const prevWeekKey = () => isoWeekKey(new Date(Date.now() - 7 * 864e5));
+const periodName = (p) => (p === THIS_WEEK ? "This week so far" : weekLabel(p));
+function voteWaiting(v) {
+  const done = Object.keys((v.phase === "nominate" ? v.nominations : v.ballots) || {}).length, total = memberCount();
+  return { done, total, waiting: Math.max(0, total - done) };
+}
+/* What each kind of nudge says: plain facts, nothing else. */
+function nudgeText(kind, period) {
+  const p = S.party.name;
+  if (kind === "vote") {
+    const a = activeVote();
+    if (!a) return `${p}: a penalty vote is open.`;
+    const w = voteWaiting(a.v), nom = a.v.phase === "nominate";
+    return `${p}: ${nom ? "nominations are open" : "voting is open"} for ${a.v.targetName}'s penalty and ${w.done} of ${w.total} are in. ${nom ? "Nominate a penalty." : "Cast your vote."}`;
+  }
+  if (kind === "results") {
+    const rows = weekBoard(period), low = lowScorer(period), v = S.punishments[period];
+    const lines = rows.slice(0, 5).map((r) => `${r.rank}. ${r.m.name} ${r.pts}`);
+    const tail = low ? `Last place: ${low.m.name}, ${low.pts} points.${v && v.phase === "final" && v.winner ? " Penalty: " + v.winner.text : ""}` : "";
+    return [`${p} · ${periodName(period)}`, ...lines, tail].filter(Boolean).join("\n");
+  }
+  const lead = weekBoard(THIS_WEEK)[0];
+  return `${p}, week ${weekNum(THIS_WEEK)}: ${clockText()} left.${lead && lead.pts > 0 ? ` ${lead.m.name} leads with ${lead.pts} points.` : ""} Post your tasks before it ends.`;
+}
+/* Send text to the group chat. Resolves to true once it has gone somewhere (the share sheet, or the clipboard). */
+async function shareText(title, text, url) {
+  if (nativeShare()) {
+    try { await navigator.share({ title, text, url }); return true; }
+    catch (e) { if (e && e.name === "AbortError") return false; }
+  }
+  try { await navigator.clipboard.writeText(text + "\n" + url); toast("Copied. Paste it into your group chat"); return true; }
+  catch { toast("Couldn't share that"); return false; }
+}
+/* The one nudge worth showing on Home right now, or nothing. Each is shown until it's used or dismissed, once per week or vote. */
+function nudgeNotice() {
+  if (!S.party || memberCount() < 2) return null;
+  const a = activeVote();
+  if (a && !voteNeedsMe()) { // the person who still needs to vote has their own notice; this is for someone who already has
+    const w = voteWaiting(a.v), key = `vote:${a.k}:${a.v.phase}:${a.v.round || 1}${a.v.runoff ? "r" : ""}`;
+    if (w.waiting > 0 && !wasNudged(key))
+      return { kind: "vote", key, icon: "gavel", text: `<b>${w.waiting} of ${w.total} haven't ${a.v.phase === "nominate" ? "nominated" : "voted"} yet.</b> Remind them?`, act: "nudge-go", cta: "Remind", dismiss: "nudge-dismiss" };
+  }
+  const prev = prevWeekKey(), dow = new Date().getDay();
+  if (dow >= 1 && dow <= 3 && !wasNudged("results:" + prev) && weekBoard(prev).some((r) => r.pts > 0))
+    return { kind: "results", period: prev, key: "results:" + prev, icon: "trophy", text: `<b>Week ${weekNum(prev)} is final.</b> Share the results with the group?`, act: "nudge-go", cta: "Share", dismiss: "nudge-dismiss" };
+  const left = weekEndsAt() - Date.now();
+  if (left > 0 && left < 36 * 36e5 && !wasNudged("week:" + THIS_WEEK))
+    return { kind: "week", key: "week:" + THIS_WEEK, icon: "clock", text: `<b>${clockText()} left this week.</b> Nudge the group?`, act: "nudge-go", cta: "Nudge", dismiss: "nudge-dismiss" };
+  return null;
+}
+async function doNudge(n) {
+  if (n.kind === "results") { await shareResults(n.period, n.key); return; }
+  const ok = await shareText(S.party.name, nudgeText(n.kind), joinLine());
+  dx("share", { k: n.kind, ok });
+  if (ok) { markNudged(n.key); render(); }
+}
+/* A picture of one period's standings in the app's dark colours. Resolves to { dataUrl, name, file }; file is null where File isn't supported. */
+async function resultsCard(period) {
+  const rows = weekBoard(period);
+  if (!rows.length) throw new Error("no standings to draw");
+  const low = lowScorer(period), lastRow = low ? rows.find((r) => r.id === low.id) : null;
+  const v = S.punishments[period], pen = v && v.phase === "final" && v.winner ? v : null;
+  const anyPts = rows.some((r) => r.pts > 0), max = Math.max(1, ...rows.map((r) => r.pts));
+  const shown = rows.length <= 6 ? rows.slice() : rows.slice(0, 5);
+  if (lastRow && !shown.includes(lastRow)) shown.push(lastRow);
+  const cut = shown.length > 1 && rows.indexOf(shown[shown.length - 1]) !== shown.length - 1; // people sit between the top few and last place
+  const W = 1080, X = 72, ROW = 112, GAP = 12, Y0 = 350;
+  const BG = "#080b10", CARD = "#10151d", INK = "#f2f5f9", DIM = "#9aa7ba", GO = "#3ddc64", HOT = "#ff5464", GOLD = "#ffc445", TRACK = "#212b39";
+  const F = (w, px, it) => `${it ? "italic " : ""}${w} ${px}px Archivo, "Helvetica Neue", Arial, sans-serif`;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = 16;
+  const g = cv.getContext("2d");
+  try { // wait for the page's own font so the picture matches the app, but never hold the share up for long
+    const sample = [S.party.name, ...shown.map((r) => r.m.name)].join(" ") + " 0123456789";
+    await Promise.race([Promise.all([document.fonts.load("italic 900 56px Archivo", sample), document.fonts.load("700 40px Archivo", sample)]), new Promise((r) => setTimeout(r, 1500))]);
+  } catch {}
+  const text = (t, x, y, font, color, align) => { g.font = font; g.fillStyle = color; g.textAlign = align || "left"; g.fillText(t, x, y); };
+  const fit = (t, font, max) => { g.font = font; let x = String(t); if (g.measureText(x).width <= max) return x; while (x.length > 1 && g.measureText(x + "…").width > max) x = x.slice(0, -1); return x + "…"; };
+  const wrap = (str, font, max, lines) => {
+    g.font = font;
+    const out = []; let line = "";
+    for (const w of String(str).split(/\s+/).filter(Boolean)) {
+      const t = line ? line + " " + w : w;
+      if (line && g.measureText(t).width > max) { out.push(line); line = w; } else line = t;
+    }
+    if (line) out.push(line);
+    if (out.length > lines) { out.length = lines; out[lines - 1] += "…"; }
+    return out;
+  };
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const avatar = (m) => new Promise((res) => {
+    try {
+      const nm0 = m.name || "?", seed = m.avatarSeed != null ? m.avatarSeed : hashStr(nm0), col = m.avatarColor != null ? m.avatarColor : hashStr(nm0 + "c") % AV_COLORS.length;
+      const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null);
+      i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(avatarSVG(seed, col, 96).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
+    } catch { res(null); }
+  });
+  const imgs = await Promise.all(shown.map((r) => avatar(r.m)));
+  const penFont = F(700, 36), penLines = pen ? wrap(pen.winner.text, penFont, 856, 3) : [];
+  const listH = shown.length * (ROW + GAP) + (cut ? 24 : 0), penH = pen ? 104 + penLines.length * 46 : 0;
+  const H = Math.max(1080, Y0 + listH + (pen ? 12 + penH : lastRow ? 64 : 0) + 130);
+  cv.height = H; // resizing clears the drawing, so this comes before any of it
+  g.fillStyle = BG; g.fillRect(0, 0, W, H);
+  // header: the receipt mark, the party, and which standings these are
+  if (typeof Path2D === "function") {
+    g.save(); g.translate(X - 4, 70); g.scale(2.7, 2.7);
+    g.fillStyle = GO; g.fill(new Path2D("M5 2.5h14v19l-2.4-1.7-2.4 1.7-2.2-1.7-2.2 1.7-2.4-1.7L5 21.5z"));
+    g.strokeStyle = BG; g.lineWidth = 1.7; g.lineCap = "round"; g.stroke(new Path2D("M8.5 8h7M8.5 11.5h7M8.5 15h4.5"));
+    g.restore();
+  }
+  text("RECEIPTS", X + 76, 122, F(900, 52, true), INK);
+  let namePx = 76; // a long party name gets a smaller size before it gets cut off
+  for (g.font = F(800, namePx, true); namePx > 46 && g.measureText(S.party.name).width > W - 2 * X; g.font = F(800, namePx, true)) namePx -= 2;
+  text(fit(S.party.name, F(800, namePx, true), W - 2 * X), X, 236, F(800, namePx, true), INK);
+  text(periodName(period).toUpperCase(), X, 296, F(800, 34), GO);
+  // one row per person, with a bar scaled to the best score
+  shown.forEach((r, i) => {
+    const y = Y0 + i * (ROW + GAP) + (cut && i === shown.length - 1 ? 24 : 0), isLast = lastRow === r, lead = anyPts && r.rank === 1;
+    rr(X, y, W - 2 * X, ROW, 24); g.fillStyle = CARD; g.fill();
+    if (isLast || lead) { g.lineWidth = 3; g.strokeStyle = isLast ? HOT : GOLD; g.stroke(); }
+    text(String(r.rank), X + 56, y + 76, F(900, 56, true), r.rank === 1 ? GOLD : r.rank === 2 ? "#b8c4d4" : r.rank === 3 ? "#d98f5a" : DIM, "center");
+    const cx = X + 150, cy = y + ROW / 2;
+    if (imgs[i]) g.drawImage(imgs[i], cx - 36, cy - 36, 72, 72);
+    else { g.beginPath(); g.arc(cx, cy, 36, 0, Math.PI * 2); g.fillStyle = AV_COLORS[(r.m.avatarColor || 0) % AV_COLORS.length]; g.fill(); text(String(r.m.name || "?").trim().charAt(0).toUpperCase(), cx, cy + 14, F(800, 40), BG, "center"); }
+    text(fit(r.m.name, F(700, 40), 400), X + 214, y + 50, F(700, 40), INK);
+    g.fillStyle = TRACK; rr(X + 214, y + 72, 400, 12, 6); g.fill();
+    const bw = 400 * (r.pts / max);
+    if (bw > 12) { g.fillStyle = isLast ? HOT : GO; rr(X + 214, y + 72, bw, 12, 6); g.fill(); }
+    text(String(r.pts), X + 836, y + 74, F(900, 62, true), isLast ? HOT : lead ? GO : INK, "right");
+    text("PTS", X + 848, y + 74, F(700, 26), DIM);
+    if (isLast) text("LAST", X + 836, y + 100, F(800, 24), HOT, "right");
+  });
+  // the penalty, once the group has chosen it; before that, what's at stake
+  const yPen = Y0 + listH + 12;
+  if (pen) {
+    rr(X, yPen, W - 2 * X, penH, 24); g.fillStyle = "#1c0f14"; g.fill(); g.lineWidth = 3; g.strokeStyle = HOT; g.stroke();
+    text("PENALTY FOR " + String(pen.targetName || "").toUpperCase(), X + 40, yPen + 56, F(800, 28), HOT);
+    penLines.forEach((l, i) => text(l, X + 40, yPen + 108 + i * 46, penFont, INK));
+  } else if (lastRow) text("Last place does a penalty the group votes on.", X, yPen + 40, F(500, 30), DIM);
+  text(HOSTED ? location.host : "Receipts", X, H - 56, F(700, 30), DIM);
+  const dataUrl = cv.toDataURL("image/png"), bin = atob(dataUrl.split(",")[1]), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const name = "receipts-" + (period === "overall" ? "all-time" : period) + ".png";
+  return { dataUrl, name, file: typeof File === "function" ? new File([new Blob([bytes], { type: "image/png" })], name, { type: "image/png" }) : null };
+}
+/* Share a period's results, as a picture where the phone can share one. Where it can't (a computer, or the phone says no), the
+   picture opens in a sheet with a button for each way of getting it out. */
+let _card = null;
+async function shareResults(period, markKey) {
+  if (!S.party) return;
+  if (!weekBoard(period).some((r) => r.pts > 0)) return toast("Nobody has points in these standings yet");
+  const text = nudgeText("results", period) + "\n" + joinLine();
+  let card = null;
+  try { card = await resultsCard(period); } catch (e) { dxCaptureError("card", e); }
+  dx("share", { k: "results", pic: !!card });
+  if (!card) { if (await shareText(S.party.name, nudgeText("results", period), joinLine()) && markKey) markNudged(markKey); return; }
+  const canFile = !!(nativeShare() && card.file && navigator.canShare && navigator.canShare({ files: [card.file] }));
+  if (canFile) {
+    try { await navigator.share({ title: S.party.name, text, files: [card.file] }); if (markKey) markNudged(markKey); render(); return; }
+    catch (e) { if (e && e.name === "AbortError") return; } // closed the share sheet on purpose; anything else falls through to the sheet below
+  }
+  _card = { ...card, text, canFile };
+  if (markKey) markNudged(markKey);
+  S.modal = { type: "card" }; render();
+}
+
 let _installEvt = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); _installEvt = e; dx("install", { a: "offered" }); if (S.ready && S.party && !S.modal) render(); });
 addEventListener("appinstalled", () => dx("install", { a: "installed" }));
@@ -3434,6 +3610,7 @@ function viewHome() {
   if (av0 && voteNeedsMe()) notices.push({ icon: "gavel", text: `<b>${av0.v.phase === "nominate" ? "Nominate a penalty" : "Cast your ballot"}</b> for ${esc(av0.v.targetName)}`, tab: "vote", cta: "Vote" });
   pendingFootage().forEach(({ k, v }) => notices.push({ icon: "video", text: `<b>Your penalty:</b> ${esc(v.winner.text)}`, act: "open-footage", period: k, cta: "Post proof" }));
   if (memberCount() < 3) notices.push({ icon: "users", text: `<b>Invite friends.</b> ${HOSTED ? "Send them the invite link" : "Share the party code"} so they can join.`, act: "share-invite", cta: "Invite" });
+  const nudge = nudgeNotice(); if (nudge) notices.push(nudge);
   if (installTip()) notices.push({ icon: "plus", text: "<b>Add Receipts to your home screen</b> so it opens full-screen like an app.", act: "install-app", cta: "Add", dismiss: "install-dismiss" });
 
   const top = S.feedSort === "top";
@@ -3678,7 +3855,7 @@ function playsPanel() {
 }
 function viewBoard() {
   const sel = S.periodSel, view = S.boardView;
-  return `<div class="pad"><div class="sec-head"><h2>Standings</h2>${view === "board" ? periodSelect(sel) : ""}</div></div>
+  return `<div class="pad"><div class="sec-head"><h2>Standings</h2>${view === "board" ? `<span class="head-tools">${periodSelect(sel)}<button class="icon-btn sm" data-act="share-results" aria-label="Share these standings">${ico("share")}</button></span>` : ""}</div></div>
     <div class="tabs" role="tablist">
       <button role="tab" data-act="board-view" data-v="board" aria-selected="${view === "board"}">Leaderboard</button>
       <button role="tab" data-act="board-view" data-v="feed" aria-selected="${view === "feed"}">Posts</button>
@@ -4171,6 +4348,17 @@ function composerMedia() {
     <input type="file" id="photo-input" accept="image/*" capture="environment" hidden />
     <input type="file" id="video-input" accept="video/*" capture="environment" hidden />`;
 }
+/* Adding a task from the "Choose a task" sheet, so the way to a first post is: tap +, name what you did, add a photo. */
+function quickTaskForm(first) {
+  return `<div class="card quick-task" style="margin-bottom:14px">
+    <div class="form-grid">
+      <label class="field span2"><span class="lbl">${first ? "What did you do?" : "New task"}</span><input type="text" id="qt-name" maxlength="48" placeholder="Walk the dog" /></label>
+      <label class="field"><span class="lbl">Points</span><input type="number" id="qt-pts" min="1" max="50" value="10" /></label>
+      <label class="field"><span class="lbl">Category</span><input type="text" id="qt-cat" maxlength="28" placeholder="Goals" /></label>
+    </div>
+    <button class="btn wide" data-act="quick-task">Continue to photo</button>
+  </div>`;
+}
 function renderModal() {
   const m = S.modal;
   if (m.type === "parties") {
@@ -4276,6 +4464,7 @@ function renderModal() {
     const cats = ["all", ...groupTasksByCategory(allTasks).map((g) => g.cat)];
     const personal = partyMode() === "personal";
     return sheetWrap("Choose a task", allTasks.length ? `
+      ${m.quick ? quickTaskForm(false) : `<button class="chip-b" data-act="quick-open" style="margin-bottom:10px">+ New task</button>`}
       <input type="search" id="log-q" placeholder="Search ${allTasks.length} task${allTasks.length === 1 ? "" : "s"}…" value="${esc(S.logQ)}" data-act="log-q" />
       <div class="chips scroll">${cats.map((c) => `<button class="chip-b${cat === c ? " on" : ""}" data-act="log-cat" data-c="${esc(c)}">${c === "all" ? "All" : esc(c)}</button>`).join("")}</div>
       <div class="plays">${filtered.map((g) => `
@@ -4290,8 +4479,9 @@ function renderModal() {
             <span class="odds${capped ? " off" : ""}">${capped ? cappedLabel : "+" + x.points}</span>
           </button>`;
         }).join("")}`).join("") || '<div class="empty-state"><b>Nothing matches that</b></div>'}</div>`
-      : `<div class="empty-state"><b>No tasks yet</b><span>Add a task first.</span>
-          ${partyMode() === "themed" && amOwner && S.sampleAvailable !== false ? `<button class="btn sm" data-act="open-regen">Generate tasks${aiWord()}</button>` : `<button class="btn sm" data-act="goto-party-tasks">Add a task</button>`}</div>`);
+      : `<p class="hint" style="margin-top:0">Tasks are what you post for points. Add the first one to get started.</p>
+          ${quickTaskForm(true)}
+          ${partyMode() === "themed" && amOwner && S.sampleAvailable !== false ? `<div class="or-line"><span>or</span></div><button class="btn ghost wide" data-act="open-regen">Generate tasks${aiWord()}</button>` : ""}`);
   }
   if (m.type === "fill-demo") {
     const busy = !!S.demoBusy;
@@ -4332,6 +4522,17 @@ function renderModal() {
     Object.entries(S.reactions[m.id] || {}).forEach(([emoji, voters]) => Object.keys(voters).forEach((id) => (by[id] = by[id] || []).push(emoji)));
     const ids = Object.keys(by);
     return sheetWrap("Reactions", ids.length ? `<div class="act-list">${ids.map((id) => { const mm = S.members[id] || { name: "Someone" }; return `<button class="act-row" data-act="open-profile" data-id="${esc(id)}">${av(mm, 38)}<span class="act-text"><b>${esc(mm.name)}</b></span><span class="rx-all">${by[id].join(" ")}</span></button>`; }).join("")}</div>` : '<div class="empty-state"><b>No reactions yet</b></div>');
+  }
+  if (m.type === "card") {
+    const c = _card;
+    if (!c) return "";
+    return sheetWrap("Share the results", `
+      <img class="share-card" src="${c.dataUrl}" alt="The standings as a picture" />
+      <div class="btn-row">
+        ${c.canFile ? `<button class="btn" data-act="card-share">Share</button>` : ""}
+        <a class="btn${c.canFile ? " ghost" : ""}" href="${c.dataUrl}" download="${esc(c.name)}">Save the picture</a>
+        <button class="btn ghost" data-act="card-copy">Copy the text</button>
+      </div>`);
   }
   if (m.type === "feedback") {
     return sheetWrap("Send feedback", `
@@ -4598,6 +4799,27 @@ async function onClick(e) {
     if (freqCapReached(S.pid, t)) return toast(freqWaitMessage(S.pid, t));
     S.modal = { type: "log", task: { ...t, cat: t.cat || "Custom" } };
     S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = "";
+    render(); return;
+  }
+  if (a === "nudge-go") { const n = nudgeNotice(); if (n) await doNudge(n); return; }
+  if (a === "nudge-dismiss") { const n = nudgeNotice(); if (n) markNudged(n.key); render(); return; }
+  if (a === "share-results") { await shareResults(S.periodSel); return; }
+  if (a === "card-share") { // called straight from the tap, so the phone allows it
+    if (!_card || !_card.file) return;
+    try { await navigator.share({ title: S.party.name, text: _card.text, files: [_card.file] }); }
+    catch (err) { if (!err || err.name !== "AbortError") toast("Couldn't open sharing. Save the picture instead"); }
+    return;
+  }
+  if (a === "card-copy") { try { await navigator.clipboard.writeText(_card ? _card.text : ""); toast("Copied"); } catch { toast("Couldn't copy that"); } return; }
+  if (a === "quick-open") { S.modal = { type: "create", quick: true }; render(); return; }
+  if (a === "quick-task") {
+    const nameV = (($("#qt-name") || {}).value || "").trim();
+    if (!nameV) return toast("Name the task");
+    const pts = clamp(Math.round(+(($("#qt-pts") || {}).value) || 10), 1, 50);
+    const cat = ((($("#qt-cat") || {}).value) || "").trim().slice(0, 28) || "Goals";
+    const task = { id: "custom__" + rid(), name: nameV, points: pts, cat, addedBy: S.pid, freq: null };
+    if (!(await addToParty("customTasks", task))) return;
+    S.modal = { type: "log", task }; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = "";
     render(); return;
   }
   if (a === "task-capped") {
