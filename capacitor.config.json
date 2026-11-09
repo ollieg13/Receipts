@@ -1,0 +1,13 @@
+{
+  "appId": "com.ollieg13.receipts",
+  "appName": "Receipts",
+  "webDir": "site",
+  "server": {
+    "url": "https://receipts-crew.web.app",
+    "cleartext": false
+  },
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#0b0c0f"
+  }
+}

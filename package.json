@@ -23,8 +23,13 @@
     "test:pictures": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/pictures.test.mjs\""
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.0",
     "@firebase/rules-unit-testing": "^5.0.2",
     "firebase": "^12.19.0",
     "firebase-tools": "^15.34.0"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.6.0",
+    "@capacitor/ios": "^8.6.0"
   }
 }
