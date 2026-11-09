@@ -67,8 +67,10 @@ function makeElement(tag = "div") {
  *   uid        their Firebase uid
  *   fs         a Firestore (compat API) signed in as that uid, e.g. env.authenticatedContext(uid).firestore()
  *   config     optional overrides for window.RCPT_FIREBASE (hosted mode)
+ *   search     the page's query string, e.g. "?join=ABCDE&from=Ollie" for someone opening an invite link
+ *   userAgent  what the browser calls itself
  */
-export function createClient({ uid, fs, config = {}, hosted = true, now }) {
+export function createClient({ uid, fs, config = {}, hosted = true, now, search = "", userAgent = "node-test" }) {
   const storage = new Map();
   const localStorage = {
     getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k),
@@ -86,9 +88,9 @@ export function createClient({ uid, fs, config = {}, hosted = true, now }) {
     addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); },
   };
   const g = {
-    document: documentStub, localStorage, console, firebase, crypto: webcrypto, URL, Blob, atob, btoa, performance, EventTarget, Event, TextEncoder, TextDecoder, structuredClone,
-    location: { search: "", pathname: "/", origin: "https://receipts.test", hash: "", href: "https://receipts.test/" },
-    history: { replaceState() {} }, navigator: { userAgent: "node-test", share: undefined, clipboard: { writeText: async () => {} }, maxTouchPoints: 0, platform: "test" },
+    document: documentStub, localStorage, console, firebase, crypto: webcrypto, URL, URLSearchParams, Blob, atob, btoa, performance, EventTarget, Event, TextEncoder, TextDecoder, structuredClone,
+    location: { search, pathname: "/", origin: "https://receipts.test", hash: "", href: "https://receipts.test/" + search },
+    history: { replaceState() {} }, navigator: { userAgent, share: undefined, clipboard: { writeText: async () => {} }, maxTouchPoints: 0, platform: "test" },
     matchMedia: () => ({ matches: false, addEventListener() {} }), scrollTo() {}, addEventListener() {}, requestAnimationFrame: (f) => setTimeout(f, 0),
     setTimeout: (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; }, clearTimeout,
     setInterval: (f, ms) => { const t = setInterval(f, ms); t.unref?.(); timers.add(t); return t; }, clearInterval,

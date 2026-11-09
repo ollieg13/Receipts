@@ -4,9 +4,19 @@ process.env.TZ = "America/Los_Angeles"; // a zone with daylight-saving changes, 
 import { createClient, markupProblems } from "./harness.mjs";
 
 let passed = 0, failed = 0;
-function check(name, fn) {
-  try { fn(); passed++; console.log("  ok   " + name); }
-  catch (e) { failed++; console.log("  FAIL " + name + "\n       " + String(e && e.message || e).split("\n").slice(0, 3).join("\n       ")); }
+// Checks run one after another at the end of the file, so a check can be async (await a share sheet, a picture) and still be
+// waited for and counted; headings are queued with them so the output stays in order.
+const queue = [];
+function check(name, fn) { queue.push({ name, fn }); }
+function heading(text) { queue.push({ heading: text }); }
+async function runChecks() {
+  const keepAlive = setInterval(() => {}, 1 << 30); // the app's own timers don't hold Node open, and a check may be waiting on one
+  for (const q of queue) {
+    if (q.heading) { console.log(q.heading); continue; }
+    try { await q.fn(); passed++; console.log("  ok   " + q.name); }
+    catch (e) { failed++; console.log("  FAIL " + q.name + "\n       " + String(e && e.message || e).split("\n").slice(0, 3).join("\n       ")); }
+  }
+  clearInterval(keepAlive);
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || "assertion failed"); }
 function eq(a, b, msg) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((msg || "not equal") + ": got " + JSON.stringify(a) + ", expected " + JSON.stringify(b)); }
@@ -16,7 +26,7 @@ const c = createClient({ uid: "me", fs: null, now: () => clock });
 const ev = (code) => c.ev(code);
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime(); // local time
 
-console.log("weeks");
+heading("weeks");
 check("ISO week numbers, including the awkward ends of the year", () => {
   const wk = (y, m, d) => ev(`isoWeekKey(new Date(${y}, ${m - 1}, ${d}, 12))`);
   eq(wk(2026, 1, 1), "2026-W01");
@@ -56,10 +66,10 @@ check("the countdown to the end of the week", () => {
   clock = Date.UTC(2026, 9, 26, 19);
 });
 
-console.log("scores, ranks and last place");
+heading("scores, ranks and last place");
 const members = { a: { name: "Ann" }, b: { name: "Bea" }, c: { name: "Cal" }, d: { name: "Dee" } };
 function setup(entries, extra = {}) {
-  ev(`S.pid = "a"; S.party = { code: "ABCDE", name: "T", ownerId: "a", customTasks: [], punishmentPool: [], mode: "personal" }; S.members = ${JSON.stringify(members)};
+  ev(`S.modal = null; S.pid = "a"; S.party = { code: "ABCDE", name: "T", ownerId: "a", customTasks: [], punishmentPool: [], mode: "personal" }; S.members = ${JSON.stringify(members)};
       S.log = ${JSON.stringify(entries.map((e, i) => ({ id: "e" + i, memberId: e[0], points: e[1], weekKey: e[2] || "2026-W44", ts: e[3] || clock - i * 1000, category: e[4] || "Study", photo: "data:image/jpeg;base64,AA", taskId: "t", taskName: "x" })))};
       S.flags = ${JSON.stringify(extra.flags || {})}; S.punishments = ${JSON.stringify(extra.punishments || {})}; S.reactions = {}; S.comments = {}; S.seasons = {}; _memo = {}; _runCache = null; _questCache = {};`);
 }
@@ -98,7 +108,7 @@ check("rank movement compares with 24 hours ago", () => {
   eq(moves.b, 1); eq(moves.a, -1);
 });
 
-console.log("streaks");
+heading("streaks");
 check("a streak counts consecutive days, today or yesterday", () => {
   clock = at(2026, 10, 26, 15);
   setup([["a", 5, "2026-W44", at(2026, 10, 26, 9)], ["a", 5, "2026-W43", at(2026, 10, 25, 9)], ["a", 5, "2026-W43", at(2026, 10, 24, 9)], ["a", 5, "2026-W43", at(2026, 10, 22, 9)]]);
@@ -125,7 +135,7 @@ check("the longest streak of a season is counted by calendar days, across a dayl
   eq(ev(`longestStreakInSeason("a", ${at(2026, 10, 25, 0)}, ${at(2026, 11, 9, 23)})`), 1);
 });
 
-console.log("limits on how often a task can be posted");
+heading("limits on how often a task can be posted");
 check("per day, per week and cooldown limits", () => {
   clock = at(2026, 10, 28, 15); // Wednesday
   const task = (freq) => ({ id: "t", name: "x", points: 5, cat: "c", freq });
@@ -146,7 +156,7 @@ check("per day, per week and cooldown limits", () => {
   clock = Date.UTC(2026, 9, 26, 19);
 });
 
-console.log("the penalty vote");
+heading("the penalty vote");
 check("nominations are grouped by what they say, ignoring case and spacing", () => {
   const v = { nominations: { a: { text: "Do the dishes" }, b: { text: "  do  THE dishes " }, c: { text: "Plan a hike" } } };
   setup([]);
@@ -167,7 +177,7 @@ check("the tally counts every approval, and unknown options are ignored", () => 
   eq(ev(`voteTally(${JSON.stringify(v)}).counts`), { o0: 2, o1: 1 });
 });
 
-console.log("the built-in task suggestions");
+heading("the built-in task suggestions");
 const themes = {
   "a book club that wants to read more and discuss what we read": /read/i,
   "ultimate frisbee team preparing for a tournament": /throw|practice|run|scrimmage|sprint/i,
@@ -200,7 +210,7 @@ check("odd descriptions still give a full, sensible list", () => {
   }
 });
 
-console.log("what comes back from the AI");
+heading("what comes back from the AI");
 check("a reply is cleaned up: bad shapes, huge numbers, duplicates and repeats of existing tasks", () => {
   const reply = { categories: [
     { category: "Reading", tasks: [{ name: "Read 20 pages", points: 12, freq: { type: "day", limit: 2 } }, { name: "read 20 pages", points: 12 }, { name: "Existing task", points: 5 }, { name: "Huge", points: 99999 }, { name: "Tiny", points: -4 }, { name: "", points: 5 }, { name: "Odd freq", points: 8, freq: { type: "cooldown", hours: -3 } }] },
@@ -221,7 +231,7 @@ check("every way the AI can fail has a plain explanation", () => {
   }
 });
 
-console.log("nudging the group and sharing results");
+heading("nudging the group and sharing results");
 const toastText = () => ev(`$("#toast").textContent`);
 const goTo = (y, m, d, h = 12) => { clock = at(y, m, d, h); ev("THIS_WEEK = isoWeekKey(new Date()); S.periodSel = THIS_WEEK; _memo = {}; _runCache = null"); };
 const nudge = () => ev("nudgeNotice()");
@@ -346,7 +356,7 @@ const drawn = (kind) => ev(`__draw.filter((d) => d[0] === ${JSON.stringify(kind)
 check("the results picture has a row for each person, marks last place, and shows the penalty once there is one", async () => {
   drawingKit();
   try {
-    c.storage.clear();
+    c.storage.clear(); c.storage.set("rcpt:welcomed:ABCDE", "1");
     setup([["a", 30, "2026-W44"], ["b", 20, "2026-W44"], ["c", 5, "2026-W44"]], { punishments: { "2026-W44": { phase: "final", targetId: "d", targetName: "Dee", winner: { key: "o0", text: "Do the dishes", count: 3 }, options: [], results: {} } } });
     goTo(2026, 11, 2, 12);
     const card = await ev(`resultsCard("2026-W44")`);
@@ -375,7 +385,7 @@ check("a long list shows the top five and last place, a long penalty is cut to t
     const words = drawn("fillText").map((d) => d[1]);
     const people = words.filter((w) => /^Person [A-L]$/.test(w));
     eq(people, ["Person A", "Person B", "Person C", "Person D", "Person E", "Person L"]);
-    const penLines = words.filter((w) => /ridiculous|class this week|anyone who asks|…$/.test(w) && !/^PENALTY/.test(w));
+    const penLines = words.filter((w) => /ridiculous|class this|anyone who asks|about it|…$/.test(w) && !/^PENALTY/.test(w) && !/^A team with/.test(w));
     assert(penLines.length === 3 && penLines[2].endsWith("…"), JSON.stringify(penLines));
     // and with no canvas, File, Image or Path2D at all the picture code still produces something or fails cleanly
     dropKit();
@@ -386,7 +396,7 @@ check("a long list shows the top five and last place, a long penalty is cut to t
 check("sharing results: the picture goes through the share sheet when the phone can share files", async () => {
   drawingKit();
   try {
-    c.storage.clear();
+    c.storage.clear(); c.storage.set("rcpt:welcomed:ABCDE", "1");
     setup([["a", 30, "2026-W44"], ["b", 20, "2026-W44"]]);
     goTo(2026, 11, 2, 12);
     ev(`__shared = []; navigator.canShare = (d) => !!(d && d.files && d.files.length); navigator.share = async (d) => { __shared.push(d); }; navigator.clipboard = { writeText: async () => {} }`);
@@ -400,7 +410,7 @@ check("sharing results: the picture goes through the share sheet when the phone 
 check("sharing results: closing the sheet changes nothing; a refusal opens the picture with buttons that each work", async () => {
   drawingKit();
   try {
-    c.storage.clear();
+    c.storage.clear(); c.storage.set("rcpt:welcomed:ABCDE", "1");
     setup([["a", 30, "2026-W44"], ["b", 20, "2026-W44"]]);
     goTo(2026, 11, 2, 12);
     ev(`__shared = []; __copied = []; navigator.canShare = () => true; navigator.clipboard = { writeText: async (t) => { __copied.push(t); } };
@@ -427,7 +437,7 @@ check("sharing results: closing the sheet changes nothing; a refusal opens the p
 check("sharing results on a computer shows the picture without a Share button, and an empty board says so", async () => {
   drawingKit();
   try {
-    c.storage.clear();
+    c.storage.clear(); c.storage.set("rcpt:welcomed:ABCDE", "1");
     setup([["a", 30, "2026-W44"]]);
     goTo(2026, 11, 2, 12);
     ev(`navigator.share = undefined; navigator.canShare = undefined`);
@@ -444,7 +454,184 @@ check("sharing results on a computer shows the picture without a Share button, a
   } finally { dropKit(); }
 });
 
-console.log("what the screens call things");
+heading("inviting people");
+check("phone numbers and emails are told apart, tidied and de-duplicated; anything else is handed back", () => {
+  const parse = (t) => ev(`parseRecipients(${JSON.stringify(t)})`);
+  const got = parse("(555) 123-4567, 555.123.4567; +44 20 7946 0958\nSam@Example.com  Lee <lee@x.org>, junk, 12");
+  eq(got.list, [{ k: "sms", v: "5551234567" }, { k: "sms", v: "+442079460958" }, { k: "email", v: "sam@example.com" }, { k: "email", v: "lee@x.org" }]);
+  eq(got.bad, ["junk", "12"]);
+  eq(parse("a@b.co, A@B.CO").list.length, 1);
+  eq(parse("").list, []);
+  eq(parse("  ,, ;\n ").bad, []);
+  eq(parse("not an email@").bad, ["not an email@"]);
+  eq(parse("555 123 4567 ext 12").bad, ["555 123 4567 ext 12"]);
+  eq(parse("+1 (555) 123-4567").list, [{ k: "sms", v: "+15551234567" }]);
+});
+check("numbers are shown the way people write them", () => {
+  const lab = (v) => ev(`phoneLabel(${JSON.stringify(v)})`);
+  eq(lab("5551234567"), "(555) 123-4567");
+  eq(lab("+15551234567"), "+1 (555) 123-4567");
+  eq(lab("+442079460958"), "+442079460958");
+});
+check("a text opens Messages with the number and the invite, written the way iPhones and Android phones each expect", () => {
+  setup([["a", 1]]);
+  const msg = ev(`inviteBody("Come join us")`);
+  eq(msg, "Come join us\n\nhttps://receipts.test/?join=ABCDE&from=Ann\nParty code: ABCDE");
+  ev(`navigator.userAgent = "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/126"; navigator.platform = "Linux armv8l"`);
+  const android = ev(`smsHref(["+15551234567"], inviteBody("Come join us"))`);
+  assert(android.startsWith("sms:+15551234567?body=Come%20join%20us%0A%0Ahttps%3A%2F%2Freceipts.test%2F%3Fjoin%3DABCDE%26from%3DAnn%0AParty%20code%3A%20ABCDE"), android);
+  ev(`navigator.userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Safari/604.1"`);
+  assert(ev(`smsHref(["5551234567", "+442079460958"], "hi")`) === "sms:5551234567,+442079460958&body=hi", ev(`smsHref(["5551234567", "+442079460958"], "hi")`));
+  ev(`navigator.userAgent = "node-test"; navigator.platform = "test"`);
+});
+check("an email goes to one person, or to several in Bcc so they don't see each other, with the line breaks mail apps expect", () => {
+  const one = ev(`mailHref(["sam@example.com"], "Join T on Receipts", "Hi\\n\\nlink")`);
+  eq(one, "mailto:sam@example.com?subject=Join%20T%20on%20Receipts&body=Hi%0D%0A%0D%0Alink");
+  const many = ev(`mailHref(["a@x.com", "b@y.org"], "S", "B")`);
+  eq(many, "mailto:?bcc=a@x.com,b@y.org&subject=S&body=B");
+  assert(!/^mailto:[^?]/.test(many), "no one is in To");
+});
+check("the phone's contact picker is read one way to reach each person, ignoring anything odd", () => {
+  const out = ev(`contactsToRecipients([
+    { name: ["Sam <b>Lee</b>"], tel: ["(555) 123-4567", "555 999 0000"], email: ["sam@x.com"] },
+    { name: ["Pat"], tel: [], email: ["pat@x.com", "second@x.com"] },
+    { name: ["Nobody"], tel: ["call me"], email: [] },
+    { name: [], tel: ["+44 20 7946 0958"] },
+    null, "junk"
+  ])`);
+  eq(out, [{ k: "sms", v: "5551234567", name: "Sam bLee/b" }, { k: "email", v: "pat@x.com", name: "Pat" }, { k: "sms", v: "+442079460958", name: "" }]);
+  eq(ev(`contactsToRecipients(undefined)`), []);
+});
+check("the invite sheet adds people, tells you what it couldn't read, caps the list, and each row sends one message", () => {
+  c.storage.clear(); c.storage.set("rcpt:welcomed:ABCDE", "1");
+  setup([["a", 1]]);
+  ev(`S.ready = true; S.loggedOut = false; S.inv = null; location.href = ""; __dx = []`);
+  c.set("#inv-to", "555 123 4567, sam@example.com, nonsense", "").ev("0");
+  ev(`S.modal = { type: "invite" }; invState().text = "555 123 4567, sam@example.com, nonsense"; invAdd(invState().text); render()`);
+  eq(ev("S.inv.to.map((r) => r.k + ':' + r.v)"), ["sms:5551234567", "email:sam@example.com"]);
+  eq(ev("S.inv.text"), "nonsense");
+  assert(/Couldn.t read nonsense/.test(ev("S.inv.err")), ev("S.inv.err"));
+  let html = c.html;
+  assert(html.includes("(555) 123-4567") && html.includes("sam@example.com") && html.includes('data-act="inv-send" data-i="0"') && html.includes('data-act="inv-send" data-i="1"') && html.includes("receipts.test/?join=ABCDE&amp;from=Ann"), "rows and the link are shown");
+  assert(!html.includes("Text all") && !html.includes("Email all"), "no 'all' buttons for a single person of each kind");
+  eq(markupProblems(html), []);
+  ev(`invAdd("555 123 4567, (555) 123-4567")`); // the same number again changes nothing
+  eq(ev("S.inv.to.length"), 2);
+  for (let i = 0; i < 30; i++) ev(`invAdd("55501234${String(10 + i)}")`);
+  eq(ev("S.inv.to.length"), 20);
+  assert(/most you can invite/.test(ev("S.inv.err")), ev("S.inv.err"));
+  ev(`S.inv.to = S.inv.to.slice(0, 2); S.inv.err = ""`);
+  ev(`invOpen("sms", [S.inv.to[0]])`);
+  assert(ev("location.href").startsWith("sms:5551234567?body=") || ev("location.href").startsWith("sms:5551234567&body="), ev("location.href"));
+  eq(ev("S.inv.to[0].sent"), true);
+  eq(ev("S.inv.to[1].sent"), false);
+  assert(c.html.includes("Opened"), "the row shows it was opened");
+  ev(`invOpen("email", [S.inv.to[1]])`);
+  assert(ev("location.href").startsWith("mailto:sam@example.com?subject=Join%20T%20on%20Receipts&body="), ev("location.href"));
+  ev(`S.modal = null; render()`);
+});
+check("two or more of the same kind get an 'all' button, and the group text warns that numbers are shared", () => {
+  setup([["a", 1]]);
+  ev(`S.inv = null; invAdd("5551230001, 5551230002, a@x.com, b@x.com"); S.modal = { type: "invite" }; render()`);
+  const html = c.html;
+  assert(html.includes("Text all 2") && html.includes("Email all 2") && /shows everyone.s number/.test(html), "buttons and warning");
+  ev(`invOpen("sms", S.inv.to.filter((r) => r.k === "sms"))`);
+  assert(/^sms:5551230001,5551230002[?&]body=/.test(ev("location.href")), ev("location.href"));
+  ev(`invOpen("email", S.inv.to.filter((r) => r.k === "email"))`);
+  assert(/^mailto:\?bcc=a@x.com,b@x.com&/.test(ev("location.href")), ev("location.href"));
+  ev(`S.modal = null; S.inv = null; render()`);
+});
+check("sharing and copying: the share sheet when there is one, otherwise the clipboard; cancelling counts for nothing", async () => {
+  setup([["a", 1]]);
+  ev(`S.inv = null; __shared = []; __copied = []; navigator.clipboard = { writeText: async (t) => { __copied.push(t); } }; navigator.share = async (d) => { __shared.push(d); }; navigator.canShare = undefined`);
+  await ev(`invShare()`);
+  eq(ev("__shared.length"), 1);
+  assert(ev("__shared[0].url") === "https://receipts.test/?join=ABCDE&from=Ann" && /Party code: ABCDE/.test(ev("__shared[0].text")) && ev("__shared[0].title") === "Join T", JSON.stringify(ev("__shared")));
+  ev(`navigator.share = async () => { throw Object.assign(new Error("closed"), { name: "AbortError" }); }`);
+  await ev(`invShare()`);
+  eq(ev("__copied.length"), 0);
+  ev(`navigator.share = undefined`);
+  await ev(`invShare()`);
+  assert(ev("__copied.length") === 1 && ev("__copied[0]").includes("?join=ABCDE") && /Party code: ABCDE/.test(ev("__copied[0]")), JSON.stringify(ev("__copied")));
+  assert(/Invite copied/.test(toastText()), toastText());
+  ev(`navigator.share = undefined`);
+});
+check("the invite goes only through the hosted app's sheet; the claude.ai version still just copies the code", async () => {
+  setup([["a", 1]]);
+  ev(`S.ready = true; S.loggedOut = false; S.modal = null; navigator.clipboard = { writeText: async (t) => { globalThis.__c = t; } }`);
+  await c.click("share-invite");
+  eq(ev("S.modal.type"), "invite");
+  ev(`S.modal = null`);
+  const solo = createClient({ uid: "me", fs: null, hosted: false, now: () => clock });
+  solo.ev(`S.pid = "a"; S.party = { code: "ABCDE", name: "T", ownerId: "a", customTasks: [], punishmentPool: [], mode: "personal" }; S.members = { a: { name: "Ann" } }; S.ready = true; navigator.clipboard = { writeText: async (t) => { globalThis.__c = t; } }`);
+  await solo.click("share-invite");
+  eq(solo.ev("S.modal"), null);
+  assert(/Code: ABCDE/.test(solo.ev("globalThis.__c")) && !/http/.test(solo.ev("globalThis.__c")), solo.ev("globalThis.__c"));
+  solo.stop();
+});
+check("a friend opening the invite link is remembered with who sent it, and it only ever shows as plain text", () => {
+  const friend = createClient({ uid: "f", fs: null, now: () => clock, search: "?join=abcde&from=" + encodeURIComponent("Ollie <script>x</script> 🎉 O'Brien-Smith way too long to fit in a banner") });
+  eq(friend.ev("pendingInvite()"), "ABCDE");
+  const from = friend.ev("pendingInviter()");
+  assert(from.length <= 24 && !/[<>]/.test(from) && from.startsWith("Ollie scriptxscript"), from);
+  friend.ev(`S.ready = true; S.loggedOut = true; S.authForm = { mode: "signin", error: "", email: "", busy: false }; render()`);
+  const html = friend.html;
+  assert(html.includes("invited you to a party") && html.includes("You're invited"), "the login page says they were invited");
+  eq(markupProblems(html), []);
+  assert(!html.includes("<script>x"), "the name can't become markup");
+  friend.ev(`forgetInvite()`);
+  eq(friend.ev("pendingInvite()"), "");
+  eq(friend.ev("pendingInviter()"), "");
+  friend.stop();
+  const plain = createClient({ uid: "g", fs: null, now: () => clock, search: "?join=ABCDE" });
+  eq(plain.ev("pendingInviter()"), "");
+  plain.ev(`S.ready = true; S.loggedOut = true; S.authForm = { mode: "signin", error: "", email: "", busy: false }; render()`);
+  assert(/You.ve been invited to a party/.test(plain.html), "without a name it still reads naturally");
+  plain.stop();
+  const nope = createClient({ uid: "h", fs: null, now: () => clock, search: "?join=ABC&from=Ollie" });
+  eq(nope.ev("pendingInvite()"), "");
+  eq(nope.ev("pendingInviter()"), "");
+  nope.stop();
+});
+check("a newer link without a name doesn't keep an older sender", () => {
+  const first = createClient({ uid: "f", fs: null, now: () => clock, search: "?join=ABCDE&from=Ollie" });
+  eq(first.ev("pendingInviter()"), "Ollie");
+  first.ev(`location.search = "?join=ZZZZZ"; captureInvite()`);
+  eq(first.ev("pendingInvite()"), "ZZZZZ");
+  eq(first.ev("pendingInviter()"), "");
+  first.ev(`location.search = "?utm=1"; captureInvite()`); // a visit that isn't an invite leaves the saved one alone
+  eq(first.ev("pendingInvite()"), "ZZZZZ");
+  first.stop();
+});
+check("opened inside Facebook, Instagram and other apps, the login page warns that Google sign-in won't work and offers the link", () => {
+  const inApp = createClient({ uid: "f", fs: null, now: () => clock, search: "?join=ABCDE&from=Ollie", userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 [FBAN/FBIOS;FBAV/450.0]" });
+  inApp.ev(`S.ready = true; S.loggedOut = true; S.authForm = { mode: "signin", error: "", email: "", busy: false }; render()`);
+  assert(inApp.html.includes("inside another app") && inApp.html.includes('data-act="copy-login-link"'), "warning shown");
+  eq(markupProblems(inApp.html), []);
+  inApp.ev(`navigator.clipboard = { writeText: async (t) => { globalThis.__c = t; } }`);
+  inApp.stop();
+  const safari = createClient({ uid: "f", fs: null, now: () => clock, search: "?join=ABCDE", userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1" });
+  safari.ev(`S.ready = true; S.loggedOut = true; S.authForm = { mode: "signin", error: "", email: "", busy: false }; render()`);
+  assert(!safari.html.includes("inside another app"), "no warning in a normal browser");
+  safari.stop();
+});
+check("the first-run sheet offers the invite while the party is small, and not once it has three or more people", async () => {
+  c.storage.clear();
+  setup([["a", 1]]);
+  ev(`S.ready = true; S.loggedOut = false; S.modal = { type: "welcome" }; render()`);
+  assert(!c.html.includes('data-act="welcome-invite"'), "not offered with 4 members");
+  ev(`S.members = { a: { name: "Ann" }, b: { name: "Bea" } }; render()`);
+  assert(c.html.includes('data-act="welcome-invite"'), "offered with 2 members");
+  ev(`S.members = { a: { name: "Ann" }, b: { name: "Bea" }, c: { name: "Cal" } }; render()`);
+  assert(!c.html.includes('data-act="welcome-invite"'), "not offered with 3");
+  ev(`S.members = { a: { name: "Ann" }, b: { name: "Bea" } }; S.modal = { type: "welcome" }; render()`);
+  await c.click("welcome-invite");
+  eq(ev("S.modal.type"), "invite");
+  eq(ev(`hasSeenWelcome("ABCDE")`), true);
+  ev(`S.modal = null; S.members = ${JSON.stringify(members)}`);
+});
+
+heading("what the screens call things");
 check("the app's wording stays plain", () => {
   const src = ev(`[${["DEFAULT_PUNISHMENTS", "PUN_MILD", "PUN_MEDIUM", "PUN_SPICY", "ACHIEVEMENTS.map((a) => a.name + ' ' + a.desc)", "DEMO_PUNISHMENTS", "Object.values(DEMO_CAPTIONS).flat()", "DEMO_COMMENTS", "DEMO_ROSTER.map((r) => r.bio)"].join(", ")}].flat(2).join("\\n")`);
   const banned = /hot seat|stakes|verdict|let's play|your crew|contest|lock in|unstoppable|legend|beast mode|pirate|mascot|costume|pinnie/i;
@@ -452,6 +639,7 @@ check("the app's wording stays plain", () => {
   assert(!hit, "found \"" + (hit && hit[0]) + "\"");
 });
 
+await runChecks();
 console.log(`\n${passed} passed, ${failed} failed`);
 c.stop();
 process.exit(failed ? 1 : 0);

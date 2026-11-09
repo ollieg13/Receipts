@@ -32,10 +32,11 @@ service cloud.firestore {
         && (!('deleted' in d) || d.deleted is bool) && (!('deletedAt' in d) || d.deletedAt is number);
     }
     function validMember(d) {
-      return d.keys().hasOnly(['name', 'avatarSeed', 'avatarColor', 'joinedAt', 'bio', 'equip'])
+      return d.keys().hasOnly(['name', 'avatarSeed', 'avatarColor', 'joinedAt', 'bio', 'equip', 'avatarPhoto'])
         && text(d.name, 80) && d.name.size() >= 1
         && numOrNull(d, 'avatarSeed') && numOrNull(d, 'avatarColor') && numOrNull(d, 'joinedAt')
         && (!('bio' in d) || text(d.bio, 200))
+        && (!('avatarPhoto' in d) || (d.avatarPhoto is string && d.avatarPhoto.size() <= 40000 && d.avatarPhoto[0:23] == 'data:image/jpeg;base64,'))
         && (!('equip' in d) || (d.equip is map && d.equip.keys().hasOnly(['title']) && text(d.equip.get('title', ''), 40)));
     }
     // A post holds its photo inside it (the original way) or a small picture (thumb) with the full photo or clip saved beside it in media/{id}.

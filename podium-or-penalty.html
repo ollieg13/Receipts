@@ -213,6 +213,21 @@
   .btn-col { display: grid; gap: 6px; }
   .invite-banner { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; background: color-mix(in srgb, var(--go) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--go) 45%, var(--line)); font-size: 0.9rem; }
   .invite-banner .i { color: var(--go); }
+  .av-photo { object-fit: cover; background: var(--raised); box-shadow: 0 0 0 2px color-mix(in srgb, var(--avc, var(--line-2)) 55%, transparent); }
+  .av-big .av-photo { box-shadow: 0 0 0 3px color-mix(in srgb, var(--avc, var(--line-2)) 55%, transparent); }
+  .av-pv .av-photo { display: block; }
+  .crop-vp { position: relative; width: min(100%, 280px); aspect-ratio: 1; margin: 6px auto 16px; border-radius: 50%; overflow: hidden; background: #000; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; box-shadow: 0 0 0 3px var(--line-2); }
+  .crop-vp:active { cursor: grabbing; }
+  .crop-img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; }
+  .crop-zoom input { width: 100%; accent-color: var(--go); }
+  .fx1 { flex: 1; }
+  .inv-add { display: flex; gap: 8px; }
+  .inv-add input { flex: 1; min-width: 0; }
+  .inv-err { color: var(--hot); margin: 0 0 10px; }
+  .inv-list { margin: 12px 0 4px; }
+  .inv-ic { width: 34px; height: 34px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--dim); flex: none; }
+  .inv-ic .i { width: 17px; height: 17px; }
+  .inv-link { font-family: var(--mono); font-size: 0.74rem; word-break: break-all; color: var(--dim); }
   .invite-banner span { flex: 1; }
   .code { display: block; font-family: var(--mono); font-size: 1.7rem; letter-spacing: 0.26em; color: var(--go); margin-top: 2px; }
   .void-stamp { display: inline-block; font-weight: 800; font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hot); border: 1.5px solid var(--hot); border-radius: 5px; padding: 0 6px; transform: rotate(-4deg); }
@@ -970,9 +985,26 @@ function avatarSVG(seed, colorIdx, size) {
     <g transform="rotate(${spin} 50 50)">${g}</g>
   </svg>`;
 }
+/* a photo shown many times (every post someone made) is turned into a short blob: link once instead of repeating the picture in the page */
+const _photoUrls = new Map();
+function photoSrc(uri) {
+  if (!HOSTED) return uri;
+  if (!_photoUrls.has(uri)) {
+    try {
+      const bin = atob(uri.slice(uri.indexOf(",") + 1)), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      _photoUrls.set(uri, URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" })));
+    } catch { _photoUrls.set(uri, uri); }
+  }
+  return _photoUrls.get(uri);
+}
 function av(obj, size) {
   const seed = obj && obj.avatarSeed != null ? obj.avatarSeed : hashStr((obj && obj.name) || "?");
   const col = obj && obj.avatarColor != null ? obj.avatarColor : hashStr(((obj && obj.name) || "?") + "c") % AV_COLORS.length;
+  if (obj && isPhotoUri(obj.avatarPhoto)) {
+    const c = AV_COLORS[((col % AV_COLORS.length) + AV_COLORS.length) % AV_COLORS.length];
+    return `<span class="av-wrap av-ph${size >= 60 ? " av-big" : ""}"><img class="av av-photo" src="${esc(photoSrc(obj.avatarPhoto))}" width="${size}" height="${size}" alt="" style="--avc:${c}" /></span>`;
+  }
   return `<span class="av-wrap${size >= 60 ? " av-big" : ""}">${avatarSVG(seed, col, size)}</span>`;
 }
 function nm(obj) { return `<span class="pn">${esc((obj && obj.name) || "?")}</span>`; }
@@ -993,10 +1025,14 @@ const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 const num = (v, lo, hi, dflt) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
 const optNum = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const dataUri = (v, kind) => (typeof v === "string" && v.startsWith("data:" + kind + "/") ? v : "");
+/* a profile photo is a small JPEG saved inside the member's own entry */
+const PHOTO_PX = 192, PHOTO_MAX = 30000;
+const isPhotoUri = (v) => typeof v === "string" && v.length <= 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
 const TS_MAX = 8.64e15;
 function cleanMember(id, m) {
   if (!SAFE_ID.test(id) || !m || typeof m !== "object") return null;
   const out = { name: str(m.name, 80).trim() || "?", avatarSeed: optNum(m.avatarSeed), avatarColor: optNum(m.avatarColor), joinedAt: num(m.joinedAt, 0, TS_MAX, 0), bio: str(m.bio, 200) };
+  if (isPhotoUri(m.avatarPhoto)) out.avatarPhoto = m.avatarPhoto;
   const title = m.equip && typeof m.equip === "object" ? str(m.equip.title, 40) : "";
   if (title) out.equip = { title };
   return out;
@@ -1301,17 +1337,25 @@ const HOSTED = !!window.RCPT_FIREBASE;
 
 /* Invite links: https://<site>/?join=ABCDE. The code is remembered (it has to survive the sign-in),
    used once, then forgotten. Only the hosted site ever creates these links. */
-(function captureInvite() {
+function captureInvite() {
   try {
     const q = new URLSearchParams(location.search).get("join");
     if (q === null) return;
     const code = q.trim().toUpperCase();
-    if (/^[A-Z0-9]{5}$/.test(code)) localStorage.setItem("rcpt:invite", code);
+    if (/^[A-Z0-9]{5}$/.test(code)) {
+      localStorage.setItem("rcpt:invite", code);
+      // the sender's first name rides along so the page can say who invited you; it is only ever shown as plain text
+      const from = (new URLSearchParams(location.search).get("from") || "").replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 24);
+      if (from) localStorage.setItem("rcpt:invite-from", from); else localStorage.removeItem("rcpt:invite-from");
+    }
     history.replaceState(null, "", location.pathname + location.hash);
   } catch {}
-})();
+}
+captureInvite();
 const pendingInvite = () => { try { return localStorage.getItem("rcpt:invite") || ""; } catch { return ""; } };
-const inviteUrl = (code) => location.origin + location.pathname.replace(/index\.html$/, "") + "?join=" + code;
+const pendingInviter = () => { try { return pendingInvite() ? localStorage.getItem("rcpt:invite-from") || "" : ""; } catch { return ""; } };
+const forgetInvite = () => { try { localStorage.removeItem("rcpt:invite"); localStorage.removeItem("rcpt:invite-from"); } catch {} };
+const inviteUrl = (code, from) => location.origin + location.pathname.replace(/index\.html$/, "") + "?join=" + code + (from ? "&from=" + encodeURIComponent(from) : "");
 
 /* ---- appearance + device preferences (never synced; they belong to this browser) ---- */
 function themePref() { return localStorage.getItem("rcpt:theme") || "system"; }
@@ -1334,7 +1378,7 @@ const S = {
   onbStep: "basics", onbPartyMode: "personal", onbDraft: { partyName: "", yourName: "", theme: "", taskCount: 15 },
   aiGen: { status: "idle", tasks: [], error: null },
   punGen: { status: "idle", severity: "", items: [], error: null },
-  draftAv: { seed: (Math.random() * 1e9) | 0, color: Math.floor(Math.random() * 8) },
+  draftAv: { seed: (Math.random() * 1e9) | 0, color: Math.floor(Math.random() * 8), photo: "" },
   invite: null, joinCode: "",
   loggedOut: false, demoBusy: "", demoLive: false, modal: null, lightbox: null, draftPhoto: null, draftVideo: null, draftBusy: null, draftNote: "",
   logQ: "", pendingBallot: {},
@@ -1357,7 +1401,7 @@ const BUILD_ID = "__BUILD__"; // build.mjs puts the real build id here
 const DX_ON = HOSTED && window.RCPT_FIREBASE.diag !== false;
 const DX_KEY = "rcpt:dx", DX_NEXT = "rcpt:dxnext";
 const DX_MAX_CHARS = 20000, DX_MAX_QUEUE = 400, DX_MAX_ACTS = 400, DX_GAP = 75000; // the server allows one report a minute
-const DX_QUIET = new Set(["noop", "scrim"]);
+const DX_QUIET = new Set(["noop", "scrim", "inv-to", "inv-msg", "crop-zoom", "pf-file"]);
 const DX = { q: [], sid: rid() + rid(), shownAt: Date.now(), view: "", seen: {}, acts: 0, busy: false, fails: 0, timer: 0, nextTry: 0, sessionSent: false, perfSent: false, how: "", fbMs: 0, off: false, inErr: false };
 const dxClean = (s, n) => String(s == null ? "" : s).replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{16,}/gi, "data:…").slice(0, n);
 
@@ -1884,9 +1928,106 @@ async function removeFromParty(field, item, message) {
 async function saveMyProfile(patch) {
   const prev = S.members[S.pid];
   S.members[S.pid] = { ...prev, ...patch };
+  if (!S.members[S.pid].avatarPhoto) delete S.members[S.pid].avatarPhoto;
   render();
   return saved(() => S.backend.saveMember(S.party.code, S.pid, S.members[S.pid]), () => { S.members[S.pid] = prev; });
 }
+
+/* ============================ profile photo ============================ */
+/* Choosing a photo opens a round window to move and zoom the picture in; the part inside it becomes a 192-pixel square JPEG kept
+   in the member's own entry. The maths works in the window's own pixels: c.z is the zoom (1 = the picture just covers the window),
+   c.tx / c.ty is where the picture's top-left corner sits. */
+function cropMetrics(c) { const s = (c.V / Math.min(c.w, c.h)) * c.z; return { s, minX: c.V - c.w * s, minY: c.V - c.h * s }; }
+function cropClamp(c) { const m = cropMetrics(c); c.tx = Math.min(0, Math.max(m.minX, c.tx)); c.ty = Math.min(0, Math.max(m.minY, c.ty)); return c; }
+function cropCenter(c) { const m = cropMetrics(c); c.tx = (c.V - c.w * m.s) / 2; c.ty = (c.V - c.h * m.s) / 2; return c; }
+/* zoom about a point of the window, so what's under your fingers stays under them */
+function cropZoomTo(c, z, fx, fy) {
+  const b = cropMetrics(c), px = (fx - c.tx) / b.s, py = (fy - c.ty) / b.s;
+  c.z = Math.min(4, Math.max(1, z));
+  const a = cropMetrics(c); c.tx = fx - px * a.s; c.ty = fy - py * a.s;
+  return cropClamp(c);
+}
+function cropRect(c) {
+  const m = cropMetrics(c), size = Math.min(c.V / m.s, c.w, c.h);
+  return { sx: Math.min(Math.max(0, -c.tx / m.s), c.w - size), sy: Math.min(Math.max(0, -c.ty / m.s), c.h - size), size };
+}
+function cropToUri(c) {
+  const r = cropRect(c), cv = document.createElement("canvas");
+  cv.width = cv.height = PHOTO_PX;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, PHOTO_PX, PHOTO_PX); // a JPEG has no see-through parts
+  g.drawImage(c.im, r.sx, r.sy, r.size, r.size, 0, 0, PHOTO_PX, PHOTO_PX);
+  let q = 0.82, url = cv.toDataURL("image/jpeg", q);
+  while (url.length > PHOTO_MAX && q > 0.4) { q -= 0.08; url = cv.toDataURL("image/jpeg", q); }
+  return isPhotoUri(url) ? url : "";
+}
+function startCrop(file) {
+  if (!file || !/^image\//.test(file.type || "")) return toast("Choose a photo");
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    if (S.crop && S.crop.url) { try { URL.revokeObjectURL(S.crop.url); } catch {} }
+    if (!im.naturalWidth || !im.naturalHeight) { toast("Couldn't read that photo. Try another."); return; }
+    S.crop = { url, im, w: im.naturalWidth, h: im.naturalHeight, z: 1, tx: 0, ty: 0, V: 0, draft: !S.party || !S.members[S.pid] };
+    S.modal = { type: "photo-crop" }; render();
+  };
+  im.onerror = () => { try { URL.revokeObjectURL(url); } catch {} toast("Couldn't read that photo. Try another."); };
+  im.src = url;
+}
+/* (re)place the picture inside the window; runs after every draw because a redraw puts it back at the corner */
+function cropApply() {
+  const c = S.crop, vp = document.querySelector(".crop-vp"), img = document.querySelector(".crop-img");
+  if (!c || !vp || !img) return;
+  const V = vp.clientWidth;
+  if (!V) return;
+  if (c.V !== V) { const first = !c.V; c.V = V; if (first) cropCenter(c); else cropClamp(c); }
+  const m = cropMetrics(c);
+  img.style.width = c.w * m.s + "px"; img.style.height = c.h * m.s + "px";
+  img.style.transform = `translate(${c.tx}px, ${c.ty}px)`;
+  const z = document.querySelector("#crop-zoom"); if (z) z.value = String(c.z);
+}
+function closeCrop() { if (S.crop && S.crop.url) { try { URL.revokeObjectURL(S.crop.url); } catch {} } S.crop = null; S.modal = null; }
+async function saveCrop() {
+  const c = S.crop;
+  if (!c) return;
+  let uri = "";
+  try { uri = cropToUri(c); } catch {}
+  if (!uri) return toast("Couldn't use that photo. Try another.");
+  const draft = c.draft;
+  closeCrop();
+  try { localStorage.setItem("rcpt:photo:" + S.pid, uri); } catch {} // so the next party you join starts with it
+  dx("avatar_photo", { a: "set" });
+  if (draft) { S.draftAv.photo = uri; render(); return; }
+  await saveMyProfile({ avatarPhoto: uri });
+}
+/* dragging and pinching the picture (mouse or fingers) */
+const _ptrs = new Map();
+document.addEventListener("pointerdown", (e) => {
+  const vp = e.target && e.target.closest && e.target.closest(".crop-vp");
+  if (!vp || !S.crop) return;
+  try { vp.setPointerCapture(e.pointerId); } catch {}
+  _ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+});
+document.addEventListener("pointermove", (e) => {
+  const prev = _ptrs.get(e.pointerId), c = S.crop;
+  if (!prev || !c) return;
+  const cur = { x: e.clientX, y: e.clientY };
+  if (_ptrs.size === 1) { c.tx += cur.x - prev.x; c.ty += cur.y - prev.y; cropClamp(c); }
+  else if (_ptrs.size === 2) {
+    const other = [..._ptrs.entries()].find(([id]) => id !== e.pointerId)[1], vp = document.querySelector(".crop-vp");
+    const d0 = Math.hypot(prev.x - other.x, prev.y - other.y), d1 = Math.hypot(cur.x - other.x, cur.y - other.y);
+    if (d0 > 0 && vp) { const r = vp.getBoundingClientRect(); cropZoomTo(c, c.z * (d1 / d0), (cur.x + other.x) / 2 - r.left, (cur.y + other.y) / 2 - r.top); }
+  }
+  _ptrs.set(e.pointerId, cur);
+  cropApply();
+});
+["pointerup", "pointercancel"].forEach((t) => document.addEventListener(t, (e) => { _ptrs.delete(e.pointerId); }));
+document.addEventListener("wheel", (e) => {
+  const vp = e.target && e.target.closest && e.target.closest(".crop-vp");
+  if (!vp || !S.crop) return;
+  e.preventDefault();
+  const r = vp.getBoundingClientRect();
+  cropZoomTo(S.crop, S.crop.z * Math.exp(-e.deltaY * 0.002), e.clientX - r.left, e.clientY - r.top); cropApply();
+}, { passive: false });
 
 /* ============================ AI task generation (sample capability) ============================ */
 const MIN_AI_PTS = 3, MAX_AI_PTS = 40, MAX_AI_TASKS = 30, MAX_AI_CATS = 8;
@@ -2582,7 +2723,7 @@ function resetActiveParty() {
   S.rivalA = null; S.rivalB = null; S.confirmEndSeason = false;
   S.confirmDeleteParty = false; S.deletingParty = false;
   S.boardView = "board"; S.actFilter = "all"; S.logCat = "all"; S.feedSort = "latest"; S.feedLimit = 20; S.youPage = null; S.profileId = null; S.profTab = "posts";
-  S.syncError = false; _questCache = {}; _expandedComments = new Set();
+  S.syncError = false; _questCache = {}; _expandedComments = new Set(); S.inv = null;
 }
 /* Shared unsubscribe-and-reset-to-the-gate-screen teardown — used by switch-party, leave-party
    (when no remembered parties remain), and delete-party, so all three exit paths reset identically
@@ -2895,6 +3036,8 @@ function render() {
   const drafts = [...document.querySelectorAll(".comment-input")].filter((i) => i.value).map((i) => [i.dataset.id, i.value]);
   const ae = document.activeElement;
   const focusId = ae && ae.classList && ae.classList.contains("comment-input") ? ae.dataset.id : null;
+  // a field inside a sheet keeps its text and caret when the party updates behind it (a friend posting shouldn't close your keyboard)
+  const keep = ae && ae.id && typeof ae.matches === "function" && ae.matches(".sheet input, .sheet textarea") ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
   try { renderApp(); S.renderError = null; }
   catch (err) {
     console.error("Couldn't draw the screen:", err);
@@ -2904,9 +3047,11 @@ function render() {
     return;
   }
   postRender();
+  if (S.modal && S.modal.type === "photo-crop") cropApply();
   manageFocus();
   drafts.forEach(([id, v]) => { const el = document.querySelector(`.comment-input[data-id="${esc(id)}"]`); if (el) el.value = v; });
   if (focusId) { const el = document.querySelector(`.comment-input[data-id="${esc(focusId)}"]`); if (el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch {} } }
+  if (keep) { const el = document.getElementById(keep.id); if (el && el !== document.activeElement) { el.value = keep.v; el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.a, keep.b); } catch {} } }
   S.anim = false;
 }
 /* Sheets and the photo viewer: when one opens, keyboard focus moves into it; when it closes, focus goes back to what opened it. */
@@ -3015,15 +3160,20 @@ function taskCountPicker() {
   </div>`;
 }
 function avatarPickerBlock() {
+  const ph = isPhotoUri(S.draftAv.photo) ? S.draftAv.photo : "";
   return `<div class="field">
     <span class="lbl">Your avatar</span>
     <div class="av-picker">
-      <span class="av-pv">${avatarSVG(S.draftAv.seed, S.draftAv.color, 74)}</span>
+      <span class="av-pv">${ph ? `<img class="av av-photo" src="${esc(ph)}" width="74" height="74" alt="Your photo" />` : avatarSVG(S.draftAv.seed, S.draftAv.color, 74)}</span>
       <div class="ctrl">
-        <button type="button" class="btn ghost sm" data-act="av-shuffle">Shuffle</button>
-        <div class="swatches">${AV_COLORS.slice(0, 8).map((c, i) => `<button type="button" class="swatch${S.draftAv.color === i ? " on" : ""}" style="--sw:${c}" data-act="av-color" data-i="${i}" aria-label="Color ${i + 1}"></button>`).join("")}</div>
+        <div class="btn-row" style="margin:0">
+          <button type="button" class="btn ghost sm" data-act="pf-pick">${ico("camera")}${ph ? "Change photo" : "Add a photo"}</button>
+          ${ph ? `<button type="button" class="link" data-act="pf-remove">Remove</button>` : `<button type="button" class="btn ghost sm" data-act="av-shuffle">Shuffle</button>`}
+        </div>
+        ${ph ? "" : `<div class="swatches">${AV_COLORS.slice(0, 8).map((c, i) => `<button type="button" class="swatch${S.draftAv.color === i ? " on" : ""}" style="--sw:${c}" data-act="av-color" data-i="${i}" aria-label="Color ${i + 1}"></button>`).join("")}</div>`}
       </div>
     </div>
+    <input type="file" id="pf-input" data-act="pf-file" accept="image/*" hidden />
   </div>`;
 }
 
@@ -3174,6 +3324,10 @@ function readReviewRowsFromDOM() {
 }
 
 function renderOnboard() {
+  renderOnboardScreen();
+  if (S.modal && S.modal.type === "photo-crop") { app.innerHTML += renderModal(); cropApply(); }
+}
+function renderOnboardScreen() {
   dxTrackView();
   const pref = (S.members[S.pid] && S.members[S.pid].name) || localStorage.getItem("rcpt:name") || "";
   const toggle = (mode) => `<div class="seg" style="margin-bottom:14px">
@@ -3221,11 +3375,11 @@ async function finishCreate() {
     themeGenCount: customTasks.length ? 1 : 0,
     punishmentPool: DEFAULT_PUNISHMENTS.slice(), customTasks,
   });
-  await S.backend.saveMember(code, S.pid, { name: S.onbDraft.yourName, avatarSeed: S.draftAv.seed, avatarColor: S.draftAv.color, joinedAt: Date.now() });
+  await S.backend.saveMember(code, S.pid, { name: S.onbDraft.yourName, avatarSeed: S.draftAv.seed, avatarColor: S.draftAv.color, joinedAt: Date.now(), ...(isPhotoUri(S.draftAv.photo) ? { avatarPhoto: S.draftAv.photo } : {}) });
   localStorage.setItem("rcpt:name", S.onbDraft.yourName);
   dx("party_new", { mode: modeV, tasks: customTasks.length });
   rememberParty(code, S.onbDraft.partyName);
-  localStorage.removeItem("rcpt:invite"); S.invite = null; S.joinCode = "";
+  forgetInvite(); S.invite = null; S.joinCode = "";
   enterParty(code);
 }
 
@@ -3276,6 +3430,7 @@ const NAV_ICONS = {
   chart: '<path d="M4 20V9M10 20V4M16 20v-8M20 20H2"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5 12 13.5l8.5-6"/>',
   share: '<path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M7 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1"/>',
 };
 const ico = (n, cls) => `<svg class="i${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[n] || ""}</svg>`;
@@ -3329,15 +3484,124 @@ function renderTab() {
 /* ---------- inviting people + installing on a phone ---------- */
 async function shareInvite() {
   if (!S.party) return;
-  const code = S.party.code;
-  const text = `Join ${S.party.name} on Receipts. Log tasks with photos, earn points, and see who's ahead each week.`;
-  if (HOSTED && navigator.share) {
-    try { await navigator.share({ title: "Join " + S.party.name, text, url: inviteUrl(code) }); return; }
+  if (HOSTED) { invState(); S.modal = { type: "invite" }; dx("invite_open"); render(); return; }
+  const msg = `Join ${S.party.name} on Receipts. We post tasks with photo proof, earn points, and whoever is last each week does a penalty the group picks. Code: ${S.party.code}`;
+  try { await navigator.clipboard.writeText(msg); toast("Invite copied"); } catch { toast(S.party.code); }
+}
+/* Everything below happens on the sender's phone. The message goes out through their own Messages or Mail app, so nothing is sent
+   from our side and nobody's number or address is stored anywhere. */
+const MAX_INVITES = 20;
+const EMAIL_FIND = /[^\s<>,;"']+@[^\s<>,;"']+\.[A-Za-z]{2,}/g;
+/* "555 123 4567, sam@x.com" → the people to message, plus anything that was neither a phone number nor an email */
+function parseRecipients(text) {
+  const list = [], bad = [], seen = new Set();
+  const add = (k, v) => { if (!seen.has(k + v)) { seen.add(k + v); list.push({ k, v }); } };
+  String(text || "").split(/[,;\n]+/).forEach((raw) => {
+    const chunk = raw.trim();
+    if (!chunk) return;
+    if (chunk.includes("@")) { const found = chunk.match(EMAIL_FIND); if (found) found.forEach((e) => add("email", e.toLowerCase())); else bad.push(chunk); return; }
+    const digits = chunk.replace(/\D/g, "");
+    if (/^\+?[\d\s().\-]+$/.test(chunk) && digits.length >= 7 && digits.length <= 15) add("sms", (chunk.startsWith("+") ? "+" : "") + digits);
+    else bad.push(chunk);
+  });
+  return { list, bad };
+}
+function phoneLabel(v) { const m = /^(\+?1)?(\d{3})(\d{3})(\d{4})$/.exec(v); return m ? (m[1] ? "+1 " : "") + `(${m[2]}) ${m[3]}-${m[4]}` : v; }
+const recipientLabel = (r) => (r.k === "sms" ? phoneLabel(r.v) : r.v);
+/* iPhones want "&body=" after the number, Android wants "?body=" */
+function smsHref(numbers, body) { return "sms:" + [].concat(numbers).join(",") + (isIos() ? "&" : "?") + "body=" + encodeURIComponent(body); }
+/* more than one address goes in Bcc, so people don't get each other's email */
+function mailHref(addresses, subject, body) {
+  const to = [].concat(addresses).map((a) => encodeURIComponent(a).replace(/%40/g, "@"));
+  const qs = "subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(String(body).replace(/\r?\n/g, "\r\n"));
+  return to.length > 1 ? "mailto:?bcc=" + to.join(",") + "&" + qs : "mailto:" + to[0] + "?" + qs;
+}
+/* the phone's contact picker (Chrome on Android) hands back {name, tel, email} lists; take one way to reach each person */
+function contactsToRecipients(picked) {
+  const out = [];
+  (Array.isArray(picked) ? picked : []).forEach((c) => {
+    const first = (a, k) => (Array.isArray(a) ? a : []).map((x) => parseRecipients(x).list[0]).find((r) => r && r.k === k);
+    const r = first(c && c.tel, "sms") || first(c && c.email, "email");
+    const name = String((c && Array.isArray(c.name) && c.name[0]) || "").replace(/[<>]/g, "").trim().slice(0, 40);
+    if (r) out.push({ ...r, name });
+  });
+  return out;
+}
+const canPickContacts = () => !!(navigator.contacts && typeof navigator.contacts.select === "function" && window.ContactsManager);
+const inviterName = () => (S.members[S.pid] ? firstName(S.members[S.pid].name) : "");
+const inviteLink = () => inviteUrl(S.party.code, inviterName());
+const defaultInviteMsg = () => `Join ${S.party.name} on Receipts. We post tasks with photo proof, earn points, and whoever is last each week does a penalty the group picks.`;
+const inviteBody = (msg) => (String(msg || "").trim() || defaultInviteMsg()) + "\n\n" + inviteLink() + "\nParty code: " + S.party.code;
+function invState() {
+  if (!S.inv || S.inv.code !== S.party.code) S.inv = { code: S.party.code, to: [], text: "", msg: defaultInviteMsg(), err: "" };
+  return S.inv;
+}
+/* add what was typed (or picked) to the list; whatever couldn't be read stays in the box with a note */
+function invAdd(text, picked) {
+  const v = invState(), parsed = picked ? { list: picked, bad: [] } : parseRecipients(text);
+  let added = 0, over = false;
+  parsed.list.forEach((r) => {
+    if (v.to.some((x) => x.k === r.k && x.v === r.v)) return;
+    if (v.to.length >= MAX_INVITES) { over = true; return; }
+    v.to.push({ k: r.k, v: r.v, name: r.name || "", sent: false }); added++;
+  });
+  if (!picked) v.text = parsed.bad.join(", ");
+  v.err = parsed.bad.length ? "Couldn't read " + parsed.bad.join(", ") + ". Use a phone number or an email address." : over ? "That's the most you can invite at once (" + MAX_INVITES + ")." : "";
+  return added;
+}
+/* open Messages or Mail with the invite filled in */
+function invOpen(kind, people) {
+  const v = invState(), body = inviteBody(v.msg);
+  people.forEach((r) => { r.sent = true; });
+  dx("invite_send", { via: kind === "sms" ? "text" : "email", n: people.length });
+  const href = kind === "sms" ? smsHref(people.map((r) => r.v), body) : mailHref(people.map((r) => r.v), "Join " + S.party.name + " on Receipts", body);
+  render();
+  location.href = href;
+}
+async function invShare() {
+  const text = (invState().msg.trim() || defaultInviteMsg()) + "\nParty code: " + S.party.code;
+  if (nativeShare()) {
+    try { await navigator.share({ title: "Join " + S.party.name, text, url: inviteLink() }); dx("invite_send", { via: "share", n: 1 }); return; }
     catch (e) { if (e && e.name === "AbortError") return; }
   }
-  const msg = HOSTED ? text + "\n" + inviteUrl(code) + "\nParty code: " + code : text + " Code: " + code;
-  try { await navigator.clipboard.writeText(msg); toast(HOSTED ? "Invite link copied" : "Invite copied"); } catch { toast(HOSTED ? inviteUrl(code) : code); }
+  return invCopy();
 }
+async function invCopy() {
+  try { await navigator.clipboard.writeText(inviteBody(invState().msg)); dx("invite_send", { via: "copy", n: 1 }); toast("Invite copied. Paste it into any chat."); }
+  catch { toast(inviteLink()); }
+}
+function inviteSheet() {
+  const v = invState();
+  const texts = v.to.filter((r) => r.k === "sms").length, mails = v.to.filter((r) => r.k === "email").length;
+  const who = (r) => esc(r.name || recipientLabel(r));
+  const rows = v.to.map((r, i) => `<div class="list-row inv-row">
+      <span class="inv-ic">${ico(r.k === "sms" ? "comment" : "mail")}</span>
+      <div class="fx"><b>${who(r)}</b>${r.name ? `<span class="hint">${esc(recipientLabel(r))}</span>` : ""}</div>
+      ${r.sent ? `<span class="tag go">Opened</span>` : ""}
+      <button class="btn sm${r.sent ? " ghost" : ""}" data-act="inv-send" data-i="${i}">${r.k === "sms" ? "Text" : "Email"}</button>
+      <button class="icon-btn sm" data-act="inv-del" data-i="${i}" aria-label="Remove ${who(r)}">${ico("close")}</button>
+    </div>`).join("");
+  return sheetWrap("Invite friends", `
+    <p class="hint" style="margin:0 0 14px">Add phone numbers or emails. Each message opens in your own Messages or Mail app with a link that takes your friend straight into ${esc(S.party.name)}.</p>
+    <label class="field" style="margin-bottom:8px"><span class="lbl">Phone number or email</span>
+      <span class="inv-add"><input type="text" id="inv-to" data-act="inv-to" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="555 123 4567 or sam@example.com" value="${esc(v.text)}" /><button class="btn sm" data-act="inv-add">Add</button></span></label>
+    ${v.err ? `<p class="hint inv-err">${esc(v.err)}</p>` : ""}
+    ${canPickContacts() ? `<button class="chip-b" data-act="inv-contacts">${ico("users")}Choose from contacts</button>` : ""}
+    ${rows ? `<div class="list inv-list">${rows}</div>` : ""}
+    ${texts > 1 || mails > 1 ? `<div class="btn-row">
+      ${texts > 1 ? `<button class="btn ghost sm" data-act="inv-all" data-k="sms">Text all ${texts}</button>` : ""}
+      ${mails > 1 ? `<button class="btn ghost sm" data-act="inv-all" data-k="email">Email all ${mails}</button>` : ""}
+    </div>${texts > 1 ? `<p class="hint">A group text shows everyone's number to each other. The buttons on each row message one person at a time.</p>` : ""}` : ""}
+    <label class="field" style="margin-top:16px"><span class="lbl">Your message</span>
+      <textarea id="inv-msg" data-act="inv-msg" rows="4" maxlength="300">${esc(v.msg)}</textarea></label>
+    <p class="hint" style="margin:-6px 0 14px">The link is added for you: <span class="inv-link">${esc(inviteLink().replace(/^https?:\/\//, ""))}</span></p>
+    <div class="btn-row" style="margin-top:0">
+      ${nativeShare() ? `<button class="btn" data-act="inv-share">${ico("share")}Share…</button>` : ""}
+      <button class="btn${nativeShare() ? " ghost" : ""}" data-act="inv-copy">Copy invite</button>
+    </div>`);
+}
+/* Facebook, Instagram, Snapchat and the like open links in their own browser, where Google blocks sign-in */
+const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|MicroMessenger|LinkedInApp|Twitter|Line\/|GSA\/|; wv\)/.test((navigator.userAgent || ""));
 /* ---------- bringing people back: nudging the group and sharing a week's results ---------- */
 /* Push notifications need a server, so people are brought back the way friends do it: a message in the group chat. These build the
    message (and a picture of the standings) and hand it to the phone's share sheet. */
@@ -3439,7 +3703,7 @@ async function resultsCard(period) {
     try {
       const nm0 = m.name || "?", seed = m.avatarSeed != null ? m.avatarSeed : hashStr(nm0), col = m.avatarColor != null ? m.avatarColor : hashStr(nm0 + "c") % AV_COLORS.length;
       const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null);
-      i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(avatarSVG(seed, col, 96).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
+      i.src = isPhotoUri(m.avatarPhoto) ? m.avatarPhoto : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(avatarSVG(seed, col, 96).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
     } catch { res(null); }
   });
   const imgs = await Promise.all(shown.map((r) => avatar(r.m)));
@@ -3522,7 +3786,14 @@ function installTip() {
   return _installEvt ? "prompt" : isIos() ? "ios" : null;
 }
 function inviteBanner(name, skippable) {
-  return `<div class="invite-banner">${ico("users")}<span>${name ? `You're invited to <b>${esc(name)}</b>.` : "You've been invited to a party. Sign in or create an account to join it."}</span>${skippable ? `<button class="link" data-act="invite-skip">Not now</button>` : ""}</div>`;
+  const from = pendingInviter();
+  const line = name ? (from ? `${esc(from)} invited you to <b>${esc(name)}</b>.` : `You're invited to <b>${esc(name)}</b>.`)
+    : `${from ? esc(from) + " invited you to a party" : "You've been invited to a party"}. Sign in or create an account to join it.`;
+  return `<div class="invite-banner">${ico("users")}<span>${line}</span>${skippable ? `<button class="link" data-act="invite-skip">Not now</button>` : ""}</div>`;
+}
+/* Google blocks its sign-in inside other apps' browsers, so say so before someone tries it */
+function inAppNotice() {
+  return inAppBrowser() ? `<div class="alert note">${ico("alert")}<span>This page is open inside another app, where Google sign-in is usually blocked. Use your email below, or <button class="link" data-act="copy-login-link">copy the link</button> and open it in Safari or Chrome.</span></div>` : "";
 }
 
 /* ---------- Home: your scorecard, the field, then the feed ---------- */
@@ -4274,14 +4545,19 @@ function viewYouEditProfile() {
   const me = S.members[S.pid] || {};
   return `<label class="field"><span class="lbl">Display name</span><input type="text" id="pf-name" maxlength="24" value="${esc(me.name)}" /></label>
     <label class="field"><span class="lbl">Bio</span><textarea id="pf-bio" rows="3" maxlength="150" placeholder="A short bio (optional)">${esc(me.bio || "")}</textarea></label>
-    <div class="field"><span class="lbl">Avatar shape &amp; color</span>
+    <div class="field"><span class="lbl">Profile picture</span>
       <div class="av-picker">
-        <span class="av-pv">${avatarSVG(me.avatarSeed ?? hashStr(me.name), me.avatarColor ?? 0, 72)}</span>
+        <span class="av-pv">${av(me, 72)}</span>
         <div class="ctrl">
-          <button type="button" class="btn ghost sm" data-act="pf-shuffle">Shuffle shape</button>
-          <div class="swatches">${AV_COLORS.map((c, i) => `<button type="button" class="swatch${me.avatarColor === i ? " on" : ""}" style="--sw:${c}" data-act="pf-color" data-i="${i}" aria-label="Color ${i + 1}"></button>`).join("")}</div>
+          <div class="btn-row" style="margin:0">
+            <button type="button" class="btn ghost sm" data-act="pf-pick">${ico("camera")}${me.avatarPhoto ? "Change photo" : "Add a photo"}</button>
+            ${me.avatarPhoto ? `<button type="button" class="link" data-act="pf-remove">Remove</button>` : `<button type="button" class="btn ghost sm" data-act="pf-shuffle">Shuffle shape</button>`}
+          </div>
+          ${me.avatarPhoto ? "" : `<div class="swatches">${AV_COLORS.map((c, i) => `<button type="button" class="swatch${me.avatarColor === i ? " on" : ""}" style="--sw:${c}" data-act="pf-color" data-i="${i}" aria-label="Color ${i + 1}"></button>`).join("")}</div>`}
         </div>
       </div>
+      <input type="file" id="pf-input" data-act="pf-file" accept="image/*" hidden />
+      <p class="hint">Everyone in your party can see it. Without a photo you get a shape and a color.</p>
     </div>
     <button class="btn wide" data-act="save-profile">Save</button>`;
 }
@@ -4388,7 +4664,8 @@ function renderModal() {
         <li><b>Whoever is in last place does a penalty</b> that the group nominates and votes on.</li>
         <li><b>The party creator can void</b> any post that looks fake.</li>
       </ol>
-      <button class="btn wide" data-act="dismiss-welcome">Got it</button>`, { lock: true, noClose: true });
+      <button class="btn wide" data-act="dismiss-welcome">Got it</button>
+      ${HOSTED && memberCount() < 3 ? `<button class="btn ghost wide" style="margin-top:8px" data-act="welcome-invite">Invite friends now</button>` : ""}`, { lock: true, noClose: true });
   }
   if (m.type === "punish-gen") {
     const list = S.punGen.items || [];
@@ -4534,6 +4811,16 @@ function renderModal() {
         <button class="btn ghost" data-act="card-copy">Copy the text</button>
       </div>`);
   }
+  if (m.type === "invite") return inviteSheet();
+  if (m.type === "photo-crop") {
+    const c = S.crop;
+    if (!c) return "";
+    return sheetWrap("Your photo", `
+      <div class="crop-vp" tabindex="0" role="img" aria-label="Your photo. Drag to move it; use the slider to zoom."><img class="crop-img" src="${esc(c.url)}" alt="" draggable="false" /></div>
+      <label class="field crop-zoom"><span class="lbl">Zoom</span><input type="range" id="crop-zoom" data-act="crop-zoom" min="1" max="4" step="0.01" value="${c.z}" /></label>
+      <p class="hint" style="margin:-4px 0 14px;text-align:center">Drag to move. Pinch or use the slider to zoom.</p>
+      <div class="btn-row" style="margin-top:0"><button class="btn ghost" data-act="crop-cancel">Cancel</button><button class="btn fx1" data-act="crop-save">Use this photo</button></div>`, { lock: true, noClose: true });
+  }
   if (m.type === "feedback") {
     return sheetWrap("Send feedback", `
       <p class="hint" style="margin-top:0">Tell us what went wrong, or what you'd like to see. It goes to the person who runs this site, along with which screen you were on and which version of the app you have.</p>
@@ -4571,6 +4858,9 @@ document.addEventListener("input", (e) => {
   }
   if (el.dataset.act === "log-note") S.draftNote = el.value;
   if (el.dataset.act === "feedback-text") S.feedbackText = el.value;
+  if (el.dataset.act === "crop-zoom" && S.crop) { cropZoomTo(S.crop, +el.value, S.crop.V / 2, S.crop.V / 2); cropApply(); }
+  if (el.dataset.act === "inv-to" && S.inv) S.inv.text = el.value;
+  if (el.dataset.act === "inv-msg" && S.inv) S.inv.msg = el.value;
 });
 document.addEventListener("change", async (e) => {
   const el = e.target.closest("[data-act]");
@@ -4589,6 +4879,7 @@ document.addEventListener("change", async (e) => {
       S.draftBusy = null; S.draftPhoto = r.poster; S.draftVideo = r.video; render();
     } catch (err) { S.draftBusy = null; render(); toast((err && err.message) || "Couldn't read that video"); }
   }
+  if (el.dataset.act === "pf-file") { startCrop(el.files && el.files[0]); return; }
   if (el.dataset.act === "photo-file") {
     const file = el.files && el.files[0];
     if (!file) return;
@@ -4744,18 +5035,51 @@ async function onClick(e) {
     const party = await S.backend.loadParty(code);
     if (!party || party.deleted === true) return toast("No party with that code");
     localStorage.setItem("rcpt:name", nm);
-    await S.backend.saveMember(code, S.pid, { name: nm, avatarSeed: S.draftAv.seed, avatarColor: S.draftAv.color, joinedAt: Date.now() });
+    await S.backend.saveMember(code, S.pid, { name: nm, avatarSeed: S.draftAv.seed, avatarColor: S.draftAv.color, joinedAt: Date.now(), ...(isPhotoUri(S.draftAv.photo) ? { avatarPhoto: S.draftAv.photo } : {}) });
     rememberParty(code, party.name);
     dx("party_join", { via: S.invite ? "invite" : "code" });
-    localStorage.removeItem("rcpt:invite"); S.invite = null; S.joinCode = "";
+    forgetInvite(); S.invite = null; S.joinCode = "";
     enterParty(code); return;
   }
   if (a === "invite-skip") {
-    localStorage.removeItem("rcpt:invite"); S.invite = null; S.joinCode = "";
+    forgetInvite(); S.invite = null; S.joinCode = "";
     if (HOSTED && _fb && _fb.auth.currentUser) onAuth(_fb.auth.currentUser); else { S.onbMode = "create"; render(); }
     return;
   }
+  if (a === "pf-pick") { const inp = $("#pf-input"); if (inp) { try { inp.value = ""; } catch {} inp.click(); } return; }
+  if (a === "pf-remove") {
+    try { localStorage.removeItem("rcpt:photo:" + S.pid); } catch {}
+    dx("avatar_photo", { a: "remove" });
+    if (!S.party || !S.members[S.pid]) { S.draftAv.photo = ""; render(); return; }
+    saveMyProfile({ avatarPhoto: "" }); return;
+  }
+  if (a === "crop-save") { await saveCrop(); return; }
+  if (a === "crop-cancel") { const d0 = S.crop && S.crop.draft; closeCrop(); if (d0) renderOnboard(); else render(); return; }
   if (a === "share-invite") { shareInvite(); return; }
+  if (a === "inv-add") {
+    const el = $("#inv-to"), v = invState();
+    if (el) v.text = el.value;
+    if (!v.text.trim()) return toast("Type a phone number or an email first");
+    invAdd(v.text); render();
+    if (!v.text) { const again = $("#inv-to"); if (again && again.focus) again.focus(); }
+    return;
+  }
+  if (a === "inv-del") { invState().to.splice(+d.i, 1); render(); return; }
+  if (a === "inv-send") { const r = invState().to[+d.i]; if (r) invOpen(r.k, [r]); return; }
+  if (a === "inv-all") { const rs = invState().to.filter((r) => r.k === d.k); if (rs.length) invOpen(d.k, rs); return; }
+  if (a === "inv-share") { invShare(); return; }
+  if (a === "inv-copy") { invCopy(); return; }
+  if (a === "inv-contacts") {
+    try { invAdd("", contactsToRecipients(await navigator.contacts.select(["name", "tel", "email"], { multiple: true }))); render(); }
+    catch (e) { if (e && e.name !== "AbortError") toast("Couldn't open your contacts. Type the numbers in instead."); }
+    return;
+  }
+  if (a === "welcome-invite") { markWelcomeSeen(S.party.code); S.modal = null; shareInvite(); return; }
+  if (a === "copy-login-link") {
+    const link = inviteUrl(pendingInvite() || "", pendingInviter());
+    try { await navigator.clipboard.writeText(pendingInvite() ? link : location.origin + location.pathname); toast("Link copied. Paste it into Safari or Chrome."); } catch { toast("Open this page in Safari or Chrome."); }
+    return;
+  }
   if (a === "install-app") {
     if (_installEvt) {
       const evt = _installEvt; _installEvt = null;
@@ -5073,6 +5397,7 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape") { if (S.lightbox) { S.lightbox = null; render(); } else if (S.modal) { S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; render(); } }
   if (e.key === "Enter" && e.target.id === "fb-pass") { e.preventDefault(); fbSubmitEmail(); return; }
+  if (e.key === "Enter" && e.target.id === "inv-to") { e.preventDefault(); const b = document.querySelector('[data-act="inv-add"]'); if (b) b.click(); return; }
   if (e.key === "Enter" && e.target.classList && e.target.classList.contains("comment-input")) {
     e.preventDefault();
     addComment(e.target.dataset.id, e.target.value);
@@ -5529,7 +5854,8 @@ async function onAuth(user) {
   S.user = { uid: user.uid, email: user.email || "", name: user.displayName || "" };
   S.pid = user.uid; localStorage.setItem("rcpt:self", user.uid);
   if (user.displayName && !localStorage.getItem("rcpt:name")) localStorage.setItem("rcpt:name", user.displayName.split(" ")[0]);
-  S.loggedOut = false; S.modal = null;
+  S.loggedOut = false; S.modal = null; S.crop = null;
+  try { const kept = localStorage.getItem("rcpt:photo:" + user.uid); S.draftAv.photo = isPhotoUri(kept) ? kept : ""; } catch { S.draftAv.photo = ""; }
   if (!DX.sessionSent) { DX.sessionSent = true; dx("session", dxDevice()); }
   if (DX.how) { dx(DX.how === "password-new" || (user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime) ? "signup" : "login", { how: DX.how.replace("-new", "") }); DX.how = ""; }
   await syncMyParties();
@@ -5537,7 +5863,7 @@ async function onAuth(user) {
   if (inviteCode) {
     if (myParties().some((p) => p.code === inviteCode)) {
       // already in it: just open that party
-      localStorage.removeItem("rcpt:invite");
+      forgetInvite();
       localStorage.setItem("rcpt:lastParty:" + user.uid, inviteCode);
       toast("You're already in that party");
     } else {
@@ -5551,7 +5877,7 @@ async function onAuth(user) {
         S.invite = { code: inviteCode, name: found.name }; S.joinCode = inviteCode; S.onbMode = "join";
         render(); return;
       }
-      if (!failed) { localStorage.removeItem("rcpt:invite"); toast("That invite link doesn't match a party anymore"); }
+      if (!failed) { forgetInvite(); toast("That invite link doesn't match a party anymore"); }
     }
   }
   const last = localStorage.getItem("rcpt:lastParty:" + user.uid);
@@ -5596,6 +5922,7 @@ function renderHostedLogin() {
   const up = f.mode === "signup";
   app.innerHTML = `<div class="gate login${gateAnim("hostedlogin")}">
     ${pendingInvite() ? `<div class="hero compact">${brandBlock(true)}<h1>You're invited</h1><p>Sign in or create an account to join the party.</p></div>${inviteBanner("")}` : heroBlock()}
+    ${inAppNotice()}
     <button class="btn wide gbtn" data-act="fb-google" ${f.busy ? "disabled" : ""}>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.4z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3C3.7 21.4 7.5 24 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a7.2 7.2 0 0 1 0-4.6v-3H1.8a12 12 0 0 0 0 10.6l3.8-3z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3C17.7 1.2 15.1 0 12 0 7.5 0 3.7 2.6 1.8 6.4l3.8 3C6.5 6.7 9 4.8 12 4.8z"/></svg>
       Continue with Google</button>
