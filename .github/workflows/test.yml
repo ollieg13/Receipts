@@ -1,0 +1,35 @@
+name: Tests
+
+# Runs every suite (rules, end-to-end against the Firestore emulator, pictures, usage reports, admin tool, build) on each push
+# and pull request, so a change that breaks the app is caught before it's deployed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # the Firestore emulator is a Java program
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # the emulator is downloaded the first time it runs; keep it between runs
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+      - run: npm test
