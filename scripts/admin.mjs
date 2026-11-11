@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The site owner's window onto how Receipts is used and what breaks. Run it from this folder (see ADMIN.md):
 //   npm run admin -- report            one-page overview
+//   npm run admin -- dashboard         a page of charts and tables, saved as admin-dashboard.html and opened (never uploaded)
 //   npm run admin -- errors            problems, grouped by what went wrong
 //   npm run admin -- users             everyone with an account
 //   npm run admin -- user <name|email> one person: devices, activity, problems, recent events
@@ -14,6 +15,9 @@
 //          --keep-expired (don't delete reports past their 90 days first; every command does that otherwise)
 // It reads with your own Firebase login (`npx firebase login`). Nothing in the app lets anyone else see this data.
 import { pathToFileURL } from "node:url";
+import { writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { buildDashboard } from "./dashboard.mjs";
 import { connect, loadReports, parseReports, loadParties, pruneExpired, analyze, errorGroups, peopleIndex, deviceLabel, DAY } from "./admin-lib.mjs";
 
 /* ------------------------------------------------------------------ small formatting helpers ------------------------------------------------------------------ */
@@ -87,6 +91,14 @@ export function renderErrors(groups, days, all = false, now = Date.now()) {
 async function cmdReport(c, o) {
   const days = o.days || 7, g = await gather(c, days, o);
   console.log(renderReport(analyze({ events: g.events, users: g.users, parties: g.parties, since: g.since, now: g.now }), c, days));
+}
+async function cmdDashboard(c, o) {
+  const days = o.days || 30, g = await gather(c, days, o);
+  const a = analyze({ events: g.events, users: g.users, parties: g.parties, since: g.since, now: g.now });
+  const file = "admin-dashboard.html";
+  writeFileSync(file, buildDashboard({ a, parties: g.parties, users: g.users, days, project: c.project, now: g.now }));
+  console.log("Saved " + file + " (on this computer only).");
+  if (!o.noOpen && process.platform === "darwin") execFile("open", [file]);
 }
 async function cmdErrors(c, o) {
   const days = o.days || 14, g = await gather(c, days, o);
@@ -182,13 +194,13 @@ export function parseArgs(argv) {
   const o = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--emulator") o.emulator = true; else if (a === "--yes") o.yes = true; else if (a === "--all") o.all = true; else if (a === "--keep-expired") o.keepExpired = true;
+    if (a === "--emulator") o.emulator = true; else if (a === "--yes") o.yes = true; else if (a === "--all") o.all = true; else if (a === "--keep-expired") o.keepExpired = true; else if (a === "--no-open") o.noOpen = true;
     else if (a === "--days" || a === "--minutes" || a === "--project" || a === "--uid") { const v = argv[++i]; o[a.slice(2)] = a === "--days" || a === "--minutes" ? Math.max(0.01, +v || 0) : v; }
     else o._.push(a);
   }
   return o;
 }
-const COMMANDS = { report: cmdReport, errors: cmdErrors, users: cmdUsers, user: cmdUser, feedback: cmdFeedback, activity: cmdActivity, tail: cmdTail, json: cmdJson, setup: cmdSetup, prune: cmdPrune };
+const COMMANDS = { report: cmdReport, dashboard: cmdDashboard, errors: cmdErrors, users: cmdUsers, user: cmdUser, feedback: cmdFeedback, activity: cmdActivity, tail: cmdTail, json: cmdJson, setup: cmdSetup, prune: cmdPrune };
 export async function main(argv) {
   const o = parseArgs(argv), name = o._[0] || "report";
   if (name === "help" || o._[0] === "--help" || !COMMANDS[name]) {

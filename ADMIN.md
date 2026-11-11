@@ -40,6 +40,7 @@ Run from this folder after `npx firebase login`. Add `--emulator` to use the loc
 
 | Command | Shows |
 |---|---|
+| `npm run admin -- dashboard` | a page of charts and tables (tiles, posts per day, weekly posters, sign-up funnel, party health, people, screens, devices, problems), saved as `admin-dashboard.html` on this computer and opened in your browser. `--days N` sets how far back usage reports go (default 30); `--no-open` skips opening it |
 | `npm run admin -- report` | one page: people, sessions, posts, problems, feedback, AI use, sign-up funnel, speed, per-day chart, top screens and buttons, devices, versions (last 7 days) |
 | `npm run admin -- errors` | problems grouped by what went wrong: how often, how many people, newest first, with where and the top of the stack (`--all` for the whole stack) |
 | `npm run admin -- users` | everyone with an account: name, email, joined, last seen, sessions, posts, devices, errors |
