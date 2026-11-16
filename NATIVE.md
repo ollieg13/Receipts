@@ -1,34 +1,72 @@
-# Receipts as an iPhone app
+# Receipts as an iPhone app: step by step
 
 The `ios/` folder is an Xcode project made with Capacitor. The app is a native shell that loads the hosted site
-(`https://receipts-crew.web.app`, set in `capacitor.config.json`), so web changes reach the app on your next
-`npm run deploy` with no new App Store release. Only native changes (icon, permissions, plugins) need a new build.
+(`https://receipts-crew.web.app`, set in `capacitor.config.json`). Web changes reach the app when you run
+`npm run deploy`, with no App Store release. Only native changes (icon, permissions, plugins, bundle ID) need a new build.
 
-## One-time setup
-1. Install **Xcode** from the Mac App Store, open it once and accept the license.
-2. Xcode → Settings → Accounts → add your Apple ID.
-3. For TestFlight and the App Store, join the **Apple Developer Program** ($99/year) at developer.apple.com.
+Nothing here has been built or run yet, because Xcode wasn't installed when this was set up. Expect to fix small things on the first run.
 
-## Build and run
+## Part 1: Get your Mac ready (about an hour, mostly waiting)
+1. Open the **App Store**, search **Xcode**, install it (about 10 GB). Open it once, accept the license and let it install extra components.
+2. In Terminal, point the command line at Xcode:
+   ```bash
+   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+   ```
+3. Xcode → **Settings → Accounts → +** → sign in with your Apple ID. A free account is enough to run on your own phone.
+4. For TestFlight and the App Store, enrol in the **Apple Developer Program** at developer.apple.com/programs ($99/year). Approval can take a day or two.
+5. Xcode → Settings → **Components** (or Platforms) → download the latest iOS Simulator runtime.
+
+## Part 2: Run it in the Simulator
 ```bash
+cd /Users/johgull/code/receipts
 npx cap sync ios
 npx cap open ios
 ```
-In Xcode: select the **App** target → Signing & Capabilities → pick your Team. Choose a simulator or your iPhone and press Run.
+1. Xcode opens the project. In the left sidebar click **App** (blue icon), then the **App** target.
+2. **Signing & Capabilities** tab → tick *Automatically manage signing* → set **Team** to your Apple ID or developer team.
+   If it complains the Bundle Identifier is taken, change it (Part 5).
+3. At the top, choose a device such as *iPhone 16* and press **Run** (the play button).
+4. The app should open on the Receipts login page. Try email sign-in and take a photo (the Simulator has a sample library).
+   If you see a blank white screen, open Xcode's Debug area (bottom) and look for a red error line.
 
-## Before the first upload
-- **Bundle ID** is `com.ollieg13.receipts`. It is permanent once uploaded, so change it first if you want another
-  (Xcode target settings, and `appId` in `capacitor.config.json`, then `npx cap sync ios`).
-- Product → Archive → Distribute App → App Store Connect, then add testers in TestFlight.
-- App Store Connect needs a privacy policy URL: use `https://receipts-crew.web.app/privacy.html`.
-- Already set in `Info.plist`: camera, photo library and microphone descriptions, and "no non-exempt encryption".
+## Part 3: Run it on your own iPhone
+1. Plug the phone in, unlock it, tap **Trust**.
+2. On the phone: Settings → Privacy & Security → **Developer Mode** → On (it restarts).
+3. In Xcode pick your phone from the device menu and press Run.
+4. First launch: Settings → General → **VPN & Device Management** → your Apple ID → **Trust**.
+5. With a free Apple ID the app stops opening after 7 days. Press Run again to renew it. A paid account lasts a year.
 
-## App Review risk
-Apple rejects apps that are only a website in a frame (guideline 4.2). Receipts is more than that, but expect to be
-asked. Adding native pieces helps: the native share sheet (`@capacitor/share`), the camera (`@capacitor/camera`) and
-push notifications (these need a paid Firebase plan and an Apple push key). Also required: a way to delete your
-account inside the app. Receipts already has "Delete my account".
+## Part 4: Send it to testers with TestFlight
+1. At appstoreconnect.apple.com → **Apps → + → New App**: platform iOS, name *Receipts*, primary language, the Bundle ID from Xcode, any SKU (for example `receipts-1`).
+2. In Xcode choose **Any iOS Device (arm64)** as the target, then **Product → Archive**.
+3. When the Organizer opens: **Distribute App → App Store Connect → Upload**. Accept the defaults.
+4. After 10 to 30 minutes the build appears in App Store Connect → **TestFlight**. Answer the export compliance question: no non-exempt encryption (already declared in `Info.plist`).
+5. Add testers: **Internal Testing** (people on your App Store Connect team, instant) or **External Testing** (anyone with an email, needs a short Beta App Review). They install the free *TestFlight* app and tap your invite.
 
-## Known limits
-- Google sign-in is blocked in embedded web views. Email sign-in works; Google needs a native sign-in plugin first.
-- Not yet built or run anywhere: Xcode wasn't installed when this was set up.
+## Part 5: Before the App Store
+- **Bundle ID** is `com.ollieg13.receipts`. It is permanent once you create the app in App Store Connect. To change it first, edit the Bundle Identifier in Xcode and `appId` in `capacitor.config.json`, then run `npx cap sync ios`.
+- **Version and build**: Xcode target → General → Version (for example 1.0) and Build (1). The build number must go up with every upload.
+- **App Store listing** needs: screenshots (6.9-inch iPhone size is required; take them in the Simulator with Cmd+S), a description, keywords, a support URL, and a **privacy policy URL**: `https://receipts-crew.web.app/privacy.html`.
+- **App Privacy questionnaire**: the app collects email address, name, photos/videos, user content and usage data (linked to the user, for app functionality and analytics). No tracking.
+- **Age rating**: answer the questionnaire honestly. User-generated content (photos, comments) means you must offer reporting and blocking. Receipts has voiding by the party creator but no "report" button, so add one before submitting.
+- **Review notes**: give Apple a test account and a party code so they can see real content. Make a throwaway account on the live site for this and write its details in the review notes field.
+
+## Why Apple might reject it, and the fix
+- **4.2 "just a website"**: the most likely rejection. Add native features that matter: the native share sheet (`@capacitor/share`), camera and photo picker (`@capacitor/camera`), haptics, and push notifications (`@capacitor/push-notifications`, which needs an Apple push key and a paid Firebase plan for the server side). Ask me to wire these in.
+- **5.1.1(v) account deletion**: required. Already there (Settings → Delete my account).
+- **Sign in with Apple (4.8)**: required if you offer Google sign-in. Easiest route is to hide the Google button inside the app and keep email sign-in, or add Sign in with Apple.
+- **Google sign-in** is blocked in embedded web views anyway, so the app needs the above choice regardless.
+
+## Updating later
+- Site change only: `npm run deploy`. The app picks it up the next time it opens.
+- Native change: `npx cap sync ios`, bump the Build number, Archive, upload, then add the new build to TestFlight.
+
+## Troubleshooting
+| Symptom | Likely cause and fix |
+|---|---|
+| `xcodebuild requires Xcode` | Step 2 of Part 1 not done. |
+| "No signing certificate" / "Failed to register bundle identifier" | Pick a Team; make the Bundle ID unique. |
+| White screen, nothing loads | No internet in the Simulator, or the site URL in `capacitor.config.json` is wrong. Check it opens in Safari. |
+| Camera button does nothing in the Simulator | The Simulator has no camera. Test the camera on a real phone; use the photo library in the Simulator. |
+| Google button fails | Expected inside the app (see above). Use email sign-in. |
+| App stops opening after a week | Free Apple ID limit. Press Run again, or join the paid program. |

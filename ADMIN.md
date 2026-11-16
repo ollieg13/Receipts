@@ -68,3 +68,38 @@ hundred, so it's fine; the commands read only the period you ask for.
 `firestore.rules` (`telemetry`, `telemetry_state`) controls who can write and read; `scripts/admin-lib.mjs` and
 `scripts/admin.mjs` read and count; tests are `tests/diag.test.mjs`, `tests/admin.test.mjs` and the diagnostics part of
 `tests/rules.test.mjs`.
+
+
+## Reading the dashboard (`npm run admin -- dashboard`)
+
+Run it whenever you want a fresh picture; it reads live data each time. From top to bottom:
+
+**Alert strip (only when something needs you).** Orange boxes: errors (run `errors` for details), unread feedback (run `feedback`), parties with no posts for 10+ days, and sign-in trouble codes such as `auth/popup-blocked`.
+
+**Tiles.**
+- *People with accounts / new*: everyone in Firebase Authentication; "new" counts accounts created in the window.
+- *Active people*: people who sent at least one usage report in the window (so only people on a build with reporting). "Today" is since midnight on your computer.
+- *Posts, last 7 days*: from the posts themselves, compared with the 7 days before. Green up arrow means growth, red down arrow a drop. This is the best single health number.
+- *Parties*: all parties not deleted. *Active* means a post in the last 3 days, *stalled* none for over 10.
+- *Sessions*: one per app open. The average time is inflated by tabs left open.
+- *Problems*: distinct kinds of error, with how many people were hit.
+
+**Posts per day / People posting per day.** Bars for each day (30 days by default). Hover a bar for its value. Posts per day shows activity; people posting per day shows breadth. A few people posting a lot looks tall in the first chart and short in the second.
+
+**Weekly posts and posters.** One row per week (newest first). Healthy: posters stay close to the number of members. A falling posters column with steady posts means one or two people are carrying the group.
+
+**Sign-up funnel.** Signed up → made a party / joined a party → posted. A big drop before "Posted" means people get in but never complete a first task; look at the screens and buttons panels for where they stop. This fills in only from usage reports.
+
+**Parties table.** Health pill, members, how many posted this week ("12 of 13"), posts in 7 days, all posts, and when the last one was. Quiet parties are the ones to nudge.
+
+**People table.** Posts in the last 30 days, all-time posts, last post, last sign-in ("never" means the account has no login record, as with demo teammates).
+
+**Screens and Buttons.** Counts of which screens opened and which buttons were pressed. Look for features nobody touches and for screens with many opens but no button presses after them.
+
+**Devices and App versions.** Whether people are on phones, installed home-screen app versus browser, and who is still on an old build after a deploy.
+
+**Problems.** Each error kind with where it was caught, the message, how often, how many people, and when last. Then use `npm run admin -- errors` for the stack.
+
+**Speed and AI.** Median time to the first party screen, how fast Firebase loads, and how many AI task or penalty suggestions worked or fell back.
+
+Rules of thumb: judge growth by *Posts, last 7 days* and the weekly posters, judge health by the parties table, and judge bugs by the Problems panel. Demo parties are included and marked "(demo)", so real numbers will look small until friends join.
