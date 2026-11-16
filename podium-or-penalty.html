@@ -784,6 +784,19 @@
     .hero-rank b { font-size: 3rem; }
     .ai-add { grid-template-columns: 1fr 1fr; }
   }
+
+  /* ---- inside the iPhone app: behave like an app, not a page ---- */
+  html.native, html.native body { overscroll-behavior: none; }
+  html.native { -webkit-touch-callout: none; }
+  html.native body { -webkit-user-select: none; user-select: none; }
+  html.native input, html.native textarea, html.native .selectable { -webkit-user-select: text; user-select: text; }
+  html.native img { -webkit-user-drag: none; -webkit-touch-callout: none; }
+  html.native a, html.native button, html.native [data-act] { -webkit-tap-highlight-color: transparent; }
+  html.native .dock { transition: transform 0.18s ease; }
+  html.kb .dock { transform: translate(-50%, 110%); }
+  html.kb .main { padding-bottom: 24px; }
+  .sheet-card { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  @supports (height: 100dvh) { body, .app-shell, .gate { min-height: 100dvh; } }
   @media (prefers-reduced-motion: reduce) {
     *, *::after, *::before { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; scroll-behavior: auto !important; }
   }
@@ -1352,6 +1365,20 @@ function haptic(kind) {
     const h = plugin("Haptics"); if (!h) return;
     const r = kind === "ok" ? h.notification({ type: "SUCCESS" }) : kind === "warn" ? h.notification({ type: "WARNING" }) : h.impact({ style: kind === "heavy" ? "HEAVY" : "LIGHT" });
     if (r && r.catch) r.catch(() => {});
+  } catch {}
+}
+
+/* Native setup: mark the page so the app-only styles apply, slide the tab bar away while typing, and follow invite links opened from outside. */
+if (NATIVE) {
+  try { document.documentElement.classList.add("native"); } catch {}
+  const typing = (t) => !!(t && t.matches && t.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select"));
+  addEventListener("focusin", (e) => { if (typing(e.target)) document.documentElement.classList.add("kb"); });
+  addEventListener("focusout", () => setTimeout(() => { if (!typing(document.activeElement)) document.documentElement.classList.remove("kb"); }, 60));
+  try {
+    const app = plugin("App");
+    if (app && app.addListener) app.addListener("appUrlOpen", (ev) => {
+      try { const u = new URL(ev.url); const j = u.searchParams.get("join"); if (j) { location.href = u.origin === location.origin ? u.pathname + u.search : "/?join=" + encodeURIComponent(j); } } catch {}
+    });
   } catch {}
 }
 

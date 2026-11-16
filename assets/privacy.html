@@ -40,7 +40,7 @@
     <h2>What the app keeps</h2>
     <ul>
       <li><b>Your account:</b> the email you signed up with, or the email and name from your Google account.</li>
-      <li><b>Your profile:</b> your display name, avatar and an optional bio.</li>
+      <li><b>Your profile:</b> your display name, avatar, an optional bio and, if you choose to add one, a profile photo (saved as a small picture on your profile).</li>
       <li><b>What you post:</b> photos and short videos, captions, comments, reactions and your scores. Photos and videos are re-saved at a smaller size before they're uploaded, which also drops location data and other details stored inside the original file.</li>
       <li><b>Your parties:</b> which parties you belong to.</li>
       <li><b>Usage and error reports:</b> see "Usage and error reports" below.</li>
@@ -54,8 +54,11 @@
     <p>Two other things come from Google when you use the app. The fonts are downloaded from Google Fonts, and Google reCAPTCHA (through Firebase App Check) checks that requests come from a real browser rather than a script. Google receives your IP address and some browser details when they load or run. This site is protected by reCAPTCHA, and the Google <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>
 
     <h2>Usage and error reports</h2>
-    <p>So the person who runs this site can fix problems and see how the app is being used, the app sends them short reports, linked to your account. They say which screens you open and which buttons you press, a few results (for example that a post was made or that an AI suggestion worked or failed), what kind of phone or browser you use and which version of the app you have, and any errors that happen. They never include the text of your posts, comments, names or captions, and never your photos or videos. If you use <b>Settings → Send feedback</b>, what you type there is sent too.</p>
+    <p>So the person who runs this site can fix problems and see how the app is being used, the app sends them short reports, linked to your account. They say which screens you open, how long you stay on each, how far you scroll and which buttons you press, a few results (for example that a post was made or that an AI suggestion worked or failed), what kind of phone or browser you use and which version of the app you have, and any errors that happen. They never include the text of your posts, comments, names or captions, and never your photos or videos. If you use <b>Settings → Send feedback</b>, what you type there is sent too.</p>
     <p>Only the person who runs this site can read these reports. Nobody else, including the other people in your party, can see them. They are kept for up to 90 days and then deleted. They aren't removed when you delete your account, so if you want yours gone sooner, ask the person who runs this site.</p>
+
+    <h2>Reports and blocking</h2>
+    <p>You can report any post, comment or person from the <b>⋯</b> menu or flag button, and block anyone from their profile. A blocked person's posts and comments are hidden from you, and the list of people you've blocked is private to you. A report sends the item's id, who wrote it, the reason you picked and your optional note to the person who runs this site, who reviews reports and can remove content or people. Reports are kept until they are dealt with.</p>
 
     <h2>AI suggestions</h2>
     <p>The app can suggest a task list, a list of penalties, or a point value for a task. When you ask for one, the description you typed is sent to Google's Gemini through Firebase AI Logic to write the suggestions. For task lists, the names of the tasks already in your party are sent too, so it doesn't repeat them, and for point values, your party's category names are sent. Nothing else from your account or party is sent. On Google's free tier, the content you send may be used to improve Google's products, so don't put private details in those descriptions. If the AI can't be reached, the app falls back to a basic built-in list.</p>
@@ -70,7 +73,7 @@
     <p>Receipts is for people 13 and older. If you're under 18, check with a parent or guardian before using it.</p>
   </div>
 
-  <div class="card">
+  <div class="card" id="terms">
     <h2>House rules</h2>
     <ul>
       <li><b>Be kind.</b> This is for friends, not for piling on anyone.</li>
@@ -78,9 +81,11 @@
       <li><b>Keep it clean.</b> Nothing illegal or explicit, and nothing showing someone else without their OK.</li>
       <li><b>Keep penalties harmless.</b> Nobody should be put in danger, or have to spend real money, because they came last.</li>
     </ul>
+    <p>Posts that break these rules can be removed, and people who keep breaking them can be removed from a party or from the app. Use the report button on anything that doesn't look right, or <b>Settings → Send feedback</b> to reach the person who runs the app. There is no tolerance for bullying, harassment or sexual content, and reports are acted on.</p>
+    <p>By creating an account you agree to these rules and to this page.</p>
   </div>
 
-  <p class="meta">Last updated November 5, 2026. If this page changes in a way that matters, the date changes too.</p>
+  <p class="meta">Last updated November 16, 2026. If this page changes in a way that matters, the date changes too.</p>
 </main>
 </body>
 </html>

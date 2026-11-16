@@ -68,7 +68,8 @@ const buildId = `${sha}.${hash(js)}`;
 if (!js.includes('"__BUILD__"')) { console.error("podium-or-penalty.html changed shape: can't find the build id placeholder"); process.exit(1); }
 const jsOut = js.replace('"__BUILD__"', JSON.stringify(buildId));
 const swRegister = `// Registers the service worker (it keeps the app opening offline and refreshes files whenever there is a connection).
-if ("serviceWorker" in navigator && !(window.RCPT_FIREBASE && window.RCPT_FIREBASE.emulator)) {
+const inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+if ("serviceWorker" in navigator && !inApp && !(window.RCPT_FIREBASE && window.RCPT_FIREBASE.emulator)) {
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 `;
@@ -116,5 +117,7 @@ for (const f of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png"
 const privacy = readFileSync("assets/privacy.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
 writeFileSync(`${OUT}/privacy.html`, privacy);
 const notFound = readFileSync("assets/404.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
-writeFileSync(`${OUT}/404.html`, notFound); // Firebase Hosting serves this for any address that doesn't exist
+writeFileSync(`${OUT}/404.html`, notFound);
+// shown inside the iPhone app when the site can't be reached (the app shell bundles this copy)
+writeFileSync(`${OUT}/offline.html`, readFileSync("assets/offline.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`)); // Firebase Hosting serves this for any address that doesn't exist
 console.log(`Built ${OUT}/ ` + (emulator ? "(emulator mode)" : "for project " + config.projectId) + `, build ${buildId}`);

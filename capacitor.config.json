@@ -4,10 +4,29 @@
   "webDir": "site",
   "server": {
     "url": "https://receipts-crew.web.app",
-    "cleartext": false
+    "cleartext": false,
+    "errorPath": "offline.html"
   },
   "ios": {
-    "contentInset": "always",
-    "backgroundColor": "#0b0c0f"
+    "contentInset": "never",
+    "backgroundColor": "#0b0c0f",
+    "scrollEnabled": true,
+    "limitsNavigationsToAppBoundDomains": false,
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 600,
+      "backgroundColor": "#0b0c0f",
+      "showSpinner": false
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
+    },
+    "StatusBar": {
+      "style": "DEFAULT"
+    }
   }
 }
