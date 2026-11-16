@@ -111,6 +111,30 @@ service cloud.firestore {
       let state = /databases/$(database)/documents/telemetry_state/$(uid);
       return !exists(state) || request.time > get(state).data.last + duration.value(60, 's');
     }
+    // Reports from people about a post, a comment or a person. Anyone signed in can file one; nobody can read them back here (the site's owner reads them with scripts/admin.mjs).
+    match /reports/{rid} {
+      allow read, update, delete: if false;
+      allow create: if signedIn() && idOk(rid)
+        && request.resource.data.keys().hasOnly(['by', 'party', 'kind', 'target', 'author', 'reason', 'note', 'excerpt', 'ts'])
+        && request.resource.data.keys().hasAll(['by', 'party', 'kind', 'target', 'author', 'reason', 'ts'])
+        && request.resource.data.by == request.auth.uid
+        && text(request.resource.data.party, 5) && request.resource.data.party.size() == 5
+        && request.resource.data.kind in ['post', 'comment', 'member']
+        && text(request.resource.data.target, 64) && idOk(request.resource.data.target)
+        && text(request.resource.data.author, 64) && idOk(request.resource.data.author)
+        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'unsafe', 'other']
+        && (!('note' in request.resource.data) || text(request.resource.data.note, 200))
+        && (!('excerpt' in request.resource.data) || text(request.resource.data.excerpt, 120))
+        && request.resource.data.ts is number;
+    }
+    // The people someone has blocked: only they can read or change their own list.
+    match /blocks/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['ids'])
+        && request.resource.data.ids is list && request.resource.data.ids.size() <= 200;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
     match /telemetry/{id} {
       allow read, update, delete: if false;
       allow create: if signedIn()

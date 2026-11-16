@@ -631,6 +631,124 @@ check("the first-run sheet offers the invite while the party is small, and not o
   ev(`S.modal = null; S.members = ${JSON.stringify(members)}`);
 });
 
+heading("reporting, blocking and the iPhone app");
+check("blocking hides a person's posts and comments, survives a restart, and can be undone", async () => {
+  c.storage.clear(); c.storage.set("rcpt:welcomed:ABCDE", "1");
+  setup([["a", 5], ["b", 7], ["c", 3]]);
+  ev(`S.ready = true; S.loggedOut = false; S.blocked = new Set(); __saved = []; S.backend = { saveBlocks: async (u, ids) => { __saved.push(ids); }, loadBlocks: async () => [], saveReport: async () => {} };
+      S.comments = { e0: [{ authorId: "b", authorName: "Bea", text: "hello there", ts: 1 }, { authorId: "c", authorName: "Cal", text: "hi again", ts: 2 }] }; S.tab = "home"; render()`);
+  assert(c.html.includes("Bea") && c.html.includes("hello there"), "visible before");
+  assert(c.html.includes('data-act="post-menu"'), "other people's posts have a menu");
+  await c.click("block", { id: "b" });
+  eq(ev("[...S.blocked]"), ["b"]);
+  eq(ev("__saved.at(-1)"), ["b"]);
+  eq(JSON.parse(c.storage.get("rcpt:blocked:a")), ["b"]);
+  ev("render()");
+  assert(!c.html.includes("hello there") && c.html.includes("hi again"), "Bea's comment hidden, Cal's not");
+  eq(ev(`combinedFeed().filter((x) => x.data.memberId === "b").length`), 0);
+  eq(ev(`feedPost(S.log.find((e) => e.memberId === "b"), {})`), "");
+  await ev(`loadBlocks("a")`); // a restart: read back from the saved list
+  eq(ev("[...S.blocked]"), ["b"]);
+  ev(`S.blocked = new Set(); loadBlocks("a")`);
+  await ev(`loadBlocks("a")`);
+  await c.click("unblock", { id: "b" });
+  eq(ev("S.blocked.size"), 0);
+  ev("render()");
+  assert(c.html.includes("hello there"), "back after unblocking");
+  await ev(`setBlocked("a", true)`); // you can't block yourself
+  eq(ev("S.blocked.size"), 0);
+  await ev(`setBlocked("../bad", true)`);
+  eq(ev("S.blocked.size"), 0);
+  eq(markupProblems(c.html), []);
+});
+check("a report needs a reason, goes to the backend with what was reported, and says thanks", async () => {
+  setup([["a", 5], ["b", 7]]);
+  ev(`S.ready = true; S.loggedOut = false; S.modal = null; __rep = []; S.backend = { saveReport: async (id, r) => { __rep.push([id, r]); }, saveBlocks: async () => {}, loadBlocks: async () => [] };
+      S.log.find((e) => e.memberId === "b").note = "buy my stuff"; render()`);
+  const eid = ev(`S.log.find((e) => e.memberId === "b").id`);
+  await c.click("post-menu", { id: eid, author: "b" });
+  eq(ev("S.modal.type"), "post-menu");
+  assert(c.html.includes("Report this post") && c.html.includes("Block Bea"), "menu offers report and block");
+  await c.click("report-open", { kind: "post", id: eid, author: "b" });
+  eq(ev("S.modal.type"), "report");
+  assert(/disabled/.test(c.html.match(/<button class="btn wide"[^>]*data-act="report-send"[^>]*>/)[0]), "Send is off until a reason is chosen");
+  await c.click("report-send");
+  eq(ev("__rep.length"), 0);
+  await c.click("report-reason", { r: "spam" });
+  ev(`S.report.note = "  looks like an ad  "`);
+  await c.click("report-send");
+  eq(ev("__rep.length"), 1);
+  const rec = ev("__rep[0][1]");
+  eq([rec.by, rec.party, rec.kind, rec.target, rec.author, rec.reason, rec.note, rec.excerpt], ["a", "ABCDE", "post", eid, "b", "spam", "looks like an ad", "buy my stuff"]);
+  assert(/^[a-z0-9]{2,}/i.test(ev("__rep[0][0]")), "has an id");
+  eq(ev("S.modal"), null);
+  assert(/Thanks/.test(toastText()), toastText());
+  // a comment report carries the comment, a person report carries no excerpt
+  ev(`S.comments = { ${JSON.stringify(eid)}: [{ authorId: "b", authorName: "Bea", text: "rude words", ts: 1 }] }`);
+  await c.click("report-open", { kind: "comment", id: eid, author: "b" });
+  await c.click("report-reason", { r: "harassment" }); await c.click("report-send");
+  eq(ev("__rep[1][1].excerpt"), "rude words");
+  await c.click("report-open", { kind: "member", id: "b", author: "b" });
+  await c.click("report-reason", { r: "other" }); await c.click("report-send");
+  eq([ev("__rep[2][1].kind"), ev("__rep[2][1].excerpt")], ["member", undefined]);
+  // a failing save says so instead of pretending
+  ev(`S.backend.saveReport = async () => { throw new Error("offline"); }`);
+  await c.click("report-open", { kind: "member", id: "b", author: "b" });
+  await c.click("report-reason", { r: "spam" }); await c.click("report-send");
+  assert(/Couldn.t send/.test(toastText()), toastText());
+});
+check("the report, block and menu screens are well-formed and the profile and settings offer them", () => {
+  setup([["a", 5], ["b", 7]]);
+  ev(`S.ready = true; S.loggedOut = false; S.blocked = new Set(["b"]); S.report = { kind: "post", id: "x", author: "b", reason: "spam", note: "<b>x</b>", excerpt: "" }`);
+  for (const m of ["{ type: 'post-menu', id: 'e0', author: 'b' }", "{ type: 'report' }", "{ type: 'blocked' }"]) { ev(`S.modal = ${m}; render()`); eq(markupProblems(c.html), [], m); }
+  assert(c.html.includes("Bea") && c.html.includes("Unblock"), "blocked sheet lists who");
+  ev(`S.modal = null; S.profileId = "b"; S.tab = "home"; render()`);
+  assert(c.html.includes('data-act="report-open"') && c.html.includes('data-act="unblock"'), "profile offers report and unblock");
+  ev(`S.profileId = null; S.tab = "you"; S.youPage = "settings"; render()`);
+  assert(c.html.includes("Blocked people") && c.html.includes("1 blocked"), "settings shows the list");
+  ev(`S.youPage = null; S.tab = "home"; S.modal = null; S.blocked = new Set(); S.report = null`);
+});
+check("inside the iPhone app: no Google button, no install prompts, taps buzz; in a browser none of that", () => {
+  const calls = [];
+  const cap = { isNativePlatform: () => true, registerPlugin: (n) => new Proxy({}, { get: (o, k) => (...a) => { calls.push([n, k, ...a]); return Promise.resolve(); } }) };
+  const app = createClient({ uid: "n", fs: null, now: () => clock, capacitor: cap });
+  eq(app.ev("NATIVE"), true);
+  eq(app.ev("isStandalone()"), true);
+  eq(app.ev("installTip()"), null);
+  app.ev(`S.ready = true; S.loggedOut = true; S.authForm = { mode: "signup", error: "", email: "", busy: false }; render()`);
+  assert(!app.html.includes("fb-google") && !app.html.includes("Continue with Google") && app.html.includes("fb-email-submit"), "email only");
+  assert(/house rules/.test(app.html) && app.html.includes("privacy.html#terms"), "sign-up shows the agreement");
+  app.ev(`haptic("ok"); haptic("light"); haptic("heavy"); haptic("warn")`);
+  eq(calls.map((x) => x.slice(0, 2).join(".") + ":" + JSON.stringify(x[2] || {})), ['Haptics.notification:{"type":"SUCCESS"}', 'Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"HEAVY"}', 'Haptics.notification:{"type":"WARNING"}']);
+  app.stop();
+  eq(c.ev("NATIVE"), false);
+  eq(c.ev("haptic('ok')"), undefined); // nothing happens in a browser
+  c.ev(`S.ready = true; S.loggedOut = true; S.authForm = { mode: "signin", error: "", email: "", busy: false }; render()`);
+  assert(c.html.includes("Continue with Google"), "the browser keeps the Google button");
+});
+check("each screen records how long it was open and how far it was scrolled, and each button which screen it was on", () => {
+  const t = createClient({ uid: "t", fs: null, now: () => clock, config: { diag: true } });
+  t.ev(`S.pid = "t"; __v = "home"; dxViewKey = () => __v; DX.q.length = 0`);
+  t.ev(`dxTrackView()`);
+  clock += 12000; t.ev(`DX.maxScroll = 64; __v = "standings:board"; dxTrackView()`);
+  clock += 3000; t.ev(`__v = "standings:board"; dxTrackView()`); // same screen again: nothing new
+  clock += 5000; t.ev(`__v = "vote"; dxTrackView()`);
+  const views = t.ev(`DX.q.filter((e) => e.k === "view").map((e) => e.d)`);
+  eq(views.length, 3);
+  eq(views[0], { v: "home", i: 1 });
+  eq(views[1], { v: "standings:board", f: "home", ms: 12000, sc: 64, i: 2 });
+  eq([views[2].f, views[2].ms, views[2].sc, views[2].i], ["standings:board", 8000, 0, 3]);
+  t.ev(`DX.q.length = 0; S.ready = true; S.loggedOut = false`);
+  t.ev(`S.party = { code: "ABCDE", name: "T", ownerId: "t", customTasks: [], punishmentPool: [], mode: "personal" }; S.members = { t: { name: "Tee" } }; DX.view = "home"; DX.acts = 4`);
+  t.click("tab", { tab: "standings" });
+  const acts = t.ev(`DX.q.filter((e) => e.k === "act").map((e) => e.d)`);
+  eq(acts[0], { a: "tab", v: "home", n: 4 });
+  t.ev(`DX.shownAt = Date.now() - 30000; DX.nViews = 3; DX.maxScroll = 40; document.hidden = true; dxVisibility()`);
+  const hide = t.ev(`DX.q.filter((e) => e.k === "hide").map((e) => e.d)`);
+  eq([hide[0].dur, hide[0].v, hide[0].views, hide[0].acts], [30, "vote", 3, 5]);
+  t.stop();
+});
+
 heading("what the screens call things");
 check("the app's wording stays plain", () => {
   const src = ev(`[${["DEFAULT_PUNISHMENTS", "PUN_MILD", "PUN_MEDIUM", "PUN_SPICY", "ACHIEVEMENTS.map((a) => a.name + ' ' + a.desc)", "DEMO_PUNISHMENTS", "Object.values(DEMO_CAPTIONS).flat()", "DEMO_COMMENTS", "DEMO_ROSTER.map((r) => r.bio)"].join(", ")}].flat(2).join("\\n")`);

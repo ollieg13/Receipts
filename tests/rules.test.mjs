@@ -448,6 +448,50 @@ await check("the last-report record is private and holds only a server time", as
   await assertFails(db("priv1").doc("telemetry_state/priv1").set({ last: FV.serverTimestamp() })); // and not more than once a minute
 });
 
+console.log("profile photos, reports and blocking");
+await check("a member can save their own JPEG profile picture, and nothing else in that field", async () => {
+  await seed();
+  const jpeg = "data:image/jpeg;base64," + "A".repeat(20000);
+  await assertSucceeds(db("alice").doc(`parties/${CODE}/members/alice`).set(member("Alice", { avatarPhoto: jpeg })));
+  await assertFails(db("alice").doc(`parties/${CODE}/members/alice`).set(member("Alice", { avatarPhoto: "data:image/png;base64,AAAA" })));
+  await assertFails(db("alice").doc(`parties/${CODE}/members/alice`).set(member("Alice", { avatarPhoto: "https://example.com/x.jpg" })));
+  await assertFails(db("alice").doc(`parties/${CODE}/members/alice`).set(member("Alice", { avatarPhoto: "data:image/jpeg;base64," + "A".repeat(41000) })));
+  await assertFails(db("alice").doc(`parties/${CODE}/members/alice`).set(member("Alice", { avatarPhoto: 5 })));
+  await assertFails(db("bob").doc(`parties/${CODE}/members/alice`).set(member("Alice", { avatarPhoto: jpeg }))); // not someone else's
+});
+const rpt = (by, extra = {}) => ({ by, party: CODE, kind: "post", target: "e_alice", author: "alice", reason: "spam", ts: now(), ...extra });
+await check("anyone signed in can file a report as themselves; nobody can read, change or delete one", async () => {
+  await seed();
+  await assertSucceeds(db("bob").doc("reports/r1").set(rpt("bob", { note: "looks fake", excerpt: "hi" })));
+  await assertFails(db("bob").doc("reports/r2").set(rpt("alice"))); // can't file as someone else
+  await assertFails(db(null).doc("reports/r3").set(rpt("bob")));
+  await assertFails(db("bob").doc("reports/r1").get());
+  await assertFails(db("owner").doc("reports/r1").get());
+  await assertFails(db("bob").doc("reports/r1").set(rpt("bob", { reason: "spam" })));
+  await assertFails(db("bob").doc("reports/r1").delete());
+});
+await check("a report must have the right shape and size", async () => {
+  await seed();
+  await assertFails(db("bob").doc("reports/r4").set(rpt("bob", { reason: "because" })));
+  await assertFails(db("bob").doc("reports/r5").set(rpt("bob", { kind: "party" })));
+  await assertFails(db("bob").doc("reports/r6").set(rpt("bob", { note: "x".repeat(201) })));
+  await assertFails(db("bob").doc("reports/r7").set(rpt("bob", { extra: 1 })));
+  await assertFails(db("bob").doc("reports/r8").set(rpt("bob", { party: "ABC" })));
+  await assertFails(db("bob").doc("reports/r9").set(rpt("bob", { target: "a/b" })));
+  await assertSucceeds(db("bob").doc("reports/r10").set(rpt("bob", { kind: "member", target: "alice" })));
+});
+await check("a blocked list is private to its owner and holds at most 200 people", async () => {
+  await seed();
+  await assertSucceeds(db("bob").doc("blocks/bob").set({ ids: ["alice"] }));
+  await assertSucceeds(db("bob").doc("blocks/bob").get());
+  await assertFails(db("alice").doc("blocks/bob").get());
+  await assertFails(db("alice").doc("blocks/bob").set({ ids: [] }));
+  await assertFails(db("bob").doc("blocks/bob").set({ ids: Array.from({ length: 201 }, (_, i) => "u" + i) }));
+  await assertFails(db("bob").doc("blocks/bob").set({ ids: ["alice"], extra: 1 }));
+  await assertFails(db("bob").doc("blocks/bob").set({ ids: "alice" }));
+  await assertFails(db(null).doc("blocks/bob").get());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 await env.cleanup();
 process.exit(failed ? 1 : 0);

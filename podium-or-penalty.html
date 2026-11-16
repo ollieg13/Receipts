@@ -221,6 +221,9 @@
   .crop-img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; }
   .crop-zoom input { width: 100%; accent-color: var(--go); }
   .fx1 { flex: 1; }
+  .post-more { margin-left: auto; }
+  .cm-flag { background: none; border: none; padding: 0 0 0 8px; color: var(--faint); vertical-align: middle; }
+  .cm-flag .i { width: 13px; height: 13px; }
   .inv-add { display: flex; gap: 8px; }
   .inv-add input { flex: 1; min-width: 0; }
   .inv-err { color: var(--hot); margin: 0 0 10px; }
@@ -1197,6 +1200,9 @@ function makeCloud(db) {
       await ref.update({ [field]: (cur[field] || []).filter((x) => JSON.stringify(x) !== k) });
     },
     async saveMember(c, id, data) { await db.doc(P(c) + "/members/" + id).set(data); },
+    async loadBlocks(uid) { const d = await db.doc("blocks/" + uid).get(); return d.exists && d.data() && Array.isArray(d.data().ids) ? d.data().ids : []; },
+    async saveBlocks(uid, ids) { await db.doc("blocks/" + uid).set({ ids }); },
+    async saveReport(id, data) { await db.doc("reports/" + id).set(data); },
     async addEntry(c, id, data) {
       if (!split || !data.thumb) { await db.doc(P(c) + "/log/" + id).set(data); return; } // one document, the photo inside it
       const { photo, video, ...post } = data;
@@ -1288,6 +1294,7 @@ function makeLocal() {
     async arrayAdd(c, field, item) { const p = rd("p:" + c); if (!p) throw new Error("gone"); wr("p:" + c, { ...p, [field]: [...(p[field] || []), item] }); },
     async arrayDel(c, field, item) { const p = rd("p:" + c); if (!p) throw new Error("gone"); const k = JSON.stringify(item); wr("p:" + c, { ...p, [field]: (p[field] || []).filter((x) => JSON.stringify(x) !== k) }); },
     async saveMember(c, id, data) { const m = rd("m:" + c) || {}; m[id] = data; wr("m:" + c, m); },
+    async loadBlocks() { return []; }, async saveBlocks() {}, async saveReport() {},
     async addEntry(c, id, data) { const l = rd("l:" + c) || {}; l[id] = data; wr("l:" + c, l); },
     async deleteEntry(c, id) {
       const l = rd("l:" + c) || {}; delete l[id]; wr("l:" + c, l);
@@ -1334,6 +1341,19 @@ function makeLocal() {
 /* ============================ state ============================ */
 /* Hosted site (firebase-config.js defines window.RCPT_FIREBASE) vs. claude.ai artifact / solo mode. */
 const HOSTED = !!window.RCPT_FIREBASE;
+/* Inside the iPhone app (a native shell that loads this site) there is no "add to home screen" and Google blocks its sign-in page. */
+const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+const _plugins = {};
+function plugin(name) { try { return _plugins[name] || (_plugins[name] = window.Capacitor.registerPlugin(name)); } catch { return null; } }
+/* a small tap on the phone for a finished action; does nothing in a browser */
+function haptic(kind) {
+  if (!NATIVE) return;
+  try {
+    const h = plugin("Haptics"); if (!h) return;
+    const r = kind === "ok" ? h.notification({ type: "SUCCESS" }) : kind === "warn" ? h.notification({ type: "WARNING" }) : h.impact({ style: kind === "heavy" ? "HEAVY" : "LIGHT" });
+    if (r && r.catch) r.catch(() => {});
+  } catch {}
+}
 
 /* Invite links: https://<site>/?join=ABCDE. The code is remembered (it has to survive the sign-in),
    used once, then forgotten. Only the hosted site ever creates these links. */
@@ -1401,7 +1421,7 @@ const BUILD_ID = "__BUILD__"; // build.mjs puts the real build id here
 const DX_ON = HOSTED && window.RCPT_FIREBASE.diag !== false;
 const DX_KEY = "rcpt:dx", DX_NEXT = "rcpt:dxnext";
 const DX_MAX_CHARS = 20000, DX_MAX_QUEUE = 400, DX_MAX_ACTS = 400, DX_GAP = 75000; // the server allows one report a minute
-const DX_QUIET = new Set(["noop", "scrim", "inv-to", "inv-msg", "crop-zoom", "pf-file"]);
+const DX_QUIET = new Set(["noop", "scrim", "inv-to", "inv-msg", "crop-zoom", "pf-file", "report-note"]);
 const DX = { q: [], sid: rid() + rid(), shownAt: Date.now(), view: "", seen: {}, acts: 0, busy: false, fails: 0, timer: 0, nextTry: 0, sessionSent: false, perfSent: false, how: "", fbMs: 0, off: false, inErr: false };
 const dxClean = (s, n) => String(s == null ? "" : s).replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{16,}/gi, "data:…").slice(0, n);
 
@@ -1482,9 +1502,21 @@ function dxViewKey() {
   if (S.tab === "standings") return "standings:" + (S.boardView || "board");
   return S.tab || "home";
 }
+/* For each screen: how long it was open and how far down it was scrolled before the next one replaced it. */
 function dxTrackView() {
   if (!DX_ON) return;
-  try { const v = dxViewKey(); if (v && v !== DX.view) { DX.view = v; dx("view", { v }); } } catch {}
+  try {
+    const v = dxViewKey();
+    if (v && v !== DX.view) {
+      const now = Date.now(), prev = DX.view;
+      DX.view = v; DX.nViews = (DX.nViews || 0) + 1;
+      dx("view", prev ? { v, f: prev, ms: Math.min(now - (DX.viewAt || now), 36e5), sc: DX.maxScroll || 0, i: DX.nViews } : { v, i: DX.nViews });
+      DX.viewAt = now; DX.maxScroll = 0;
+    }
+  } catch {}
+}
+function dxScroll() {
+  try { const el = document.scrollingElement || document.documentElement, room = (el.scrollHeight || 0) - (window.innerHeight || 0); if (room > 40) DX.maxScroll = Math.max(DX.maxScroll || 0, Math.min(100, Math.round(((el.scrollTop || 0) / room) * 100))); } catch {}
 }
 function dxDevice() {
   const out = { fb: DX.fbMs };
@@ -1525,7 +1557,7 @@ function dxFlushThen(fn) {
 }
 function dxVisibility() {
   try {
-    if (document.hidden) { dx("hide", { dur: Math.round((Date.now() - DX.shownAt) / 1000) }); dxSave(); dxFlush(); }
+    if (document.hidden) { dxScroll(); dx("hide", { dur: Math.round((Date.now() - DX.shownAt) / 1000), v: DX.view, views: DX.nViews || 0, acts: DX.acts, sc: DX.maxScroll || 0 }); dxSave(); dxFlush(); }
     else DX.shownAt = Date.now();
   } catch {}
 }
@@ -1539,6 +1571,7 @@ if (DX_ON) {
     addEventListener("offline", () => dx("net", { on: 0 }));
     addEventListener("pagehide", dxSave);
     document.addEventListener("visibilitychange", dxVisibility);
+    addEventListener("scroll", dxScroll, { passive: true, capture: true });
   } catch {}
 }
 
@@ -2723,7 +2756,7 @@ function resetActiveParty() {
   S.rivalA = null; S.rivalB = null; S.confirmEndSeason = false;
   S.confirmDeleteParty = false; S.deletingParty = false;
   S.boardView = "board"; S.actFilter = "all"; S.logCat = "all"; S.feedSort = "latest"; S.feedLimit = 20; S.youPage = null; S.profileId = null; S.profTab = "posts";
-  S.syncError = false; _questCache = {}; _expandedComments = new Set(); S.inv = null;
+  S.syncError = false; _questCache = {}; _expandedComments = new Set(); S.inv = null; S.report = null;
 }
 /* Shared unsubscribe-and-reset-to-the-gate-screen teardown — used by switch-party, leave-party
    (when no remembered parties remain), and delete-party, so all three exit paths reset identically
@@ -3430,6 +3463,8 @@ const NAV_ICONS = {
   chart: '<path d="M4 20V9M10 20V4M16 20v-8M20 20H2"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5 12 13.5l8.5-6"/>',
   share: '<path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M7 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1"/>',
 };
@@ -3482,6 +3517,66 @@ function renderTab() {
 }
 
 /* ---------- inviting people + installing on a phone ---------- */
+/* ---------- reporting and blocking ---------- */
+/* Anyone can report a post, a comment or a person, and block someone so their posts and comments stop showing for them.
+   Reports go to a collection only the site's owner can read (see ADMIN.md). Blocking is private to the person who did it. */
+const REPORT_REASONS = [["spam", "Spam or fake"], ["inappropriate", "Inappropriate or offensive"], ["harassment", "Bullying or harassment"], ["unsafe", "Unsafe or dangerous"], ["other", "Something else"]];
+const isBlocked = (id) => !!id && !!S.blocked && S.blocked.has(id);
+async function loadBlocks(uid) {
+  let ids = [];
+  try { ids = JSON.parse(localStorage.getItem("rcpt:blocked:" + uid) || "[]"); } catch {}
+  try { const remote = S.backend && S.backend.loadBlocks ? await S.backend.loadBlocks(uid) : []; ids = [...new Set([...ids, ...remote])]; } catch {}
+  S.blocked = new Set(ids.filter((x) => typeof x === "string" && SAFE_ID.test(x)).slice(0, 200));
+}
+async function setBlocked(id, on) {
+  if (!SAFE_ID.test(id || "") || id === S.pid) return;
+  const set = new Set(S.blocked || []); if (on) set.add(id); else set.delete(id);
+  S.blocked = set;
+  const ids = [...set].slice(0, 200);
+  try { localStorage.setItem("rcpt:blocked:" + S.pid, JSON.stringify(ids)); } catch {}
+  dx(on ? "block" : "unblock");
+  render();
+  try { await S.backend.saveBlocks(S.pid, ids); } catch (e) { dxCaptureError("save", e, { what: "blocks" }); }
+}
+const nameOf = (id) => (S.members[id] && S.members[id].name) || "this person";
+function reportFor(kind, id, author) {
+  const excerpt = kind === "comment" ? ((S.comments[id] || []).filter((c) => c.authorId === author).slice(-1)[0] || {}).text || ""
+    : kind === "post" ? (S.log.find((e) => e.id === id) || {}).note || "" : "";
+  S.report = { kind, id: id || author, author, reason: "", note: "", excerpt: String(excerpt).slice(0, 120) };
+  S.modal = { type: "report" }; render();
+}
+async function sendReport() {
+  const r = S.report;
+  if (!r || !r.reason) return toast("Choose what's wrong first");
+  const rec = { by: S.pid, party: S.party.code, kind: r.kind, target: r.id, author: r.author, reason: r.reason, ts: Date.now() };
+  if (r.note.trim()) rec.note = r.note.trim().slice(0, 200);
+  if (r.excerpt) rec.excerpt = r.excerpt;
+  S.modal = null; S.report = null; render();
+  try { await S.backend.saveReport(rid() + rid(), rec); dx("report", { kind: r.kind, reason: r.reason }); toast("Thanks. The site's owner will look at it."); }
+  catch (e) { dxCaptureError("save", e, { what: "report" }); toast("Couldn't send the report. Try again."); }
+}
+function postMenuSheet() {
+  const m = S.modal, e = S.log.find((x) => x.id === m.id), who = e ? e.memberId : m.author;
+  const name = esc(nameOf(who));
+  return sheetWrap("Post options", `<div class="list">
+      <button class="list-row" data-act="report-open" data-kind="post" data-id="${esc(m.id)}" data-author="${esc(who)}"><span class="inv-ic">${ico("flag")}</span><div class="fx"><b>Report this post</b><span class="hint">Tell the site's owner something is wrong</span></div>${ico("chevRight")}</button>
+      <button class="list-row" data-act="report-open" data-kind="member" data-id="${esc(who)}" data-author="${esc(who)}"><span class="inv-ic">${ico("flag")}</span><div class="fx"><b>Report ${name}</b><span class="hint">Behaviour in this party</span></div>${ico("chevRight")}</button>
+      <button class="list-row" data-act="${isBlocked(who) ? "unblock" : "block"}" data-id="${esc(who)}"><span class="inv-ic">${ico("close")}</span><div class="fx"><b>${isBlocked(who) ? "Unblock" : "Block"} ${name}</b><span class="hint">${isBlocked(who) ? "Show their posts and comments again" : "Hide their posts and comments from you"}</span></div></button>
+    </div>`);
+}
+function reportSheet() {
+  const r = S.report || { reason: "", note: "" };
+  return sheetWrap("Report", `
+    <p class="hint" style="margin:0 0 12px">What's wrong? Reports are private. The person isn't told who reported them.</p>
+    <div class="list">${REPORT_REASONS.map(([k, l]) => `<button class="list-row" data-act="report-reason" data-r="${k}" aria-pressed="${r.reason === k}"><div class="fx"><b>${l}</b></div>${r.reason === k ? ico("check") : ""}</button>`).join("")}</div>
+    <label class="field" style="margin-top:14px"><span class="lbl">More detail (optional)</span><textarea id="report-note" data-act="report-note" rows="3" maxlength="200">${esc(r.note)}</textarea></label>
+    <button class="btn wide" data-act="report-send" ${r.reason ? "" : "disabled"}>Send report</button>`);
+}
+function blockedSheet() {
+  const ids = [...(S.blocked || [])];
+  return sheetWrap("Blocked people", ids.length ? `<div class="list">${ids.map((id) => `<div class="list-row"><div class="fx"><b>${esc(nameOf(id))}</b></div><button class="btn ghost sm" data-act="unblock" data-id="${esc(id)}">Unblock</button></div>`).join("")}</div>`
+    : `<div class="empty-state"><b>Nobody is blocked</b><span>Blocked people's posts and comments are hidden from you only.</span></div>`);
+}
 async function shareInvite() {
   if (!S.party) return;
   if (HOSTED) { invState(); S.modal = { type: "invite" }; dx("invite_open"); render(); return; }
@@ -3778,7 +3873,7 @@ async function shareResults(period, markKey) {
 let _installEvt = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); _installEvt = e; dx("install", { a: "offered" }); if (S.ready && S.party && !S.modal) render(); });
 addEventListener("appinstalled", () => dx("install", { a: "installed" }));
-const isStandalone = () => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch { return false; } };
+const isStandalone = () => { try { return NATIVE || navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch { return false; } };
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 /* "Add to home screen": Android/Chrome gives us a real install prompt; iOS Safari needs the manual steps. */
 function installTip() {
@@ -3931,6 +4026,7 @@ function postMedia(e0) {
 }
 function feedPost(e, opts) {
   opts = opts || {};
+  if (isBlocked(e.memberId)) return "";
   const voided = isVoid(e.id);
   const mine = e.memberId === S.pid;
   const amOwner = S.pid === partyOwnerId();
@@ -3951,6 +4047,7 @@ function feedPost(e, opts) {
         <button class="who-name" data-act="open-profile" data-id="${esc(e.memberId)}">${nm(live)}</button>
         <div class="post-sub">${ago(e.ts)}${voided ? ' · <span class="void-stamp">void</span>' : ""}</div>
       </div>
+      ${HOSTED && !mine && !sp ? `<button class="icon-btn sm post-more" data-act="post-menu" data-id="${esc(e.id)}" data-author="${esc(e.memberId)}" aria-label="Post options">${ico("more")}</button>` : ""}
       ${opts.topRank ? `<span class="top-badge">${ico("trophy")}Top post #${opts.topRank}</span>` : wkRow && wkRow.pts > 0 ? `<span class="rk ${rankClass(wkRow.rank)}" title="Their rank this week">#${wkRow.rank}</span>` : ""}
     </div>
     ${postMedia(e)}
@@ -3978,14 +4075,14 @@ function feedPost(e, opts) {
   </article>`;
 }
 function commentSection(entryId) {
-  const list = S.comments[entryId] || [];
+  const list = (S.comments[entryId] || []).filter((c) => !isBlocked(c.authorId));
   const expanded = _expandedComments.has(entryId);
   const shown = expanded ? list : list.slice(-2);
   const hiddenCount = list.length - shown.length;
   const me = S.members[S.pid] || {};
   return `<div class="post-comments">
     ${hiddenCount > 0 ? `<button class="comment-more" data-act="comments-expand" data-id="${esc(entryId)}">View all ${list.length} comments</button>` : ""}
-    ${shown.map((c) => `<div class="comment-row"><button class="link-name" data-act="open-profile" data-id="${esc(c.authorId)}">${esc(firstName(c.authorName))}</button>${esc(c.text)}</div>`).join("")}
+    ${shown.map((c) => `<div class="comment-row"><button class="link-name" data-act="open-profile" data-id="${esc(c.authorId)}">${esc(firstName(c.authorName))}</button>${esc(c.text)}${HOSTED && c.authorId !== S.pid ? `<button class="cm-flag" data-act="report-open" data-kind="comment" data-id="${esc(entryId)}" data-author="${esc(c.authorId)}" aria-label="Report this comment">${ico("flag")}</button>` : ""}</div>`).join("")}
     <div class="comment-form">
       <span class="cf-av">${av(me, 24)}</span>
       <input type="text" class="comment-input" data-id="${esc(entryId)}" maxlength="240" placeholder="Add a comment…" aria-label="Add a comment" />
@@ -3995,8 +4092,8 @@ function commentSection(entryId) {
 }
 /* Task plays and punishment footage share one time-sorted scroll; fresh footage is pinned for three days. */
 function combinedFeed(limit) {
-  const tasks = S.log.map((e) => ({ t: "task", ts: e.ts, data: e }));
-  const spots = Object.entries(S.punishments).filter(([, v]) => v.phase === "final" && v.footage).map(([k, v]) => ({ t: "spotlight", ts: v.footage.ts, data: { key: k, v, memberId: v.footage.by } }));
+  const tasks = S.log.filter((e) => !isBlocked(e.memberId)).map((e) => ({ t: "task", ts: e.ts, data: e }));
+  const spots = Object.entries(S.punishments).filter(([, v]) => v.phase === "final" && v.footage && !isBlocked(v.footage.by)).map(([k, v]) => ({ t: "spotlight", ts: v.footage.ts, data: { key: k, v, memberId: v.footage.by } }));
   const t0 = Date.now();
   const pinned = (x) => (x.t === "spotlight" && t0 - x.ts < 72 * 3600000 ? 1 : 0);
   const merged = [...tasks, ...spots].sort((a, b) => pinned(b) - pinned(a) || b.ts - a.ts);
@@ -4371,7 +4468,8 @@ function viewProfile(id, isMe) {
         <div><b>${posts.length}</b><span>Posts</span></div>
       </div>
       ${isMe ? `<div class="pf-btns"><button class="btn ghost sm" data-act="you-page" data-you="editProfile">Edit profile</button><button class="btn ghost sm" data-act="open-statement">Weekly summary</button></div>`
-        : `<div class="h2h-line"><span><b>You</b> ${h2h.overallA} pts</span><span class="vs">VS</span><span><b>${esc(firstName(m.name))}</b> ${h2h.overallB} pts</span><small>Weeks won ${h2h.aWins}–${h2h.bWins}</small></div>`}
+        : `<div class="h2h-line"><span><b>You</b> ${h2h.overallA} pts</span><span class="vs">VS</span><span><b>${esc(firstName(m.name))}</b> ${h2h.overallB} pts</span><small>Weeks won ${h2h.aWins}–${h2h.bWins}</small></div>
+        ${HOSTED ? `<div class="pf-btns"><button class="btn ghost sm" data-act="report-open" data-kind="member" data-id="${esc(id)}" data-author="${esc(id)}">${ico("flag")}Report</button><button class="btn ghost sm" data-act="${isBlocked(id) ? "unblock" : "block"}" data-id="${esc(id)}">${isBlocked(id) ? "Unblock" : "Block"}</button></div>` : ""}`}
     </section>
     <div class="tabs icons" role="tablist">${tabIds.map((t) => `<button role="tab" data-act="profile-tab" data-t="${t}" aria-selected="${tab === t}" aria-label="${tabLabel[t]}">${ico(tabIcon[t])}<span>${tabLabel[t]}</span></button>`).join("")}</div>
     ${body}`;
@@ -4571,6 +4669,7 @@ function viewYouSettings() {
       ${link("Edit profile", "you-page", 'data-you="editProfile"', esc(me.name || ""))}
       ${link("Party &amp; tasks", "you-page", 'data-you="party"', esc(S.party.name) + " · code " + esc(S.party.code))}
       ${link("Switch parties", "open-parties")}
+      ${HOSTED ? link("Blocked people", "open-blocked", "", (S.blocked && S.blocked.size ? S.blocked.size + " blocked" : "Nobody blocked")) : ""}
     </div>
     <div class="set-sec">Appearance</div>
     <div class="seg">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-act="set-theme" data-v="${v}" aria-current="${pref === v}">${l}</button>`).join("")}</div>
@@ -4812,6 +4911,9 @@ function renderModal() {
       </div>`);
   }
   if (m.type === "invite") return inviteSheet();
+  if (m.type === "post-menu") return postMenuSheet();
+  if (m.type === "report") return reportSheet();
+  if (m.type === "blocked") return blockedSheet();
   if (m.type === "photo-crop") {
     const c = S.crop;
     if (!c) return "";
@@ -4859,6 +4961,7 @@ document.addEventListener("input", (e) => {
   if (el.dataset.act === "log-note") S.draftNote = el.value;
   if (el.dataset.act === "feedback-text") S.feedbackText = el.value;
   if (el.dataset.act === "crop-zoom" && S.crop) { cropZoomTo(S.crop, +el.value, S.crop.V / 2, S.crop.V / 2); cropApply(); }
+  if (el.dataset.act === "report-note" && S.report) S.report.note = el.value;
   if (el.dataset.act === "inv-to" && S.inv) S.inv.text = el.value;
   if (el.dataset.act === "inv-msg" && S.inv) S.inv.msg = el.value;
 });
@@ -4906,7 +5009,7 @@ async function onClick(e) {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   const a = el.dataset.act, d = el.dataset;
-  if (!DX_QUIET.has(a)) dx("act", { a });
+  if (!DX_QUIET.has(a)) dx("act", { a, v: DX.view, n: DX.acts });
   if (!S.modal && !S.lightbox) _lastTap = { act: a, id: d.id && SAFE_ID.test(d.id) ? d.id : "" };
 
   if (a === "onb-mode") { S.onbMode = d.mode; renderOnboard(); return; }
@@ -5055,6 +5158,13 @@ async function onClick(e) {
   }
   if (a === "crop-save") { await saveCrop(); return; }
   if (a === "crop-cancel") { const d0 = S.crop && S.crop.draft; closeCrop(); if (d0) renderOnboard(); else render(); return; }
+  if (a === "post-menu") { S.modal = { type: "post-menu", id: d.id, author: d.author }; render(); return; }
+  if (a === "report-open") { reportFor(d.kind, d.id, d.author); return; }
+  if (a === "report-reason") { if (S.report) { S.report.reason = d.r; render(); } return; }
+  if (a === "report-send") { await sendReport(); return; }
+  if (a === "block") { S.modal = null; await setBlocked(d.id, true); haptic("warn"); toast("Blocked " + nameOf(d.id) + ". Undo it in Settings."); return; }
+  if (a === "unblock") { await setBlocked(d.id, false); toast("Unblocked"); return; }
+  if (a === "open-blocked") { S.modal = { type: "blocked" }; render(); return; }
   if (a === "share-invite") { shareInvite(); return; }
   if (a === "inv-add") {
     const el = $("#inv-to"), v = invState();
@@ -5167,7 +5277,7 @@ async function onClick(e) {
     const t = S.modal.task, note = ($("#log-note") && $("#log-note").value) || S.draftNote;
     const photo = S.draftPhoto, video = S.draftVideo;
     S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = "";
-    await commitEntry(t, note, photo, video); return;
+    await commitEntry(t, note, photo, video); haptic("ok"); return;
   }
   if (a === "lightbox") { S.lightbox = d.id; render(); return; }
   if (a === "close-lightbox") { S.lightbox = null; render(); return; }
@@ -5178,7 +5288,7 @@ async function onClick(e) {
     return;
   }
   if (a === "toggle-void") { toggleVoid(d.id); return; }
-  if (a === "react") { toggleReaction(d.id, d.emoji); return; }
+  if (a === "react") { haptic("light"); toggleReaction(d.id, d.emoji); return; }
   if (a === "photo-tap") {
     const t0 = Date.now();
     if (_tap.id === d.id && t0 - _tap.t < 320) {
@@ -5859,6 +5969,7 @@ async function onAuth(user) {
   if (!DX.sessionSent) { DX.sessionSent = true; dx("session", dxDevice()); }
   if (DX.how) { dx(DX.how === "password-new" || (user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime) ? "signup" : "login", { how: DX.how.replace("-new", "") }); DX.how = ""; }
   await syncMyParties();
+  await loadBlocks(user.uid);
   const inviteCode = pendingInvite();
   if (inviteCode) {
     if (myParties().some((p) => p.code === inviteCode)) {
@@ -5923,10 +6034,10 @@ function renderHostedLogin() {
   app.innerHTML = `<div class="gate login${gateAnim("hostedlogin")}">
     ${pendingInvite() ? `<div class="hero compact">${brandBlock(true)}<h1>You're invited</h1><p>Sign in or create an account to join the party.</p></div>${inviteBanner("")}` : heroBlock()}
     ${inAppNotice()}
-    <button class="btn wide gbtn" data-act="fb-google" ${f.busy ? "disabled" : ""}>
+    ${NATIVE ? "" : `<button class="btn wide gbtn" data-act="fb-google" ${f.busy ? "disabled" : ""}>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.4z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3C3.7 21.4 7.5 24 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a7.2 7.2 0 0 1 0-4.6v-3H1.8a12 12 0 0 0 0 10.6l3.8-3z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3C17.7 1.2 15.1 0 12 0 7.5 0 3.7 2.6 1.8 6.4l3.8 3C6.5 6.7 9 4.8 12 4.8z"/></svg>
       Continue with Google</button>
-    <div class="or-line"><span>or use email</span></div>
+    <div class="or-line"><span>or use email</span></div>`}
     <div class="card">
       <label class="field"><span class="lbl">Email</span><input type="email" id="fb-email" autocomplete="email" value="${esc(f.email)}" placeholder="you@example.com" /></label>
       <label class="field"><span class="lbl">Password</span><input type="password" id="fb-pass" autocomplete="${up ? "new-password" : "current-password"}" placeholder="${up ? "At least 8 characters" : "Your password"}" /></label>
@@ -5935,6 +6046,7 @@ function renderHostedLogin() {
       <p class="foot-note" style="margin-top:14px">${up ? "Already have an account?" : "New here?"} <button class="link" data-act="fb-toggle">${up ? "Log in" : "Create an account"}</button>
         ${up ? "" : ` · <button class="link" data-act="fb-reset">Forgot password?</button>`}</p>
     </div>
+    ${up ? `<p class="foot-note" style="margin-top:0">By creating an account you agree to the <a href="privacy.html#terms" target="_blank" rel="noopener">house rules</a>: nothing abusive, hateful or sexual.</p>` : ""}
     <p class="foot-note">Posts and photos are only visible to people in your party. <a href="privacy.html" target="_blank" rel="noopener">Privacy and house rules</a></p>
   </div>`;
 }

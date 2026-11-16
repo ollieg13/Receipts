@@ -11,7 +11,7 @@
     "deploy:fast": "node build.mjs && firebase deploy",
     "build:prompts": "node scripts/build-prompts.mjs",
     "deploy:ai": "node scripts/build-prompts.mjs && FIREBASE_CLI_EXPERIMENTS=ailogic firebase deploy --only ailogic --config firebase.ai.json",
-    "test": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/logic.test.mjs && node tests/artifact.test.mjs && node tests/rules.test.mjs && node tests/e2e.test.mjs && node tests/pictures.test.mjs && node tests/diag.test.mjs && node tests/admin.test.mjs && node tests/safety.test.mjs && node tests/build.test.mjs\"",
+    "test": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/logic.test.mjs && node tests/artifact.test.mjs && node tests/rules.test.mjs && node tests/e2e.test.mjs && node tests/pictures.test.mjs && node tests/diag.test.mjs && node tests/admin.test.mjs && node tests/behavior.test.mjs && node tests/safety.test.mjs && node tests/build.test.mjs\"",
     "test:e2e": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/e2e.test.mjs\"",
     "test:safety": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/safety.test.mjs\"",
     "test:logic": "node tests/logic.test.mjs",

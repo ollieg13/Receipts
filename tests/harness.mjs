@@ -69,8 +69,9 @@ function makeElement(tag = "div") {
  *   config     optional overrides for window.RCPT_FIREBASE (hosted mode)
  *   search     the page's query string, e.g. "?join=ABCDE&from=Ollie" for someone opening an invite link
  *   userAgent  what the browser calls itself
+ *   capacitor  pass an object to run as inside the iPhone app shell (window.Capacitor)
  */
-export function createClient({ uid, fs, config = {}, hosted = true, now, search = "", userAgent = "node-test" }) {
+export function createClient({ uid, fs, config = {}, hosted = true, now, search = "", userAgent = "node-test", capacitor }) {
   const storage = new Map();
   const localStorage = {
     getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k),
@@ -103,6 +104,7 @@ export function createClient({ uid, fs, config = {}, hosted = true, now, search 
       static now() { return now(); }
     };
   }
+  if (capacitor) g.Capacitor = capacitor;
   if (hosted) g.RCPT_FIREBASE = { apiKey: "demo", projectId: "demo-receipts", ai: false, diag: false, ...config }; // usage reports are off unless a test turns them on (config: { diag: true })
   const ctx = vm.createContext(g);
   ctx.window = ctx;

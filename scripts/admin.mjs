@@ -2,6 +2,8 @@
 // The site owner's window onto how Receipts is used and what breaks. Run it from this folder (see ADMIN.md):
 //   npm run admin -- report            one-page overview
 //   npm run admin -- dashboard         a page of charts and tables, saved as admin-dashboard.html and opened (never uploaded)
+//   npm run admin -- journey <person>  one person's visits, button by button
+//   npm run admin -- reports           what people have reported
 //   npm run admin -- errors            problems, grouped by what went wrong
 //   npm run admin -- users             everyone with an account
 //   npm run admin -- user <name|email> one person: devices, activity, problems, recent events
@@ -18,6 +20,7 @@ import { pathToFileURL } from "node:url";
 import { writeFileSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { buildDashboard } from "./dashboard.mjs";
+import { behavior, journey } from "./behavior.mjs";
 import { connect, loadReports, parseReports, loadParties, pruneExpired, analyze, errorGroups, peopleIndex, deviceLabel, DAY } from "./admin-lib.mjs";
 
 /* ------------------------------------------------------------------ small formatting helpers ------------------------------------------------------------------ */
@@ -95,10 +98,38 @@ async function cmdReport(c, o) {
 async function cmdDashboard(c, o) {
   const days = o.days || 30, g = await gather(c, days, o);
   const a = analyze({ events: g.events, users: g.users, parties: g.parties, since: g.since, now: g.now });
+  const reports = await safe(() => c.list("reports"), [], "the reports");
   const file = "admin-dashboard.html";
-  writeFileSync(file, buildDashboard({ a, parties: g.parties, users: g.users, days, project: c.project, now: g.now }));
+  writeFileSync(file, buildDashboard({ a, parties: g.parties, users: g.users, days, project: c.project, now: g.now, b: behavior(g.events.filter((e) => e.t >= g.since), { now: g.now, users: g.users }), reports }));
   console.log("Saved " + file + " (on this computer only).");
   if (!o.noOpen && process.platform === "darwin") execFile("open", [file]);
+}
+async function cmdJourney(c, o) {
+  const q = (o._[1] || "").toLowerCase();
+  if (!q) return console.log("Whose? Try: npm run admin -- journey <name, email or the start of an id>");
+  const days = o.days || 30, g = await gather(c, days, o), people = peopleIndex(g.parties, g.users);
+  const uids = new Set([...people.idx.keys(), ...g.events.map((e) => e.uid).filter(Boolean)]);
+  const hits = [...uids].filter((uid) => { const p = people.get(uid); return uid.toLowerCase().startsWith(q) || p.email.toLowerCase().includes(q) || [...p.names].some((n) => n.toLowerCase().includes(q)); });
+  if (!hits.length) return console.log(`Nobody matches "${q}".`);
+  if (hits.length > 1) return console.log("More than one match:\n" + hits.map((u) => "  " + people.label(u) + "  " + u.slice(0, 8)).join("\n"));
+  const trips = journey(g.events, hits[0]);
+  console.log(`${people.label(hits[0])}: ${plural(trips.length, "visit")} in the last ${plural(days, "day")}\n`);
+  for (const t of trips) {
+    console.log(`── ${when(t.start)}  (build ${t.version})`);
+    for (const s of t.steps) console.log(`   ${clock(s.t)}  ${s.after ? ("+" + dur(s.after)).padEnd(8) : "        "}${s.text}`);
+    console.log("");
+  }
+}
+async function cmdReports(c, o) {
+  const rows = await c.list("reports"), people = peopleIndex(await loadParties(c), await safe(() => c.authUsers(), [], "the account list"));
+  const docs = rows.map((d) => ({ id: d.name.split("/").pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue)])) })).sort((a, b) => b.ts - a.ts);
+  if (!docs.length) return console.log("No reports. Nothing has been flagged.");
+  console.log(`${plural(docs.length, "report")}, newest first. Act on them by voiding the post (the party creator can) or removing the account in the Firebase console; Apple expects a reply within 24 hours.\n`);
+  for (const r of docs) {
+    console.log(`${when(r.ts)}  ${r.kind.toUpperCase()} · ${r.reason} · party ${r.party}`);
+    console.log(`   reported by ${people.short(r.by)} about ${people.short(r.author)}${r.excerpt ? `\n   text: "${r.excerpt}"` : ""}${r.note ? `\n   note: "${r.note}"` : ""}\n   target ${r.target}  id ${r.id}\n`);
+  }
+  if (o.yes) console.log("(use --yes with prune later to clear reports)");
 }
 async function cmdErrors(c, o) {
   const days = o.days || 14, g = await gather(c, days, o);
@@ -200,7 +231,7 @@ export function parseArgs(argv) {
   }
   return o;
 }
-const COMMANDS = { report: cmdReport, dashboard: cmdDashboard, errors: cmdErrors, users: cmdUsers, user: cmdUser, feedback: cmdFeedback, activity: cmdActivity, tail: cmdTail, json: cmdJson, setup: cmdSetup, prune: cmdPrune };
+const COMMANDS = { report: cmdReport, dashboard: cmdDashboard, journey: cmdJourney, reports: cmdReports, errors: cmdErrors, users: cmdUsers, user: cmdUser, feedback: cmdFeedback, activity: cmdActivity, tail: cmdTail, json: cmdJson, setup: cmdSetup, prune: cmdPrune };
 export async function main(argv) {
   const o = parseArgs(argv), name = o._[0] || "report";
   if (name === "help" || o._[0] === "--help" || !COMMANDS[name]) {
