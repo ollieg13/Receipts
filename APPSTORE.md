@@ -28,6 +28,8 @@ email address you check, a phone number, your Mac with Xcode (see `NATIVE.md`, P
 
 ## Phase 1. Join the Apple Developer Program
 
+**If you're under 18:** Apple's developer agreement generally requires the account holder to be an adult where they live (18 in most US states), so a 17-year-old usually can't enroll alone. The usual route is a **parent or guardian enrolls as the Individual** (their legal name, ID and card). You still build and run everything; they own the account and accept the agreements. Check the current rules on the enrollment page, since they vary by country and change. Two practical points: the app will list their name as the seller, and they're legally responsible for it, so show them the report/block and privacy setup first. Or wait until you turn 18 and enroll yourself.
+
 1. Go to **developer.apple.com/programs/enroll** and sign in with your Apple ID.
 2. Choose **Individual / Sole Proprietor**. Enter your legal name and address exactly as on your ID.
 3. Apple may ask to verify your identity in the **Apple Developer** app on an iPhone or iPad (photo ID scan). Do this on your phone.
