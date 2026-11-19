@@ -718,7 +718,7 @@ check("inside the iPhone app: no Google button, no install prompts, taps buzz; i
   assert(!app.html.includes("fb-google") && !app.html.includes("Continue with Google") && app.html.includes("fb-email-submit"), "email only");
   assert(/house rules/.test(app.html) && app.html.includes("privacy.html#terms"), "sign-up shows the agreement");
   app.ev(`haptic("ok"); haptic("light"); haptic("heavy"); haptic("warn")`);
-  eq(calls.map((x) => x.slice(0, 2).join(".") + ":" + JSON.stringify(x[2] || {})), ['App.addListener:"appUrlOpen"', 'Haptics.notification:{"type":"SUCCESS"}', 'Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"HEAVY"}', 'Haptics.notification:{"type":"WARNING"}']);
+  eq(calls.map((x) => x.slice(0, 2).join(".") + ":" + JSON.stringify(x[2] || {})), ['App.addListener:"appUrlOpen"', 'SplashScreen.hide:{}', 'Haptics.notification:{"type":"SUCCESS"}', 'Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"HEAVY"}', 'Haptics.notification:{"type":"WARNING"}']);
   app.stop();
   eq(c.ev("NATIVE"), false);
   eq(c.ev("haptic('ok')"), undefined); // nothing happens in a browser

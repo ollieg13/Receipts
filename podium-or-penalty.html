@@ -3103,8 +3103,10 @@ function entryLike(id) {
 }
 
 /* ============================ render ============================ */
+let _splashGone = false;
 function render() {
   dxTrackView();
+  if (S.ready && NATIVE && !_splashGone) { _splashGone = true; try { const sp = plugin("SplashScreen"); if (sp) { const r = sp.hide(); if (r && r.catch) r.catch(() => {}); } } catch {} } // the app's own loading screen takes over from the launch image
   if (!S.ready || S.switchingParty) return renderSplash();
   if (S.loggedOut) return HOSTED ? renderHostedLogin() : renderLogin();
   if (!S.party || !S.members[S.pid]) return renderOnboard();
