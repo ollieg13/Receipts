@@ -172,7 +172,7 @@ export function tagsOf(html) {
   return tags;
 }
 const BAD_ATTR = /^on/i;
-const OK_TAGS = new Set(["div", "span", "button", "b", "i", "em", "u", "small", "p", "h1", "h2", "h3", "h4", "svg", "path", "g", "circle", "rect", "polyline", "defs", "radialgradient", "stop", "img", "video", "input", "textarea", "select", "option", "label", "ol", "ul", "li", "a", "section", "article", "main", "header", "nav", "details", "summary", "br", "canvas", "polygon", "line", "ellipse", "title", "use", "linearGradient".toLowerCase()]);
+const OK_TAGS = new Set(["div", "form", "span", "button", "b", "i", "em", "u", "small", "p", "h1", "h2", "h3", "h4", "svg", "path", "g", "circle", "rect", "polyline", "defs", "radialgradient", "stop", "img", "video", "input", "textarea", "select", "option", "label", "ol", "ul", "li", "a", "section", "article", "main", "header", "nav", "details", "summary", "br", "canvas", "polygon", "line", "ellipse", "title", "use", "linearGradient".toLowerCase()]);
 /** problems that would mean user-controlled text became markup */
 export function markupProblems(html) {
   const out = [];

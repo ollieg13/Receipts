@@ -704,7 +704,7 @@ check("inside the iPhone app: no Google button, no install prompts, taps buzz; i
   assert(!app.html.includes("fb-google") && !app.html.includes("Continue with Google") && app.html.includes("fb-email-submit"), "email only");
   assert(/house rules/.test(app.html) && app.html.includes("privacy.html#terms"), "sign-up shows the agreement");
   app.ev(`haptic("ok"); haptic("light"); haptic("heavy"); haptic("warn")`);
-  eq(calls.map((x) => x.slice(0, 2).join(".") + ":" + JSON.stringify(x[2] || {})), ['App.addListener:"appUrlOpen"', 'SplashScreen.hide:{}', 'Haptics.notification:{"type":"SUCCESS"}', 'Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"HEAVY"}', 'Haptics.notification:{"type":"WARNING"}']);
+  eq(calls.map((x) => x.slice(0, 2).join(".") + ":" + JSON.stringify(x[2] || {})), ['App.addListener:"appUrlOpen"', 'BiometricAuthNative.checkBiometry:{}', 'SplashScreen.hide:{}', 'Haptics.notification:{"type":"SUCCESS"}', 'Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"HEAVY"}', 'Haptics.notification:{"type":"WARNING"}']);
   app.stop();
   eq(c.ev("NATIVE"), false);
   eq(c.ev("haptic('ok')"), undefined); // nothing happens in a browser
@@ -743,16 +743,16 @@ check("a new party opens the tutorial: it moves with Next and Back, can be skipp
   ev(`S.ready = true; S.loggedOut = false; S.modal = null; S.tut = null; S.members = ${JSON.stringify(solo)}; render()`);
   eq(ev(`!!S.tut`), true);
   eq(ev(`S.tut.kind`), "create");
-  assert(c.html.includes("How Receipts works, step 1 of 6"), "drawn on first visit");
-  assert(c.html.includes("Your party is ready") && c.html.includes('data-act="tut-next"') && c.html.includes('data-act="tut-skip"') && !c.html.includes("tut-back"), "first slide");
+  assert(c.html.includes("How Receipts works, step 1 of 7"), "drawn on first visit");
+  assert(c.html.includes("Welcome, ") && c.html.includes('data-act="tut-next"') && c.html.includes('data-act="tut-skip"') && !c.html.includes("tut-back"), "first slide");
   assert(ev(`hasSeenWelcome("ABCDE")`), "marked as seen as soon as it opens");
   await c.click("tut-next"); await c.click("tut-next");
   eq(ev(`S.tut.i`), 2);
   assert(c.html.includes("Climb the standings") && c.html.includes("tut-back"), "slide 3 is the standings");
   await c.click("tut-back");
   assert(c.html.includes("Post what you get done"), "back goes to slide 2");
-  for (let k = 0; k < 4; k++) await c.click("tut-next");
-  eq(ev(`S.tut.i`), 5);
+  for (let k = 0; k < 5; k++) await c.click("tut-next");
+  eq(ev(`S.tut.i`), 6);
   assert(c.html.includes("Bring your friends") && c.html.includes('data-act="tut-done"') && !c.html.includes("tut-skip"), "the last slide asks for friends instead of skipping");
   await c.click("tut-done");
   eq(ev(`S.tut`), null);
@@ -761,12 +761,63 @@ check("a new party opens the tutorial: it moves with Next and Back, can be skipp
   ev(`S.party.ownerId = "b"; S.members = ${JSON.stringify(members)}`);
   await c.click("tut-start");
   eq(ev(`S.tut.kind`), "join");
-  ev(`S.tut.i = 5; render()`);
+  ev(`S.tut.i = 6; render()`);
   assert(c.html.includes("all set") && c.html.includes('data-act="tut-post"'), "joiners finish by posting");
   await c.click("tut-post");
   eq(ev(`[S.tut, S.modal && S.modal.type]`), [null, "create"]);
   ev(`S.modal = null; S.party.ownerId = "a"`);
   assert(!/hot seat|stakes|let's play|your crew|legend|unstoppable/i.test(ev(`TUT_SLIDES.map((k) => { S.tut = { kind: "create" }; return tutText(k).join(" "); }).join(" ")`)), "plain wording");
+  ev(`S.tut = null`);
+});
+
+heading("choosing a party, and the app lock");
+check("after signing in with no party you pick start or join; each form has a way back; password managers get a real form", async () => {
+  const h = createClient({ uid: "z", fs: null, hosted: true, now: () => clock });
+  h.ev(`S.ready = true; S.loggedOut = false; S.pid = "z"; S.party = null; S.members = {}; S.onbMode = "choose"; S.invite = null; render()`);
+  assert(h.html.includes('data-act="onb-mode" data-mode="create"') && h.html.includes('data-act="onb-mode" data-mode="join"') && !h.html.includes("f-party"), "just two big choices");
+  await h.click("onb-mode", { mode: "create" });
+  assert(h.html.includes("f-party") && h.html.includes('data-mode="choose"'), "the create form has a back button");
+  await h.click("onb-mode", { mode: "choose" });
+  await h.click("onb-mode", { mode: "join" });
+  assert(h.html.includes("f-code") && h.html.includes('data-mode="choose"'), "the join form has a back button");
+  h.ev(`S.loggedOut = true; S.authForm = { mode: "signin", error: "", email: "", busy: false }; render()`);
+  assert(/<form id="fb-form"/.test(h.html) && h.html.includes('autocomplete="username"') && h.html.includes('autocomplete="current-password"') && h.html.includes('type="submit"'), "sign-in is a real form");
+  h.ev(`S.authForm.mode = "signup"; render()`);
+  assert(h.html.includes('autocomplete="new-password"'), "sign-up asks the phone for a new password");
+});
+check("the app lock: off by default, only offered in the iPhone app, asks the phone, locks again after leaving, and unlocks", async () => {
+  const calls = [];
+  const cap = { isNativePlatform: () => true, registerPlugin: (name) => new Proxy({}, { get: (_, m) => (arg) => { calls.push(name + "." + String(m)); if (m === "checkBiometry") return Promise.resolve({ isAvailable: true, deviceIsSecure: true }); if (m === "internalAuthenticate") return globalThis.__authFail ? Promise.reject({ code: "userCancel" }) : Promise.resolve(); return undefined; } }) };
+  const app = createClient({ uid: "z", fs: null, hosted: true, now: () => clock, capacitor: cap });
+  await new Promise((r) => setTimeout(r, 20));
+  app.ev(`S.ready = true; S.loggedOut = false; S.pid = "a"; S.party = { code: "ABCDE", name: "T", ownerId: "a", customTasks: [], punishmentPool: [], mode: "personal" }; S.members = ${JSON.stringify(members)}; S.modal = null; S.tab = "you"; S.youPage = "settings"; render()`);
+  assert(app.html.includes('data-act="toggle-lock"') && app.html.includes('aria-checked="false"'), "offered, off");
+  await app.click("toggle-lock");
+  eq(app.ev(`lockOn()`), true);
+  assert(calls.includes("BiometricAuthNative.internalAuthenticate"), "asked the phone to confirm");
+  app.ev(`S.locked = true; render()`);
+  assert(app.html.includes("Receipts is locked") && app.html.includes('data-act="unlock"'), "lock screen");
+  await app.click("unlock");
+  eq(app.ev(`S.locked`), false);
+  assert(!app.html.includes("Receipts is locked"), "unlocked");
+  await app.click("toggle-lock");
+  eq(app.ev(`lockOn()`), false);
+  const web = createClient({ uid: "z", fs: null, hosted: true, now: () => clock });
+  web.ev(`S.ready = true; S.loggedOut = false; S.pid = "a"; S.party = { code: "ABCDE", name: "T", ownerId: "a", customTasks: [], punishmentPool: [], mode: "personal" }; S.members = ${JSON.stringify(members)}; S.modal = null; S.tab = "you"; S.youPage = "settings"; render()`);
+  assert(!web.html.includes("toggle-lock"), "a browser has no app lock");
+});
+check("in the tutorial the heart can be tapped and the avatar colour can be changed", async () => {
+  c.storage.clear();
+  setup([["a", 5, "2026-W44"]]);
+  ev(`S.ready = true; S.loggedOut = false; S.modal = null; S.tut = { i: 1, kind: "create", fresh: true, dir: 1 }; render()`);
+  assert(c.html.includes('data-act="tut-heart"') && c.html.includes("Try it"), "heart offered");
+  await c.click("tut-heart");
+  eq(ev(`S.tut.liked`), true);
+  assert(c.html.includes('aria-pressed="true"'), "heart shows as tapped");
+  ev(`S.tut.i = 5; S.backend = { ...S.backend, saveMember: async () => {} }; render()`);
+  assert(c.html.includes('data-act="tut-color"'), "colour choices");
+  await c.click("tut-color", { i: "3" });
+  eq(ev(`S.members.a.avatarColor`), 3);
   ev(`S.tut = null`);
 });
 

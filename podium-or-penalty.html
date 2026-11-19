@@ -799,13 +799,16 @@
   @supports (height: 100dvh) { body, .app-shell, .gate { min-height: 100dvh; } }
   /* ---- intro tutorial: full screen, one idea at a time, a picture for each ---- */
   .tut { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; background: var(--bg); padding: max(14px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)); overflow: hidden; }
-  .tut::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 45% at 50% 0%, color-mix(in srgb, var(--go) 16%, transparent), transparent 70%); }
+  .tut { --tint: var(--go); }
+  .tut[data-k="board"] { --tint: var(--gold); } .tut[data-k="penalty"] { --tint: var(--hot); } .tut[data-k="social"], .tut[data-k="post"] { --tint: var(--blue); } .tut[data-k="me"] { --tint: var(--violet); }
+  .tut::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 45% at 50% 0%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 70%); transition: background 0.5s; }
   .tut > * { position: relative; width: 100%; max-width: 460px; margin: 0 auto; }
   .tut-top { display: flex; align-items: center; gap: 14px; padding: 6px 20px; }
   .tut-prog { flex: 1; display: flex; gap: 5px; }
-  .tut-prog i { flex: 1; height: 4px; border-radius: 4px; background: var(--line-2); transition: background 0.3s; }
-  .tut-prog i.done { background: var(--go); }
-  .tut-prog i.now { background: linear-gradient(90deg, var(--go) 50%, var(--line-2) 50%); }
+  .tut-prog button { flex: 1; height: 18px; padding: 7px 0; border: none; background: none; background-clip: content-box; position: relative; }
+  .tut-prog button::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 4px; background: var(--line-2); transition: background 0.3s; }
+  .tut-prog button.done::before { background: var(--go); }
+  .tut-prog button.now::before { background: linear-gradient(90deg, var(--go) 50%, var(--line-2) 50%); }
   .tut-skip { background: none; border: none; color: var(--dim); font-weight: 700; font-size: 0.9rem; padding: 8px 4px; }
   .tut-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 8px 24px; }
   .tut-art { display: flex; align-items: center; justify-content: center; min-height: 250px; position: relative; }
@@ -877,6 +880,32 @@
   .tut .ta-fab i { animation: taPulse 1.8s ease-out infinite; }
   .tut.enter .ta-ring { animation: taPop 0.5s 0.15s both; } .tut.enter .ta-acts .pop { animation: taPop 0.5s 0.6s both; }
   @media (max-height: 700px) { .tut-art { min-height: 200px; } .tut-copy h2 { font-size: 1.9rem; } .tut-stage { gap: 14px; } }
+  /* start / join choice */
+  .opt-cards.big { gap: 14px; }
+  .opt-cards.big .opt-card { padding: 20px 18px; border-radius: 18px; }
+  .opt-cards.big .opt-ic { width: 54px; height: 54px; border-radius: 16px; background: var(--go); color: var(--go-ink); }
+  .opt-cards.big .opt-ic svg { width: 28px; height: 28px; stroke-width: 2.2; }
+  .opt-cards.big .opt-tx b { font-size: 1.15rem; display: block; } .opt-cards.big .opt-tx small { font-size: 0.9rem; color: var(--dim); }
+  .onb-head { display: flex; align-items: flex-start; gap: 12px; margin: 6px 0 20px; }
+  .onb-head h1 { font-size: 2.4rem; line-height: 0.98; margin-bottom: 6px; } .onb-head p { color: var(--dim); }
+  .onb-back { width: 42px; height: 42px; flex: none; border-radius: 13px; background: var(--raised); border: 1px solid var(--line-2); display: grid; place-items: center; margin-top: 2px; }
+  .onb-back .i { width: 20px; height: 20px; }
+  .entry-form { display: grid; gap: 12px; }
+  /* app lock */
+  .lockscreen { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: var(--bg); padding: 24px; }
+  .lock-in { display: grid; justify-items: center; gap: 12px; text-align: center; max-width: 320px; }
+  .lock-in h2 { font-size: 2rem; margin-top: 10px; } .lock-in p { color: var(--dim); margin-bottom: 8px; } .lock-in .btn { min-width: 200px; min-height: 52px; border-radius: 16px; }
+  /* tutorial extras */
+  .ta-like { display: inline-flex; align-items: center; gap: 5px; background: none; border: none; padding: 6px 8px; margin: -6px -8px; border-radius: 10px; color: var(--dim); font-weight: 700; font-size: 0.86rem; }
+  .ta-like .i { width: 20px; height: 20px; transition: transform 0.2s; } .ta-like.on { color: var(--hot); } .ta-like.on .i { fill: var(--hot); transform: scale(1.2); }
+  .ta-hint { margin-left: auto; font-style: normal; font-size: 0.74rem; color: var(--go); font-weight: 800; }
+  .ta-me { display: grid; justify-items: center; gap: 14px; } .ta-me b { font-size: 1.3rem; font-style: italic; font-weight: 900; }
+  .ta-me-av { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22); }
+  .ta-sw { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 280px; }
+  .ta-sw .swatch { width: 34px; height: 34px; }
+  .tut-confetti { position: absolute; left: 50%; top: 32%; width: 0; height: 0; pointer-events: none; z-index: 5; }
+  .tut-confetti i { position: absolute; width: 9px; height: 14px; border-radius: 2px; background: var(--c); transform: rotate(var(--r)); opacity: 0; animation: taConf 1.5s var(--d) ease-out both; }
+  @keyframes taConf { 0% { opacity: 1; transform: translate(0, 0) rotate(var(--r)); } 100% { opacity: 0; transform: translate(var(--x), 260px) rotate(calc(var(--r) + 540deg)); } }
   @media (prefers-reduced-motion: reduce) { .tut *, .tut *::before { animation: none !important; transition: none !important; } }
 
   /* ---- the signed-out screen: a logo, a form, nothing else ---- */
@@ -1474,6 +1503,39 @@ if (NATIVE) {
       try { const u = new URL(ev.url); const j = u.searchParams.get("join"); if (j) { location.href = u.origin === location.origin ? u.pathname + u.search : "/?join=" + encodeURIComponent(j); } } catch {}
     });
   } catch {}
+}
+
+/* ============================ app lock (Face ID, Touch ID or the iPhone passcode) ============================
+   Optional, iPhone app only. When it's on, opening the app, or coming back to it after a while, asks the phone to confirm it's you. */
+const lockOn = () => { try { return localStorage.getItem("rcpt:lock") === "1"; } catch { return false; } };
+async function lockCheck() {
+  if (!NATIVE) return false;
+  try { const b = plugin("BiometricAuthNative"); const r = b && (await b.checkBiometry()); S.lockAvail = !!(r && (r.isAvailable || r.deviceIsSecure)); }
+  catch { S.lockAvail = false; }
+  if (S.party && !S.modal) renderSoon();
+  return S.lockAvail;
+}
+async function lockAsk() {
+  const b = plugin("BiometricAuthNative"); if (!b) throw new Error("no plugin");
+  await b.internalAuthenticate({ reason: "Unlock Receipts", allowDeviceCredential: true, cancelTitle: "Cancel" });
+}
+async function unlock() {
+  if (S.lockBusy) return; S.lockBusy = true;
+  try { await lockAsk(); S.locked = false; haptic("ok"); dx("lock", { a: "ok" }); }
+  catch (e) { dx("lock", { a: "fail", c: dxClean(e && e.code, 40) }); }
+  S.lockBusy = false; render();
+}
+function maybeLock() { if (NATIVE && lockOn() && S.pid && !S.loggedOut && S.party) { S.locked = true; render(); unlock(); } }
+function lockHtml() {
+  return `<div class="lockscreen" role="dialog" aria-modal="true" aria-label="Receipts is locked"><div class="lock-in"><div class="ta-logo">${LOGO}</div><h2>Receipts is locked</h2><p>Use Face ID or your passcode to open it.</p><button class="btn" data-act="unlock">Unlock</button></div></div>`;
+}
+let _hiddenAt = 0, _lockChecked = false;
+if (NATIVE) {
+  lockCheck();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { _hiddenAt = Date.now(); if (lockOn() && S.party) { S.locked = true; } }
+    else if (S.locked && lockOn()) { render(); unlock(); }
+  });
 }
 
 /* Invite links: https://<site>/?join=ABCDE. The code is remembered (it has to survive the sign-in),
@@ -2906,7 +2968,7 @@ function rememberAccount(id, m) {
   saveAccounts(list);
 }
 function logout() {
-  demoLiveStop();
+  demoLiveStop(); S.locked = false;
   if (HOSTED && _fb) { S.modal = null; dx("logout"); dxFlushThen(() => Promise.resolve(_fb.auth.signOut()).finally(clearCacheAndReload)); return; }
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
@@ -3188,6 +3250,7 @@ function render() {
   if (!S.ready || S.switchingParty) return renderSplash();
   if (S.loggedOut) return HOSTED ? renderHostedLogin() : renderLogin();
   if (!S.party || !S.members[S.pid]) return renderOnboard();
+  if (!_lockChecked) { _lockChecked = true; if (NATIVE && lockOn()) { S.locked = true; setTimeout(unlock, 50); } }
   _memo = {}; _runCache = null;
   const drafts = [...document.querySelectorAll(".comment-input")].filter((i) => i.value).map((i) => [i.dataset.id, i.value]);
   const ae = document.activeElement;
@@ -3491,18 +3554,31 @@ function renderOnboardScreen() {
       <button data-act="onb-mode" data-mode="create" aria-current="${mode === "create"}">Start a party</button>
       <button data-act="onb-mode" data-mode="join" aria-current="${mode === "join"}">Join a party</button>
     </div>`;
+  const back = HOSTED && !S.invite ? `<button class="onb-back" data-act="onb-mode" data-mode="choose" aria-label="Back">${ico("back")}</button>` : "";
+  const head = (t, sub) => `<div class="onb-head">${back}<div><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ""}</div></div>`;
+  if (S.onbMode === "choose") {
+    app.innerHTML = `<div class="gate entry choose${gateAnim("choose")}">
+      <div class="entry-top">${brandBlock(true)}<h1>Let's get<br><span>started.</span></h1><p>Start a party for your friends, or join one with a code.</p></div>
+      <div class="opt-cards big">
+        <button class="opt-card" data-act="onb-mode" data-mode="create"><span class="opt-ic">${ico("plus")}</span><span class="opt-tx"><b>Start a party</b><small>Set one up in under a minute</small></span>${ico("chevRight", "chev")}</button>
+        <button class="opt-card" data-act="onb-mode" data-mode="join"><span class="opt-ic">${ico("users")}</span><span class="opt-tx"><b>Join with a code</b><small>Got an invite code from a friend?</small></span>${ico("chevRight", "chev")}</button>
+      </div>
+      <p class="entry-legal">${HOSTED ? `<button class="link" data-act="open-logout">Log out</button>` : ""}</p>
+    </div>`;
+    return;
+  }
   if (S.onbMode === "join") {
     const inv = S.invite;
     app.innerHTML = `
     <div class="gate${gateAnim("join")}">
-      ${inv ? `<div class="hero compact">${brandBlock(true)}<h1>You're invited</h1><p>Join ${esc(inv.name)}. Choose a name to get started.</p></div>${inviteBanner(inv.name, true)}` : `${heroBlock()}${sampleBoard()}${toggle("join")}`}
+      ${inv ? `<div class="hero compact">${brandBlock(true)}<h1>You're invited</h1><p>Join ${esc(inv.name)}. Choose a name to get started.</p></div>${inviteBanner(inv.name, true)}` : HOSTED ? head("Join a party", "Enter the code your friend sent you.") : `${heroBlock()}${sampleBoard()}${toggle("join")}`}
       <div class="card">
         <label class="field"><span class="lbl">Invite code</span><input type="text" id="f-code" maxlength="5" placeholder="5 letters" class="code-in" autocapitalize="characters" value="${esc(S.joinCode || "")}" /></label>
         <label class="field"><span class="lbl">Your name</span><input type="text" id="f-name" maxlength="24" value="${esc(pref)}" placeholder="First name or handle" /></label>
         ${avatarPickerBlock()}
         <button class="btn wide" data-act="do-join">Join the party</button>
       </div>
-      ${howItWorksBlock()}
+      ${HOSTED ? "" : howItWorksBlock()}
       ${loginLink()}
     </div>`;
     return;
@@ -3514,10 +3590,10 @@ function renderOnboardScreen() {
     : createStepReview();
   app.innerHTML = `
   <div class="gate${gateAnim("create|" + step)}">
-    ${step === "basics" ? heroBlock() + sampleBoard() : `<div class="hero compact">${brandBlock(false)}</div>`}
-    ${step === "basics" ? toggle("create") : ""}
+    ${step === "basics" ? (HOSTED ? head("Start a party", "Name it and choose how you'll show up.") : heroBlock() + sampleBoard()) : `<div class="hero compact">${brandBlock(false)}</div>`}
+    ${step === "basics" && !HOSTED ? toggle("create") : ""}
     ${inner}
-    ${step === "basics" ? howItWorksBlock() + loginLink() : ""}
+    ${step === "basics" && !HOSTED ? howItWorksBlock() + loginLink() : ""}
   </div>`;
 }
 
@@ -3629,7 +3705,8 @@ function renderApp() {
     </div>
     ${S.modal ? renderModal() : ""}
     ${S.lightbox ? renderLightbox() : ""}
-    ${S.tut ? tutHtml() : ""}`;
+    ${S.tut ? tutHtml() : ""}
+    ${S.locked ? lockHtml() : ""}`;
 }
 function renderTab() {
   if (S.profileId && S.members[S.profileId]) return viewProfile(S.profileId, false);
@@ -3705,15 +3782,16 @@ function blockedSheet() {
 /* ============================ intro tutorial ============================
    A full-screen, swipeable walkthrough with a picture for each idea. Shown once when you create or join a party;
    replay it from Settings. Next / Back / Skip, swipe, or arrow keys. */
-const TUT_SLIDES = ["hello", "post", "board", "penalty", "social", "end"];
+const TUT_SLIDES = ["hello", "post", "board", "penalty", "social", "me", "end"];
 function tutKind() { return S.party && S.party.ownerId === S.pid && memberCount() <= 1 ? "create" : "join"; }
 function tutText(k) {
-  const kind = S.tut.kind, name = S.party ? S.party.name : "your party";
+  const kind = S.tut.kind, name = S.party ? S.party.name : "your party", first = firstName((S.members[S.pid] || {}).name || "");
   return {
-    hello: kind === "create" ? ["Your party is ready", `${name} is set up. Here's how Receipts works. It takes about a minute.`] : [`You're in ${name}`, "Here's how Receipts works. It takes about a minute."],
+    hello: kind === "create" ? [first ? `Welcome, ${first}` : "Your party is ready", `${name} is set up. Here's how Receipts works. It takes about a minute.`] : [first ? `Welcome, ${first}` : `You're in ${name}`, `You're in ${name}. Here's how Receipts works. It takes about a minute.`],
     post: ["Post what you get done", "Pick a task, add a photo or short video as proof, and post it. The points are added right away."],
     board: ["Climb the standings", "Points add up on a weekly leaderboard. It resets every Monday, so everyone starts fresh."],
     penalty: ["Last place does a penalty", "At the end of the week, whoever is last does a penalty the group picked. Everyone suggests ideas and votes."],
+    me: ["Make it yours", "Pick a color for your avatar. You can add a photo any time from your profile."],
     social: ["React and keep up", "Heart and comment on posts. The bell tells you when someone reacts to yours or a vote needs you."],
     end: kind === "create" ? ["Bring your friends", "A party is better with a few people. Share the code or send an invite link."] : ["You're all set", "Post your first task to get on the board."],
   }[k];
@@ -3723,7 +3801,7 @@ function tutArt(k) {
   if (k === "hello") return `<div class="ta-hello"><div class="ta-logo">${LOGO}</div><div class="ta-chips"><span>Tasks</span><span>Proof</span><span>Points</span><span>Penalties</span></div></div>`;
   if (k === "post") return `<div class="ta-post"><div class="ta-head">${taAv("a1", "M")}<div><b>Maya</b><small>Just now</small></div><span class="ta-pts">+12</span></div>
       <div class="ta-photo">${ico("camera")}<span>Chapter 4 done</span></div>
-      <div class="ta-acts"><span class="pop">${ico("heart")} 3</span><span>${ico("comment")} 1</span></div></div>
+      <div class="ta-acts"><button class="ta-like${S.tut.liked ? " on" : ""}" data-act="tut-heart" aria-pressed="${!!S.tut.liked}" aria-label="Try it: tap the heart">${ico("heart")} ${3 + (S.tut.liked ? 1 : 0)}</button><span>${ico("comment")} 1</span><em class="ta-hint">${S.tut.liked ? "Nice. That is all it takes." : "Try it: tap the heart"}</em></div></div>
       <div class="ta-fab">${ico("plus")}<i></i></div>`;
   if (k === "board") return `<div class="ta-board"><div class="ta-bt"><span>This week</span><span class="ta-clock">${ico("clock")} Resets Monday</span></div>
       ${[["a1", "M", "Maya", 92, "1"], ["a2", "P", "Priya", 70, "2"], ["a3", "Y", "You", 48, "3"], ["a4", "T", "Theo", 10, "4"]].map(([c, ch, n, w, r], i) => `<div class="ta-row${r === "4" ? " last" : ""}" style="--d:${i * 0.12}s"><b class="ta-rk">${r}</b>${taAv(c, ch)}<span class="ta-n">${n}</span><span class="ta-bar"><i style="--w:${w}%"></i></span>${r === "4" ? "<em>Last</em>" : ""}</div>`).join("")}</div>`;
@@ -3733,22 +3811,25 @@ function tutArt(k) {
       <div class="ta-note" style="--d:.1s">${taAv("a2", "P")}<span><b>Priya</b> reacted to your post</span>${ico("heart")}</div>
       <div class="ta-note" style="--d:.25s">${taAv("a1", "M")}<span><b>Maya</b> commented: nice work</span>${ico("comment")}</div>
       <div class="ta-note need" style="--d:.4s"><span class="ta-gv">${ico("gavel")}</span><span>A penalty vote needs you</span></div></div>`;
+  if (k === "me") { const m = S.members[S.pid] || {}; const ci = Number.isFinite(m.avatarColor) ? m.avatarColor : 0; return `<div class="ta-me"><div class="ta-me-av">${av(m, 108)}</div><b>${esc(m.name || "You")}</b><div class="ta-sw">${AV_COLORS.slice(0, 8).map((c, i) => `<button class="swatch${ci === i ? " on" : ""}" style="--sw:${c}" data-act="tut-color" data-i="${i}" aria-label="Color ${i + 1}"></button>`).join("")}</div></div>`; }
   const create = S.tut.kind === "create";
   return create ? `<div class="ta-invite"><div class="ta-code"><small>Party code</small><b>${esc(S.party.code)}</b></div><div class="ta-faces">${taAv("a1", "M")}${taAv("a2", "P")}${taAv("a3", "Y")}${taAv("a4", "T")}<i class="ta-more">+</i></div></div>`
     : `<div class="ta-done"><div class="ta-ring">${ico("check")}</div></div>`;
 }
+const TUT_CONFETTI = [[-120, 0.0, "#ffc445"], [-90, 0.1, "#3ddc64"], [-60, 0.05, "#4a9bff"], [-30, 0.15, "#ff5464"], [0, 0.0, "#a98bff"], [30, 0.12, "#ffc445"], [60, 0.04, "#3ddc64"], [90, 0.18, "#4a9bff"], [120, 0.08, "#ff5464"], [-105, 0.22, "#a98bff"], [-45, 0.26, "#3ddc64"], [15, 0.3, "#ffc445"], [75, 0.24, "#4a9bff"], [105, 0.32, "#ff5464"]];
+const tutConfetti = () => `<div class="tut-confetti" aria-hidden="true">${TUT_CONFETTI.map(([x, d, c], i) => `<i style="--x:${x}px;--d:${d}s;--c:${c};--r:${(i * 47) % 360}deg"></i>`).join("")}</div>`;
 function tutHtml() {
   if (!S.tut) return "";
   const i = S.tut.i, n = TUT_SLIDES.length, k = TUT_SLIDES[i], last = i === n - 1, [t, b] = tutText(k), create = S.tut.kind === "create";
-  const segs = TUT_SLIDES.map((_, j) => `<i class="${j < i || last ? "done" : j === i ? "now" : ""}"></i>`).join("");
+  const segs = TUT_SLIDES.map((_, j) => `<button class="${j < i || last ? "done" : j === i ? "now" : ""}" data-act="tut-to" data-i="${j}" aria-label="Go to step ${j + 1}"></button>`).join("");
   const foot = last
     ? `<button class="btn tut-main" data-act="${create && HOSTED ? "tut-invite" : "tut-post"}">${create && HOSTED ? "Invite friends" : "Post a task"}</button><button class="tut-alt" data-act="tut-done">${create ? "Skip for now" : "Look around first"}</button>`
     : `<div class="tut-nav">${i > 0 ? `<button class="tut-back" data-act="tut-back" aria-label="Back">${ico("back")}</button>` : `<span></span>`}<button class="btn tut-main" data-act="tut-next">${i === 0 ? "Show me" : "Next"}</button></div>`;
   return `<div class="tut${S.tut.fresh ? " enter" : ""}" data-dir="${S.tut.dir || 1}" data-k="${k}" role="dialog" aria-modal="true" aria-label="How Receipts works, step ${i + 1} of ${n}">
     <div class="tut-top"><div class="tut-prog" aria-hidden="true">${segs}</div>${last ? "" : `<button class="tut-skip" data-act="tut-skip">Skip</button>`}</div>
-    <div class="tut-stage"><div class="tut-art" aria-hidden="true">${tutArt(k)}</div>
+    <div class="tut-stage"><div class="tut-art">${tutArt(k)}</div>
       <div class="tut-copy"><h2>${esc(t)}</h2><p>${esc(b)}</p></div></div>
-    <div class="tut-foot">${foot}</div></div>`;
+    <div class="tut-foot">${foot}</div>${last && S.tut.fresh ? tutConfetti() : ""}</div>`;
 }
 const tutSeen = (code) => hasSeenWelcome(code);
 /* open without redrawing (Home calls this while it is being drawn) */
@@ -3756,6 +3837,7 @@ function tutOpen() { if (!S.party) return; markWelcomeSeen(S.party.code); S.moda
 function tutGo(i, dir) {
   if (!S.tut) return;
   S.tut = { ...S.tut, i: Math.max(0, Math.min(TUT_SLIDES.length - 1, i)), fresh: true, dir: dir || 1 };
+  if (S.tut.i === TUT_SLIDES.length - 1) haptic("ok");
   dx("tour", { a: "step", i: S.tut.i });
   render();
 }
@@ -4865,6 +4947,7 @@ function viewYouSettings() {
     <div class="set-sec">Preferences</div>
     <div class="set-list">
       <div class="set-row"><span>Autoplay videos<small>Play videos silently as you scroll</small></span>${sw("autoplay", P.autoplay, "Autoplay videos")}</div>
+      ${NATIVE && S.lockAvail ? `<div class="set-row"><span>App lock<small>Face ID, Touch ID or your passcode to open Receipts</small></span><button class="sw" role="switch" aria-checked="${lockOn()}" aria-label="App lock" data-act="toggle-lock"></button></div>` : ""}
     </div>
     <div class="set-sec">Party</div>
     <div class="set-list">
@@ -5207,8 +5290,11 @@ async function onClick(e) {
     S.onbStep = "theme"; renderOnboard(); return;
   }
   if (a === "tut-start") { if (!S.party) return; S.modal = null; S.tut = { i: 0, kind: tutKind(), fresh: true, dir: 1 }; dx("tour", { a: "replay" }); render(); return; }
-  if (a === "tut-next") { if (S.tut) tutGo(S.tut.i + 1, 1); return; }
-  if (a === "tut-back") { if (S.tut) tutGo(S.tut.i - 1, -1); return; }
+  if (a === "tut-next") { if (S.tut) { haptic("light"); tutGo(S.tut.i + 1, 1); } return; }
+  if (a === "tut-back") { if (S.tut) { haptic("light"); tutGo(S.tut.i - 1, -1); } return; }
+  if (a === "tut-to") { if (S.tut && +d.i !== S.tut.i) { haptic("light"); tutGo(+d.i, +d.i > S.tut.i ? 1 : -1); } return; }
+  if (a === "tut-heart") { if (S.tut) { S.tut.liked = !S.tut.liked; haptic(S.tut.liked ? "ok" : "light"); render(); } return; }
+  if (a === "tut-color") { if (S.tut && S.members[S.pid]) { haptic("light"); saveMyProfile({ avatarColor: +d.i }); } return; }
   if (a === "tut-skip") { tutEnd("skip"); return; }
   if (a === "tut-done") { tutEnd("done"); return; }
   if (a === "tut-invite") { tutEnd("done"); shareInvite(); return; }
@@ -5524,6 +5610,12 @@ async function onClick(e) {
   if (a === "confirm-del-party") { await deletePartyByCode(d.code); return; }
   if (a === "open-delete-account") { S.modal = { type: "delete-account" }; render(); return; }
   if (a === "confirm-delete-account") { await deleteAccount(); return; }
+  if (a === "unlock") { unlock(); return; }
+  if (a === "toggle-lock") {
+    if (lockOn()) { try { localStorage.setItem("rcpt:lock", "0"); } catch {} dx("lock", { a: "off" }); }
+    else { try { await lockAsk(); localStorage.setItem("rcpt:lock", "1"); dx("lock", { a: "on" }); toast("App lock is on"); } catch { toast("Couldn't turn on the app lock"); } }
+    render(); return;
+  }
   if (a === "open-logout") { S.modal = { type: "logout" }; render(); return; }
   if (a === "confirm-logout") { logout(); return; }
   if (a === "goto-login") { localStorage.setItem("rcpt:session", "out"); S.loggedOut = true; render(); return; }
@@ -6180,7 +6272,7 @@ async function onAuth(user) {
     if (!party && !failed) forgetParty(code); // only forget a party that is truly gone, never one we just couldn't reach
   }
   resetActiveParty(); S.party = null; S.members = {};
-  S.onbMode = "create"; S.onbStep = "basics"; render();
+  S.onbMode = "choose"; S.onbStep = "basics"; render();
 }
 const AUTH_MSG = {
   "auth/invalid-email": "That email address doesn't look right.",
@@ -6211,10 +6303,12 @@ function renderHostedLogin() {
     ${inAppNotice()}
     <div class="entry-card">
       <div class="seg entry-seg" role="tablist">${[["signin", "Log in"], ["signup", "Create account"]].map(([v, l]) => `<button role="tab" data-act="fb-mode" data-v="${v}" aria-current="${f.mode === v}">${l}</button>`).join("")}</div>
-      <label class="field"><span class="lbl">Email</span><input type="email" id="fb-email" autocomplete="email" value="${esc(f.email)}" placeholder="you@example.com" /></label>
-      <label class="field"><span class="lbl">Password</span><input type="password" id="fb-pass" autocomplete="${up ? "new-password" : "current-password"}" placeholder="${up ? "At least 8 characters" : "Your password"}" /></label>
-      ${f.error ? `<p class="hint" style="color:var(--hot);margin:0">${esc(f.error)}</p>` : ""}
-      <button class="btn wide" data-act="fb-email-submit" ${f.busy ? "disabled" : ""}>${f.busy ? "Please wait…" : up ? "Create account" : "Log in"}</button>
+      <form id="fb-form" class="entry-form" novalidate>
+        <label class="field"><span class="lbl">Email</span><input type="email" id="fb-email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(f.email)}" placeholder="you@example.com" /></label>
+        <label class="field"><span class="lbl">Password</span><input type="password" id="fb-pass" name="password" autocomplete="${up ? "new-password" : "current-password"}" enterkeyhint="go" placeholder="${up ? "At least 8 characters" : "Your password"}" /></label>
+        ${f.error ? `<p class="hint" style="color:var(--hot);margin:0">${esc(f.error)}</p>` : ""}
+        <button type="submit" class="btn wide" data-act="fb-email-submit" ${f.busy ? "disabled" : ""}>${f.busy ? "Please wait…" : up ? "Create account" : "Log in"}</button>
+      </form>
       ${up ? "" : `<p class="entry-link"><button class="link" data-act="fb-reset">Forgot password?</button></p>`}
       ${NATIVE ? "" : `<div class="or-line"><span>or</span></div>
       <button class="btn wide gbtn" data-act="fb-google" ${f.busy ? "disabled" : ""}>
@@ -6224,6 +6318,8 @@ function renderHostedLogin() {
     <p class="entry-legal">${up ? `By creating an account you agree to the <a href="privacy.html#terms" target="_blank" rel="noopener">house rules</a>: nothing abusive, hateful or sexual.<br>` : ""}<a href="privacy.html" target="_blank" rel="noopener">Privacy and house rules</a></p>
   </div>`;
 }
+/* pressing Return in the form taps the submit button (which our handler already deals with), so the page itself never navigates */
+document.addEventListener("submit", (e) => e.preventDefault());
 async function fbSubmitEmail() {
   const f = S.authForm, email = ($("#fb-email").value || "").trim(), pass = $("#fb-pass").value || "";
   f.email = email; f.error = ""; f.busy = true; renderHostedLogin();

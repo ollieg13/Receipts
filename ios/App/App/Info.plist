@@ -26,6 +26,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Receipts uses Face ID to keep your account private if you turn on App lock.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Receipts uses the camera to take photo and video proof for your tasks, and your profile picture.</string>
 	<key>NSMicrophoneUsageDescription</key>

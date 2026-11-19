@@ -300,7 +300,7 @@ await check("an invite link for a party that no longer exists is dropped with a 
   fay.ev(`localStorage.setItem("rcpt:invite", "ZZZZZ")`);
   await fay.ev(`onAuth({ uid: "fay", email: "fay@example.test", displayName: "" })`);
   assert(/doesn't match a party/i.test(fay.lastToast()), "toast was: " + fay.lastToast());
-  assert(fay.S.onbMode === "create" && !fay.S.party, "should land on the start screen");
+  assert(fay.S.onbMode === "choose" && !fay.S.party, "should land on the start screen");
 });
 await check("opening the app again on a new device finds the parties you belong to", async () => {
   const ada2 = createClient({ uid: "ada", fs: env.authenticatedContext("ada").firestore() });
