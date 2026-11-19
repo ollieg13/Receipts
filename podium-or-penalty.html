@@ -797,22 +797,100 @@
   html.kb .main { padding-bottom: 24px; }
   .sheet-card { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   @supports (height: 100dvh) { body, .app-shell, .gate { min-height: 100dvh; } }
-  /* ---- guided tour: a dimmed screen, one lit-up control, and a card with an arrow pointing at it ---- */
-  .tour { position: fixed; inset: 0; z-index: 120; }
-  .tour::before { content: ""; position: absolute; inset: 0; background: transparent; }
-  .tour-spot { position: fixed; z-index: 1; pointer-events: none; box-shadow: 0 0 0 9999px rgba(3, 6, 10, 0.72), 0 0 0 2px var(--go); transition: left 0.22s ease, top 0.22s ease, width 0.22s ease, height 0.22s ease; }
-  .tour-card { position: fixed; z-index: 2; width: min(340px, calc(100vw - 32px)); background: var(--surface); color: var(--ink); border: 1px solid var(--line-2); border-radius: 16px; padding: 16px 16px 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); }
-  .tour-card.mid { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
-  .tour:has(.tour-card.mid)::before { background: rgba(3, 6, 10, 0.72); }
-  .tour-arrow { position: absolute; width: 14px; height: 14px; background: var(--surface); border-left: 1px solid var(--line-2); border-top: 1px solid var(--line-2); transform: rotate(45deg); }
-  .tour-step { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
-  .tour-card h3 { font-size: 1.25rem; margin-bottom: 6px; }
-  .tour-card p { font-size: 0.92rem; line-height: 1.45; color: var(--dim); }
-  .tour-dots { display: flex; gap: 5px; margin: 12px 0; }
-  .tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
-  .tour-dots i.on { background: var(--go); width: 16px; border-radius: 3px; }
-  .tour-btns { display: flex; align-items: center; gap: 8px; }
-  @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+  /* ---- intro tutorial: full screen, one idea at a time, a picture for each ---- */
+  .tut { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; background: var(--bg); padding: max(14px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)); overflow: hidden; }
+  .tut::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 45% at 50% 0%, color-mix(in srgb, var(--go) 16%, transparent), transparent 70%); }
+  .tut > * { position: relative; width: 100%; max-width: 460px; margin: 0 auto; }
+  .tut-top { display: flex; align-items: center; gap: 14px; padding: 6px 20px; }
+  .tut-prog { flex: 1; display: flex; gap: 5px; }
+  .tut-prog i { flex: 1; height: 4px; border-radius: 4px; background: var(--line-2); transition: background 0.3s; }
+  .tut-prog i.done { background: var(--go); }
+  .tut-prog i.now { background: linear-gradient(90deg, var(--go) 50%, var(--line-2) 50%); }
+  .tut-skip { background: none; border: none; color: var(--dim); font-weight: 700; font-size: 0.9rem; padding: 8px 4px; }
+  .tut-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 8px 24px; }
+  .tut-art { display: flex; align-items: center; justify-content: center; min-height: 250px; position: relative; }
+  .tut-copy h2 { font-size: 2.3rem; line-height: 0.98; margin-bottom: 12px; }
+  .tut-copy p { color: var(--dim); font-size: 1.04rem; line-height: 1.5; max-width: 34ch; }
+  .tut-foot { padding: 0 20px; display: grid; gap: 6px; }
+  .tut-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .tut-back { width: 54px; height: 54px; flex: none; border-radius: 16px; background: var(--raised); border: 1px solid var(--line-2); display: grid; place-items: center; color: var(--ink); }
+  .tut-back .i { width: 22px; height: 22px; }
+  .tut-main { flex: 1; min-height: 54px; font-size: 1rem; border-radius: 16px; }
+  .tut-foot > .tut-main { width: 100%; }
+  .tut-alt { background: none; border: none; color: var(--dim); font-weight: 700; padding: 12px; font-size: 0.95rem; }
+  /* the pictures */
+  .ta-av { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-style: normal; font-weight: 800; font-size: 0.8rem; color: #fff; flex: none; }
+  .ta-av.a1 { background: #e0763a; } .ta-av.a2 { background: #6b7cff; } .ta-av.a3 { background: #1fa65a; } .ta-av.a4 { background: #c24a8b; }
+  .ta-hello { display: grid; justify-items: center; gap: 22px; }
+  .ta-logo { width: 112px; height: 112px; border-radius: 30px; display: grid; place-items: center; background: var(--go); color: var(--go-ink); box-shadow: 0 16px 40px color-mix(in srgb, var(--go) 35%, transparent); }
+  .ta-logo .logo { width: 62px; height: 62px; fill: currentColor; stroke: none; }
+  .ta-logo .logo .ln { stroke: var(--go); stroke-width: 1.6; fill: none; }
+  .ta-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .ta-chips span { padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line-2); font-weight: 800; font-size: 0.82rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  .ta-post { width: 100%; max-width: 300px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 18px; overflow: hidden; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22); }
+  .ta-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+  .ta-head b { display: block; font-size: 0.92rem; } .ta-head small { color: var(--faint); font-size: 0.74rem; }
+  .ta-pts { margin-left: auto; font-weight: 900; font-style: italic; color: var(--go); font-size: 1.15rem; }
+  .ta-photo { height: 120px; display: grid; place-items: center; align-content: center; gap: 6px; background: linear-gradient(135deg, #2c7a47, #59b078); color: #fff; }
+  .ta-photo .i { width: 34px; height: 34px; } .ta-photo span { font-weight: 700; font-size: 0.82rem; }
+  .ta-acts { display: flex; gap: 16px; padding: 11px 14px; color: var(--dim); font-weight: 700; font-size: 0.86rem; }
+  .ta-acts span { display: inline-flex; align-items: center; gap: 5px; } .ta-acts .i { width: 18px; height: 18px; } .ta-acts .pop .i { color: var(--hot); }
+  .ta-fab { position: absolute; right: 8%; bottom: 0; width: 58px; height: 58px; border-radius: 50%; background: var(--go); color: var(--go-ink); display: grid; place-items: center; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3); }
+  .ta-fab .i { width: 28px; height: 28px; } .ta-fab i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--go); }
+  .ta-board, .ta-vote, .ta-notes { width: 100%; max-width: 320px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 18px; padding: 14px; display: grid; gap: 10px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22); }
+  .ta-bt, .ta-vt { display: flex; align-items: center; justify-content: space-between; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+  .ta-vt { justify-content: flex-start; gap: 8px; } .ta-vt .i { width: 18px; height: 18px; color: var(--ink); }
+  .ta-clock { display: inline-flex; align-items: center; gap: 4px; } .ta-clock .i { width: 13px; height: 13px; }
+  .ta-row { display: grid; grid-template-columns: 16px 32px 52px 1fr auto; align-items: center; gap: 8px; font-weight: 700; font-size: 0.88rem; }
+  .ta-rk { font-style: italic; font-weight: 900; color: var(--faint); }
+  .ta-bar { height: 8px; border-radius: 6px; background: var(--raised-2); overflow: hidden; display: block; } .ta-bar i { display: block; height: 100%; width: var(--w); border-radius: 6px; background: var(--blue); }
+  .ta-row.last .ta-bar i { background: var(--hot); }
+  .ta-row em, .ta-opt em { font-style: normal; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: var(--hot); color: var(--hot-ink); }
+  .ta-opt { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); font-weight: 700; font-size: 0.88rem; }
+  .ta-opt .ta-bar { grid-column: 1; } .ta-opt b { grid-column: 2; grid-row: 1 / span 2; font-style: italic; font-weight: 900; font-size: 1.2rem; }
+  .ta-opt.win { border-color: var(--go); } .ta-opt.win .ta-bar i { background: var(--go); } .ta-opt em { margin-left: 8px; background: var(--go); color: var(--go-ink); vertical-align: 2px; }
+  .ta-notes { gap: 8px; }
+  .ta-bell { position: relative; justify-self: center; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); margin-bottom: 4px; } .ta-bell .i { width: 26px; height: 26px; }
+  .ta-bell i { position: absolute; top: 2px; right: 2px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--hot); color: var(--hot-ink); font-style: normal; font-weight: 800; font-size: 0.72rem; display: grid; place-items: center; }
+  .ta-note { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 12px; background: var(--raised); font-size: 0.86rem; } .ta-note > .i { width: 17px; height: 17px; margin-left: auto; color: var(--hot); flex: none; }
+  .ta-note span { min-width: 0; } .ta-note.need { border: 1px solid var(--hot); } .ta-gv { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--hot); color: var(--hot-ink); flex: none; } .ta-gv .i { width: 17px; height: 17px; }
+  .ta-invite { display: grid; justify-items: center; gap: 22px; }
+  .ta-code { text-align: center; background: var(--surface); border: 1px solid var(--line-2); border-radius: 20px; padding: 18px 30px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22); }
+  .ta-code small { display: block; color: var(--faint); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+  .ta-code b { font-family: var(--mono); font-size: 2.4rem; letter-spacing: 0.18em; }
+  .ta-faces { display: flex; } .ta-faces .ta-av { width: 44px; height: 44px; margin-left: -10px; border: 3px solid var(--bg); font-size: 1rem; } .ta-faces .ta-av:first-child { margin-left: 0; }
+  .ta-more { width: 44px; height: 44px; margin-left: -10px; border-radius: 50%; border: 3px solid var(--bg); background: var(--raised-2); display: grid; place-items: center; font-style: normal; font-weight: 800; }
+  .ta-done { display: grid; place-items: center; } .ta-ring { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; background: var(--go); color: var(--go-ink); } .ta-ring .i { width: 60px; height: 60px; stroke-width: 3; }
+  /* movement: only when a slide has just arrived, so a background refresh doesn't replay it */
+  @keyframes taIn { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 36px)); } }
+  @keyframes taUp { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes taBar { from { transform: scaleX(0); } }
+  @keyframes taFloat { 50% { transform: translateY(-5px); } }
+  @keyframes taPulse { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.5); opacity: 0; } }
+  @keyframes taPop { 0% { transform: scale(0.4); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  .tut[data-dir="-1"] { --dir: -1; }
+  .tut.enter .tut-art > * { animation: taIn 0.38s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .tut.enter .tut-copy { animation: taUp 0.4s 0.08s both; }
+  .tut.enter .ta-bar i { transform-origin: left; animation: taBar 0.7s calc(0.25s + var(--d, 0s)) cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .tut.enter .ta-row, .tut.enter .ta-opt, .tut.enter .ta-note { animation: taUp 0.4s calc(0.1s + var(--d, 0s)) both; }
+  .tut .ta-chips span:nth-child(odd) { animation: taFloat 3.2s ease-in-out infinite; } .tut .ta-chips span:nth-child(even) { animation: taFloat 3.2s 1.6s ease-in-out infinite; }
+  .tut .ta-fab i { animation: taPulse 1.8s ease-out infinite; }
+  .tut.enter .ta-ring { animation: taPop 0.5s 0.15s both; } .tut.enter .ta-acts .pop { animation: taPop 0.5s 0.6s both; }
+  @media (max-height: 700px) { .tut-art { min-height: 200px; } .tut-copy h2 { font-size: 1.9rem; } .tut-stage { gap: 14px; } }
+  @media (prefers-reduced-motion: reduce) { .tut *, .tut *::before { animation: none !important; transition: none !important; } }
+
+  /* ---- the signed-out screen: a logo, a form, nothing else ---- */
+  .gate.entry { display: flex; flex-direction: column; justify-content: center; gap: 22px; padding-top: max(28px, env(safe-area-inset-top)); padding-bottom: max(28px, env(safe-area-inset-bottom)); min-height: 100vh; min-height: 100dvh; }
+  .entry-top { text-align: center; display: grid; justify-items: center; gap: 10px; }
+  .entry-top h1 { font-weight: 900; font-stretch: 62%; font-size: 3.2rem; line-height: 0.94; margin: 12px 0 0; } .entry-top h1 span { color: var(--go); }
+  .entry-top p { color: var(--dim); font-size: 1rem; }
+  .entry-card { display: grid; gap: 12px; }
+  .entry-seg { display: grid; grid-template-columns: 1fr 1fr; }
+  .entry-card .field { margin: 0; }
+  .entry-card .btn.wide { min-height: 52px; font-size: 1rem; border-radius: 14px; }
+  .entry-link { text-align: center; }
+  .entry-legal { text-align: center; color: var(--faint); font-size: 0.74rem; line-height: 1.5; }
+  .entry-legal a { color: var(--dim); }
   @media (prefers-reduced-motion: reduce) {
     *, *::after, *::before { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; scroll-behavior: auto !important; }
   }
@@ -1435,7 +1513,7 @@ function setPref(k, v) { localStorage.setItem("rcpt:prefs", JSON.stringify({ ...
 const S = {
   backend: null, ready: false, pid: null, switchingParty: false, sampleAvailable: null,
   party: null, members: {}, log: [], flags: {}, punishments: {}, reactions: {}, seasons: {}, comments: {}, media: {},
-  tour: null, tab: "home", youPage: null, profileId: null, profTab: "posts", periodSel: THIS_WEEK, actFilter: "all", boardView: "board", feedSort: "latest", feedLimit: 20, logCat: "all",
+  tut: null, tab: "home", youPage: null, profileId: null, profTab: "posts", periodSel: THIS_WEEK, actFilter: "all", boardView: "board", feedSort: "latest", feedLimit: 20, logCat: "all",
   subs: [], anim: true, syncError: false,
   onbMode: "create",
   onbStep: "basics", onbPartyMode: "personal", onbDraft: { partyName: "", yourName: "", theme: "", taskCount: 15 },
@@ -3163,7 +3241,7 @@ function renderSplash() {
 }
 function postRender() {
   requestAnimationFrame(() => {
-    if (S.tour) tourPlace();
+    if (S.tut && S.tut.fresh) S.tut.fresh = false;
     document.querySelectorAll("[data-w]").forEach((i) => { i.style.width = i.dataset.w; });
     document.querySelectorAll("[data-h]").forEach((i) => { i.style.height = i.dataset.h; });
     if (S.anim) document.querySelectorAll("[data-count]").forEach((el) => countUp(el, +el.dataset.count));
@@ -3551,7 +3629,7 @@ function renderApp() {
     </div>
     ${S.modal ? renderModal() : ""}
     ${S.lightbox ? renderLightbox() : ""}
-    ${S.tour ? tourHtml() : ""}`;
+    ${S.tut ? tutHtml() : ""}`;
 }
 function renderTab() {
   if (S.profileId && S.members[S.profileId]) return viewProfile(S.profileId, false);
@@ -3624,96 +3702,78 @@ function blockedSheet() {
   return sheetWrap("Blocked people", ids.length ? `<div class="list">${ids.map((id) => `<div class="list-row"><div class="fx"><b>${esc(nameOf(id))}</b></div><button class="btn ghost sm" data-act="unblock" data-id="${esc(id)}">Unblock</button></div>`).join("")}</div>`
     : `<div class="empty-state"><b>Nobody is blocked</b><span>Blocked people's posts and comments are hidden from you only.</span></div>`);
 }
-/* ============================ guided tour ============================
-   Dim the screen, light up one real control at a time, and say what it does. Next, Back and Skip; Escape also skips.
-   Runs once after joining or creating a party, and again from Settings. */
-const TOUR_STEPS = [
-  { tab: "home", t: "Welcome to the party", b: "This is a one-minute tour of how everything works. You can skip it any time and replay it from Settings." },
-  { tab: "home", sel: ".feed-tabs", t: "The feed", b: "Everyone's posts show up here, newest first. Tap the heart to react and the speech bubble to comment. A post is a task someone finished, with a photo or video as proof." },
-  { tab: "home", sel: ".dock-plus", t: "Post a task", b: "Tap + to log something you got done. Pick a task, add a photo or short video as proof, and post it. The points are added right away." },
-  { tab: "standings", sel: '.dock-btn[data-tab="standings"]', t: "Standings", b: "The leaderboard for this week. It resets every Monday, so everyone starts fresh. Switch to all-time to see the full history." },
-  { tab: "vote", sel: '.dock-btn[data-tab="vote"]', t: "Penalty", b: "Whoever is in last place at the end of the week does a penalty. The group nominates ideas here and votes. If nobody has an idea, it can suggest some." },
-  { tab: "you", sel: '.dock-btn[data-tab="you"]', t: "Your profile", b: "Your photo, your stats and your posts. Settings is in here too, where you can change your picture, switch dark mode, or leave the party." },
-  { tab: "home", sel: '[data-act="open-activity"]', t: "Activity", b: "The bell shows when someone reacts to or comments on your post, and when a vote needs you." },
-  { tab: "home", sel: ".party-pill", t: "Your parties", b: "Tap the party name to switch between parties, join another one, or start a new one." },
-  { tab: "home", t: "That's it", b: "A party is more fun with more people. Invite your friends to join, or head to the feed and post your first task.", last: true },
-];
-const tourSeen = (code) => { try { return localStorage.getItem("rcpt:toured:" + code) === "1"; } catch { return true; } };
-const tourMark = (code) => { try { localStorage.setItem("rcpt:toured:" + code, "1"); } catch {} };
-function tourStep() { return S.tour ? TOUR_STEPS[Math.max(0, Math.min(TOUR_STEPS.length - 1, S.tour.i))] : null; }
-function tourHtml() {
-  const st = tourStep(); if (!st) return "";
-  const n = TOUR_STEPS.length, i = S.tour.i;
-  const css = S.tour.css && S.tour.css.i === i ? S.tour.css : null;
-  const dots = TOUR_STEPS.map((_, k) => `<i${k === i ? ' class="on"' : ""}></i>`).join("");
-  return `<div class="tour" id="tour" role="dialog" aria-modal="true" aria-label="Tour: ${esc(st.t)}">
-    <div class="tour-spot" id="tour-spot" style="${css ? css.spot : "display:none"}"></div>
-    <div class="tour-card${st.sel ? "" : " mid"}" id="tour-card" style="${css ? css.card : "visibility:hidden"}">
-      <span class="tour-arrow" id="tour-arrow" style="${css ? css.arrow : "display:none"}"></span>
-      <div class="tour-step">Step ${i + 1} of ${n}</div>
-      <h3>${esc(st.t)}</h3>
-      <p>${esc(st.b)}</p>
-      <div class="tour-dots" aria-hidden="true">${dots}</div>
-      <div class="tour-btns">
-        ${st.last ? "" : `<button class="btn ghost sm" data-act="tour-skip">Skip</button>`}
-        <span class="grow"></span>
-        ${i > 0 ? `<button class="btn ghost sm" data-act="tour-back">Back</button>` : ""}
-        ${st.last ? `${HOSTED ? `<button class="btn ghost sm" data-act="tour-done">Done</button><button class="btn sm" data-act="tour-invite">Invite friends</button>` : `<button class="btn sm" data-act="tour-done">Done</button>`}` : `<button class="btn sm" data-act="tour-next">${i === 0 ? "Start" : "Next"}</button>`}
-      </div>
-    </div></div>`;
+/* ============================ intro tutorial ============================
+   A full-screen, swipeable walkthrough with a picture for each idea. Shown once when you create or join a party;
+   replay it from Settings. Next / Back / Skip, swipe, or arrow keys. */
+const TUT_SLIDES = ["hello", "post", "board", "penalty", "social", "end"];
+function tutKind() { return S.party && S.party.ownerId === S.pid && memberCount() <= 1 ? "create" : "join"; }
+function tutText(k) {
+  const kind = S.tut.kind, name = S.party ? S.party.name : "your party";
+  return {
+    hello: kind === "create" ? ["Your party is ready", `${name} is set up. Here's how Receipts works. It takes about a minute.`] : [`You're in ${name}`, "Here's how Receipts works. It takes about a minute."],
+    post: ["Post what you get done", "Pick a task, add a photo or short video as proof, and post it. The points are added right away."],
+    board: ["Climb the standings", "Points add up on a weekly leaderboard. It resets every Monday, so everyone starts fresh."],
+    penalty: ["Last place does a penalty", "At the end of the week, whoever is last does a penalty the group picked. Everyone suggests ideas and votes."],
+    social: ["React and keep up", "Heart and comment on posts. The bell tells you when someone reacts to yours or a vote needs you."],
+    end: kind === "create" ? ["Bring your friends", "A party is better with a few people. Share the code or send an invite link."] : ["You're all set", "Post your first task to get on the board."],
+  }[k];
 }
-/* put the spotlight over the real control and the card on whichever side has room; the arrow points at the control */
-function tourPlace() {
-  const st = tourStep(); if (!st) return;
-  try {
-    const spot = document.getElementById("tour-spot"), card = document.getElementById("tour-card"), arrow = document.getElementById("tour-arrow");
-    if (!card) return;
-    const vw = innerWidth, vh = innerHeight, cw = Math.min(340, vw - 32);
-    const target = st.sel ? document.querySelector(st.sel) : null;
-    let css;
-    if (!target) {
-      css = { i: S.tour.i, spot: "display:none", arrow: "display:none", card: `width:${cw}px;left:${Math.round((vw - cw) / 2)}px;top:50%;transform:translateY(-50%)` };
-    } else {
-      let r = target.getBoundingClientRect();
-      if (r.top < 70 || r.bottom > vh - 10) { target.scrollIntoView({ block: "center" }); r = target.getBoundingClientRect(); }
-      const pad = 6, x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad), w = Math.min(vw - 8, r.width + pad * 2), h = r.height + pad * 2;
-      const below = r.top + r.height / 2 < vh / 2;
-      const ch = card.offsetHeight || 190;
-      const left = Math.max(16, Math.min(vw - cw - 16, r.left + r.width / 2 - cw / 2));
-      const top = below ? Math.min(vh - ch - 12, y + h + 14) : Math.max(12, y - ch - 14);
-      const ax = Math.max(18, Math.min(cw - 18, r.left + r.width / 2 - left));
-      css = { i: S.tour.i, spot: `left:${Math.round(x)}px;top:${Math.round(y)}px;width:${Math.round(w)}px;height:${Math.round(h)}px;border-radius:${r.width < 70 ? 999 : 14}px`,
-        card: `width:${cw}px;left:${Math.round(left)}px;top:${Math.round(top)}px`, arrow: `left:${Math.round(ax - 8)}px;${below ? "top:-7px" : "bottom:-7px"}` };
-      if (!below) css.arrow += ";transform:rotate(225deg)";
-    }
-    S.tour.css = css;
-    if (spot) spot.style.cssText = css.spot;
-    card.style.cssText = css.card;
-    if (arrow) arrow.style.cssText = css.arrow;
-    const b = card.querySelector(".btn:last-child"); if (b && document.activeElement !== b && !(document.activeElement && card.contains(document.activeElement))) b.focus({ preventScroll: true });
-  } catch {}
+const taAv = (c, ch) => `<i class="ta-av ${c}">${ch}</i>`;
+function tutArt(k) {
+  if (k === "hello") return `<div class="ta-hello"><div class="ta-logo">${LOGO}</div><div class="ta-chips"><span>Tasks</span><span>Proof</span><span>Points</span><span>Penalties</span></div></div>`;
+  if (k === "post") return `<div class="ta-post"><div class="ta-head">${taAv("a1", "M")}<div><b>Maya</b><small>Just now</small></div><span class="ta-pts">+12</span></div>
+      <div class="ta-photo">${ico("camera")}<span>Chapter 4 done</span></div>
+      <div class="ta-acts"><span class="pop">${ico("heart")} 3</span><span>${ico("comment")} 1</span></div></div>
+      <div class="ta-fab">${ico("plus")}<i></i></div>`;
+  if (k === "board") return `<div class="ta-board"><div class="ta-bt"><span>This week</span><span class="ta-clock">${ico("clock")} Resets Monday</span></div>
+      ${[["a1", "M", "Maya", 92, "1"], ["a2", "P", "Priya", 70, "2"], ["a3", "Y", "You", 48, "3"], ["a4", "T", "Theo", 10, "4"]].map(([c, ch, n, w, r], i) => `<div class="ta-row${r === "4" ? " last" : ""}" style="--d:${i * 0.12}s"><b class="ta-rk">${r}</b>${taAv(c, ch)}<span class="ta-n">${n}</span><span class="ta-bar"><i style="--w:${w}%"></i></span>${r === "4" ? "<em>Last</em>" : ""}</div>`).join("")}</div>`;
+  if (k === "penalty") return `<div class="ta-vote"><div class="ta-vt">${ico("gavel")}<span>Theo's penalty</span></div>
+      ${[["Do the dishes for a week", 5, "win"], ["Sing in the group chat", 2, ""], ["Post a bad photo", 1, ""]].map(([t, n, w], i) => `<div class="ta-opt ${w}" style="--d:${i * 0.12}s"><span>${t}${w ? "<em>Winner</em>" : ""}</span><span class="ta-bar"><i style="--w:${n * 18}%"></i></span><b>${n}</b></div>`).join("")}</div>`;
+  if (k === "social") return `<div class="ta-notes"><div class="ta-bell">${ico("bell")}<i>2</i></div>
+      <div class="ta-note" style="--d:.1s">${taAv("a2", "P")}<span><b>Priya</b> reacted to your post</span>${ico("heart")}</div>
+      <div class="ta-note" style="--d:.25s">${taAv("a1", "M")}<span><b>Maya</b> commented: nice work</span>${ico("comment")}</div>
+      <div class="ta-note need" style="--d:.4s"><span class="ta-gv">${ico("gavel")}</span><span>A penalty vote needs you</span></div></div>`;
+  const create = S.tut.kind === "create";
+  return create ? `<div class="ta-invite"><div class="ta-code"><small>Party code</small><b>${esc(S.party.code)}</b></div><div class="ta-faces">${taAv("a1", "M")}${taAv("a2", "P")}${taAv("a3", "Y")}${taAv("a4", "T")}<i class="ta-more">+</i></div></div>`
+    : `<div class="ta-done"><div class="ta-ring">${ico("check")}</div></div>`;
 }
-function tourGo(i) {
-  const st = TOUR_STEPS[i]; if (!st) return;
-  S.tour = { i };
-  if (st.tab && S.tab !== st.tab) { S.tab = st.tab; S.profileId = null; S.youPage = null; }
-  dx("tour", { a: "step", i });
+function tutHtml() {
+  if (!S.tut) return "";
+  const i = S.tut.i, n = TUT_SLIDES.length, k = TUT_SLIDES[i], last = i === n - 1, [t, b] = tutText(k), create = S.tut.kind === "create";
+  const segs = TUT_SLIDES.map((_, j) => `<i class="${j < i || last ? "done" : j === i ? "now" : ""}"></i>`).join("");
+  const foot = last
+    ? `<button class="btn tut-main" data-act="${create && HOSTED ? "tut-invite" : "tut-post"}">${create && HOSTED ? "Invite friends" : "Post a task"}</button><button class="tut-alt" data-act="tut-done">${create ? "Skip for now" : "Look around first"}</button>`
+    : `<div class="tut-nav">${i > 0 ? `<button class="tut-back" data-act="tut-back" aria-label="Back">${ico("back")}</button>` : `<span></span>`}<button class="btn tut-main" data-act="tut-next">${i === 0 ? "Show me" : "Next"}</button></div>`;
+  return `<div class="tut${S.tut.fresh ? " enter" : ""}" data-dir="${S.tut.dir || 1}" data-k="${k}" role="dialog" aria-modal="true" aria-label="How Receipts works, step ${i + 1} of ${n}">
+    <div class="tut-top"><div class="tut-prog" aria-hidden="true">${segs}</div>${last ? "" : `<button class="tut-skip" data-act="tut-skip">Skip</button>`}</div>
+    <div class="tut-stage"><div class="tut-art" aria-hidden="true">${tutArt(k)}</div>
+      <div class="tut-copy"><h2>${esc(t)}</h2><p>${esc(b)}</p></div></div>
+    <div class="tut-foot">${foot}</div></div>`;
+}
+const tutSeen = (code) => hasSeenWelcome(code);
+/* open without redrawing (Home calls this while it is being drawn) */
+function tutOpen() { if (!S.party) return; markWelcomeSeen(S.party.code); S.modal = null; S.tut = { i: 0, kind: tutKind(), fresh: true, dir: 1 }; dx("tour", { a: "start", kind: S.tut.kind }); }
+function tutGo(i, dir) {
+  if (!S.tut) return;
+  S.tut = { ...S.tut, i: Math.max(0, Math.min(TUT_SLIDES.length - 1, i)), fresh: true, dir: dir || 1 };
+  dx("tour", { a: "step", i: S.tut.i });
   render();
 }
-function tourStart() {
-  if (!S.party) return;
-  markWelcomeSeen(S.party.code); S.modal = null;
-  dx("tour", { a: "start" });
-  tourGo(0);
-}
-function tourEnd(how) {
-  if (S.party) tourMark(S.party.code);
-  const at = S.tour ? S.tour.i : 0;
-  S.tour = null; S.tab = "home";
+function tutEnd(how) {
+  const at = S.tut ? S.tut.i : 0;
+  S.tut = null; S.tab = "home";
   dx("tour", { a: how, i: at });
   render();
 }
-addEventListener("resize", () => { if (S.tour) tourPlace(); });
+/* swiping left goes forward, right goes back */
+let _tx = null;
+document.addEventListener("touchstart", (e) => { _tx = S.tut && e.touches && e.touches[0] ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (!_tx || !S.tut) return;
+  const t = e.changedTouches && e.changedTouches[0]; const s0 = _tx; _tx = null; if (!t) return;
+  const dx_ = t.clientX - s0.x, dy_ = t.clientY - s0.y;
+  if (Math.abs(dx_) > 55 && Math.abs(dy_) < 70) { if (dx_ < 0 && S.tut.i < TUT_SLIDES.length - 1) tutGo(S.tut.i + 1, 1); else if (dx_ > 0 && S.tut.i > 0) tutGo(S.tut.i - 1, -1); }
+}, { passive: true });
 
 async function shareInvite() {
   if (!S.party) return;
@@ -4008,16 +4068,8 @@ async function shareResults(period, markKey) {
   S.modal = { type: "card" }; render();
 }
 
-let _installEvt = null;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); _installEvt = e; dx("install", { a: "offered" }); if (S.ready && S.party && !S.modal) render(); });
-addEventListener("appinstalled", () => dx("install", { a: "installed" }));
 const isStandalone = () => { try { return NATIVE || navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch { return false; } };
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-/* "Add to home screen": Android/Chrome gives us a real install prompt; iOS Safari needs the manual steps. */
-function installTip() {
-  if (!HOSTED || isStandalone() || localStorage.getItem("rcpt:a2hs") === "1") return null;
-  return _installEvt ? "prompt" : isIos() ? "ios" : null;
-}
 function inviteBanner(name, skippable) {
   const from = pendingInviter();
   const line = name ? (from ? `${esc(from)} invited you to <b>${esc(name)}</b>.` : `You're invited to <b>${esc(name)}</b>.`)
@@ -4106,7 +4158,7 @@ function topPlays() {
 }
 function viewHome() {
   markSeen(S.party.code); // rendering Home means the viewer is actually looking at it — clears the badge
-  if (!hasSeenWelcome(S.party.code) && !S.modal) S.modal = { type: "welcome" };
+  if (!hasSeenWelcome(S.party.code) && !S.modal && !S.tut) tutOpen();
 
   const notices = [];
   const av0 = activeVote();
@@ -4115,7 +4167,6 @@ function viewHome() {
   pendingFootage().forEach(({ k, v }) => notices.push({ icon: "video", text: `<b>Your penalty:</b> ${esc(v.winner.text)}`, act: "open-footage", period: k, cta: "Post proof" }));
   if (memberCount() < 3) notices.push({ icon: "users", text: `<b>Invite friends.</b> ${HOSTED ? "Send them the invite link" : "Share the party code"} so they can join.`, act: "share-invite", cta: "Invite" });
   const nudge = nudgeNotice(); if (nudge) notices.push(nudge);
-  if (installTip()) notices.push({ icon: "plus", text: "<b>Add Receipts to your home screen</b> so it opens full-screen like an app.", act: "install-app", cta: "Add", dismiss: "install-dismiss" });
 
   const top = S.feedSort === "top";
   const all = top ? topPlays() : combinedFeed();
@@ -4817,7 +4868,7 @@ function viewYouSettings() {
     </div>
     <div class="set-sec">Party</div>
     <div class="set-list">
-      ${link("Take the tour again", "tour-start", "", "A quick walkthrough of every screen")}
+      ${link("How Receipts works", "tut-start", "", "A one-minute walkthrough")}
       ${isOwner && !S.party.demoSeeded && !S.party.demo ? link("Fill with demo activity", "open-fill-demo", "", "Add sample teammates and five weeks of posts") : ""}
       ${isOwner ? link("Delete this party", "goto-delete-party", "", "", "danger-t") : link("Leave this party", "leave-party", "", "", "danger-t")}
     </div>
@@ -4886,24 +4937,6 @@ function renderModal() {
              ${(!S.party || p.code !== S.party.code) && !p.mine ? `<button class="chip-b" data-act="leave-party" data-code="${esc(p.code)}" aria-label="Remove ${esc(p.name || p.code)}">Remove</button>` : ""}`}
       </div>`).join("")}</div>` : '<div class="empty-state"><b>You\'re only in this party</b></div>'}
       <button class="btn ghost wide" style="margin-top:14px" data-act="switch-party">Join or create another party</button>`);
-  }
-  if (m.type === "install") {
-    return sheetWrap("Add to home screen", `<ol class="rules">
-        <li>Tap the <b>Share</b> button ${ico("share")} in Safari's toolbar.</li>
-        <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
-        <li>Tap <b>Add</b>. Receipts then opens full-screen, like any other app.</li>
-      </ol>
-      <button class="btn wide" data-act="install-dismiss">Got it</button>`);
-  }
-  if (m.type === "welcome") {
-    return sheetWrap("How this party works", `<ol class="rules">
-        <li><b>Post tasks for points.</b> Each post needs a photo or short video as proof.</li>
-        <li><b>Standings reset every Monday.</b> The countdown is on your home screen.</li>
-        <li><b>Whoever is in last place does a penalty</b> that the group nominates and votes on.</li>
-        <li><b>The party creator can void</b> any post that looks fake.</li>
-      </ol>
-      <button class="btn wide" data-act="tour-start">Show me around</button>
-      <button class="btn ghost wide" style="margin-top:8px" data-act="dismiss-welcome">Skip the tour</button>`, { lock: true, noClose: true });
   }
   if (m.type === "punish-gen") {
     const list = S.punGen.items || [];
@@ -5173,12 +5206,13 @@ async function onClick(e) {
     if (d.mode === "personal") { await finishCreate(); return; }
     S.onbStep = "theme"; renderOnboard(); return;
   }
-  if (a === "tour-start") { tourStart(); return; }
-  if (a === "tour-next") { if (S.tour) tourGo(Math.min(TOUR_STEPS.length - 1, S.tour.i + 1)); return; }
-  if (a === "tour-back") { if (S.tour) tourGo(Math.max(0, S.tour.i - 1)); return; }
-  if (a === "tour-skip") { tourEnd("skip"); return; }
-  if (a === "tour-done") { tourEnd("done"); return; }
-  if (a === "tour-invite") { tourEnd("done"); shareInvite(); return; }
+  if (a === "tut-start") { if (!S.party) return; S.modal = null; S.tut = { i: 0, kind: tutKind(), fresh: true, dir: 1 }; dx("tour", { a: "replay" }); render(); return; }
+  if (a === "tut-next") { if (S.tut) tutGo(S.tut.i + 1, 1); return; }
+  if (a === "tut-back") { if (S.tut) tutGo(S.tut.i - 1, -1); return; }
+  if (a === "tut-skip") { tutEnd("skip"); return; }
+  if (a === "tut-done") { tutEnd("done"); return; }
+  if (a === "tut-invite") { tutEnd("done"); shareInvite(); return; }
+  if (a === "tut-post") { tutEnd("done"); S.modal = { type: "create" }; render(); return; }
   if (a === "dismiss-welcome") { markWelcomeSeen(S.party.code); S.modal = null; render(); return; }
   if (a === "pick-task-count") {
     const ta = $("#f-theme");
@@ -5335,14 +5369,6 @@ async function onClick(e) {
     try { await navigator.clipboard.writeText(pendingInvite() ? link : location.origin + location.pathname); toast("Link copied. Paste it into Safari or Chrome."); } catch { toast("Open this page in Safari or Chrome."); }
     return;
   }
-  if (a === "install-app") {
-    if (_installEvt) {
-      const evt = _installEvt; _installEvt = null;
-      try { evt.prompt(); const r = await evt.userChoice; dx("install", { a: (r && r.outcome) || "unknown" }); if (r && r.outcome === "accepted") localStorage.setItem("rcpt:a2hs", "1"); } catch {}
-      render(); return;
-    }
-    S.modal = { type: "install" }; render(); return;
-  }
   if (a === "open-feedback") { S.feedbackFrom = dxViewKey(); S.modal = { type: "feedback" }; render(); return; }
   if (a === "send-feedback") {
     const text = ((($("#feedback-text") || {}).value) || S.feedbackText || "").trim();
@@ -5351,7 +5377,6 @@ async function onClick(e) {
     S.feedbackText = ""; S.modal = null; render(); toast("Thanks, we got it");
     return;
   }
-  if (a === "install-dismiss") { localStorage.setItem("rcpt:a2hs", "1"); S.modal = null; render(); return; }
 
   if (a === "tab") {
     const sameTab = d.tab === S.tab;
@@ -5483,6 +5508,7 @@ async function onClick(e) {
     f.busy = false; if (S.loggedOut) renderHostedLogin(); return;
   }
   if (a === "fb-email-submit") { await fbSubmitEmail(); return; }
+  if (a === "fb-mode") { const f = S.authForm; f.email = ($("#fb-email").value || "").trim(); f.mode = d.v === "signup" ? "signup" : "signin"; f.error = ""; renderHostedLogin(); return; }
   if (a === "fb-toggle") { const f = S.authForm; f.email = ($("#fb-email").value || "").trim(); f.mode = f.mode === "signup" ? "signin" : "signup"; f.error = ""; renderHostedLogin(); return; }
   if (a === "fb-reset") {
     const f = S.authForm, email = ($("#fb-email").value || "").trim(); f.email = email;
@@ -5638,7 +5664,7 @@ async function onClick(e) {
 }
 document.addEventListener("click", (e) => onClick(e).catch((err) => { console.error(err); dxCaptureError("click", err, { a: e.target && e.target.closest && e.target.closest("[data-act]") ? e.target.closest("[data-act]").dataset.act : "" }); toast("Something went wrong. Try again."); }));
 document.addEventListener("keydown", (e) => {
-  if (S.tour) { if (e.key === "Escape") { e.preventDefault(); tourEnd("skip"); return; } if (e.key === "ArrowRight") { e.preventDefault(); if (S.tour.i < TOUR_STEPS.length - 1) tourGo(S.tour.i + 1); return; } if (e.key === "ArrowLeft") { e.preventDefault(); if (S.tour.i > 0) tourGo(S.tour.i - 1); return; } }
+  if (S.tut) { if (e.key === "Escape") { e.preventDefault(); tutEnd("skip"); return; } if (e.key === "ArrowRight") { e.preventDefault(); if (S.tut.i < TUT_SLIDES.length - 1) tutGo(S.tut.i + 1, 1); return; } if (e.key === "ArrowLeft") { e.preventDefault(); if (S.tut.i > 0) tutGo(S.tut.i - 1, -1); return; } }
   const tile = e.target && e.target.matches && e.target.matches('[role="button"][data-act]');
   if (tile && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); return; } // photo and video tiles work from the keyboard
   if (e.key === "Tab" && (S.modal || S.lightbox)) { // keep Tab inside the open sheet or photo viewer
@@ -6177,23 +6203,25 @@ function renderHostedLogin() {
   dxTrackView();
   const f = S.authForm || (S.authForm = { mode: "signin", error: "", email: "", busy: false });
   const up = f.mode === "signup";
-  app.innerHTML = `<div class="gate login${gateAnim("hostedlogin")}">
-    ${pendingInvite() ? `<div class="hero compact">${brandBlock(true)}<h1>You're invited</h1><p>Sign in or create an account to join the party.</p></div>${inviteBanner("")}` : heroBlock()}
+  const invited = !!pendingInvite();
+  app.innerHTML = `<div class="gate entry login${gateAnim("hostedlogin")}">
+    <div class="entry-top">${brandBlock(true)}
+      ${invited ? `<h1>You're invited</h1><p>Log in or create an account to join the party.</p>` : `<h1>Track tasks<br><span>with friends.</span></h1><p>Post proof, earn points, beat your friends.</p>`}</div>
+    ${invited ? inviteBanner("") : ""}
     ${inAppNotice()}
-    ${NATIVE ? "" : `<button class="btn wide gbtn" data-act="fb-google" ${f.busy ? "disabled" : ""}>
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.4z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3C3.7 21.4 7.5 24 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a7.2 7.2 0 0 1 0-4.6v-3H1.8a12 12 0 0 0 0 10.6l3.8-3z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3C17.7 1.2 15.1 0 12 0 7.5 0 3.7 2.6 1.8 6.4l3.8 3C6.5 6.7 9 4.8 12 4.8z"/></svg>
-      Continue with Google</button>
-    <div class="or-line"><span>or use email</span></div>`}
-    <div class="card">
+    <div class="entry-card">
+      <div class="seg entry-seg" role="tablist">${[["signin", "Log in"], ["signup", "Create account"]].map(([v, l]) => `<button role="tab" data-act="fb-mode" data-v="${v}" aria-current="${f.mode === v}">${l}</button>`).join("")}</div>
       <label class="field"><span class="lbl">Email</span><input type="email" id="fb-email" autocomplete="email" value="${esc(f.email)}" placeholder="you@example.com" /></label>
       <label class="field"><span class="lbl">Password</span><input type="password" id="fb-pass" autocomplete="${up ? "new-password" : "current-password"}" placeholder="${up ? "At least 8 characters" : "Your password"}" /></label>
-      ${f.error ? `<p class="hint" style="color:var(--hot);margin:0 0 10px">${esc(f.error)}</p>` : ""}
+      ${f.error ? `<p class="hint" style="color:var(--hot);margin:0">${esc(f.error)}</p>` : ""}
       <button class="btn wide" data-act="fb-email-submit" ${f.busy ? "disabled" : ""}>${f.busy ? "Please wait…" : up ? "Create account" : "Log in"}</button>
-      <p class="foot-note" style="margin-top:14px">${up ? "Already have an account?" : "New here?"} <button class="link" data-act="fb-toggle">${up ? "Log in" : "Create an account"}</button>
-        ${up ? "" : ` · <button class="link" data-act="fb-reset">Forgot password?</button>`}</p>
+      ${up ? "" : `<p class="entry-link"><button class="link" data-act="fb-reset">Forgot password?</button></p>`}
+      ${NATIVE ? "" : `<div class="or-line"><span>or</span></div>
+      <button class="btn wide gbtn" data-act="fb-google" ${f.busy ? "disabled" : ""}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.4z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3C3.7 21.4 7.5 24 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a7.2 7.2 0 0 1 0-4.6v-3H1.8a12 12 0 0 0 0 10.6l3.8-3z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3C17.7 1.2 15.1 0 12 0 7.5 0 3.7 2.6 1.8 6.4l3.8 3C6.5 6.7 9 4.8 12 4.8z"/></svg>
+        Continue with Google</button>`}
     </div>
-    ${up ? `<p class="foot-note" style="margin-top:0">By creating an account you agree to the <a href="privacy.html#terms" target="_blank" rel="noopener">house rules</a>: nothing abusive, hateful or sexual.</p>` : ""}
-    <p class="foot-note">Posts and photos are only visible to people in your party. <a href="privacy.html" target="_blank" rel="noopener">Privacy and house rules</a></p>
+    <p class="entry-legal">${up ? `By creating an account you agree to the <a href="privacy.html#terms" target="_blank" rel="noopener">house rules</a>: nothing abusive, hateful or sexual.<br>` : ""}<a href="privacy.html" target="_blank" rel="noopener">Privacy and house rules</a></p>
   </div>`;
 }
 async function fbSubmitEmail() {

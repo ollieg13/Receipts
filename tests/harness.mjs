@@ -213,7 +213,7 @@ export function renderEverything(c) {
   const firstEntry = c.S.log[0];
   const modals = [
     "{ type: 'create' }", "{ type: 'create', quick: true }", "{ type: 'parties' }", "{ type: 'statement', period: THIS_WEEK }", "{ type: 'punish-gen' }", "{ type: 'regen' }", "{ type: 'activity', since: 0 }",
-    "{ type: 'install' }", "{ type: 'welcome' }", "{ type: 'logout' }", "{ type: 'delete-account' }", "{ type: 'fill-demo' }", "{ type: 'feedback' }",
+    "{ type: 'logout' }", "{ type: 'delete-account' }", "{ type: 'fill-demo' }", "{ type: 'feedback' }",
     ...(firstEntry ? [`{ type: 'likes', id: ${JSON.stringify(firstEntry.id)} }`, `{ type: 'log', task: { id: 't', name: 'x', points: 5, cat: 'c' } }`] : []),
     ...Object.keys(c.S.punishments).map((k) => `{ type: 'footage', period: ${JSON.stringify(k)} }`),
   ];

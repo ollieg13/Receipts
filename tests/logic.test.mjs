@@ -615,20 +615,6 @@ check("opened inside Facebook, Instagram and other apps, the login page warns th
   assert(!safari.html.includes("inside another app"), "no warning in a normal browser");
   safari.stop();
 });
-check("the first-run sheet offers the tour or skipping it, and the tour's last step offers the invite", async () => {
-  c.storage.clear();
-  setup([["a", 1]]);
-  ev(`S.ready = true; S.loggedOut = false; S.modal = { type: "welcome" }; render()`);
-  assert(c.html.includes('data-act="tour-start"') && c.html.includes('data-act="dismiss-welcome"'), "tour or skip");
-  await c.click("dismiss-welcome");
-  eq([ev(`hasSeenWelcome("ABCDE")`), ev(`S.tour`)], [true, null]);
-  ev(`S.tour = { i: TOUR_STEPS.length - 1 }; render()`);
-  assert(ev(`tourHtml()`).includes('data-act="tour-invite"'), "invite on the last step");
-  await c.click("tour-invite");
-  eq(ev("S.modal.type"), "invite");
-  eq(ev(`S.tour`), null);
-  ev(`S.modal = null; S.members = ${JSON.stringify(members)}`);
-});
 
 heading("reporting, blocking and the iPhone app");
 check("blocking hides a person's posts and comments, survives a restart, and can be undone", async () => {
@@ -713,7 +699,7 @@ check("inside the iPhone app: no Google button, no install prompts, taps buzz; i
   const app = createClient({ uid: "n", fs: null, now: () => clock, capacitor: cap });
   eq(app.ev("NATIVE"), true);
   eq(app.ev("isStandalone()"), true);
-  eq(app.ev("installTip()"), null);
+  assert(app.ev(`typeof installTip`) === "undefined", "no add-to-home-screen prompt");
   app.ev(`S.ready = true; S.loggedOut = true; S.authForm = { mode: "signup", error: "", email: "", busy: false }; render()`);
   assert(!app.html.includes("fb-google") && !app.html.includes("Continue with Google") && app.html.includes("fb-email-submit"), "email only");
   assert(/house rules/.test(app.html) && app.html.includes("privacy.html#terms"), "sign-up shows the agreement");
@@ -748,38 +734,41 @@ check("each screen records how long it was open and how far it was scrolled, and
   t.stop();
 });
 
-heading("the guided tour");
-check("a new party offers a tour; it steps through the real screens, goes back, can be skipped, and is remembered", async () => {
+heading("the intro tutorial");
+check("a new party opens the tutorial: it moves with Next and Back, can be skipped, ends with an action, and is remembered", async () => {
   c.storage.clear();
   setup([["a", 30, "2026-W44"], ["b", 20, "2026-W44"]]);
   goTo(2026, 11, 2, 12);
-  ev(`S.ready = true; S.loggedOut = false; S.modal = { type: "welcome" }; render()`);
-  eq(ev(`S.modal && S.modal.type`), "welcome");
-  await c.click("tour-start");
-  eq(ev(`[S.tour && S.tour.i, S.modal]`), [0, null]);
-  const html = ev(`tourHtml()`);
-  assert(html.includes("Step 1 of 9") && html.includes("data-act=\"tour-next\"") && html.includes("data-act=\"tour-skip\""), "first step has Next and Skip");
-  assert(!html.includes("tour-back"), "no Back on the first step");
-  assert(ev(`document.getElementById("app").innerHTML`).includes('id="tour"') || ev(`S.tour.i === 0`), "overlay drawn");
-  await c.click("tour-next"); await c.click("tour-next");
-  eq(ev(`S.tour.i`), 2);
-  assert(ev(`tourHtml()`).includes("Post a task") && ev(`tourHtml()`).includes("tour-back"), "step 3 is about posting");
-  await c.click("tour-next");
-  eq(ev(`[S.tour.i, S.tab]`), [3, "standings"]);
-  await c.click("tour-back");
-  eq(ev(`[S.tour.i, S.tab]`), [2, "home"]);
-  for (let k = 0; k < 6; k++) await c.click("tour-next");
-  eq(ev(`S.tour.i`), 8);
-  const last = ev(`tourHtml()`);
-  assert(last.includes("tour-done") && !last.includes("tour-skip"), "the last step finishes instead of skipping");
-  await c.click("tour-done");
-  eq(ev(`[S.tour, localStorage.getItem("rcpt:toured:" + S.party.code)]`), [null, "1"]);
-  await c.click("tour-start"); await c.click("tour-next");
-  await c.click("tour-skip");
-  eq(ev(`S.tour`), null);
-  assert(TOUR_COPY_OK(ev(`TOUR_STEPS.map((s) => s.t + " " + s.b).join(" ")`)), "plain wording");
+  const solo = { a: members.a };
+  ev(`S.ready = true; S.loggedOut = false; S.modal = null; S.tut = null; S.members = ${JSON.stringify(solo)}; render()`);
+  eq(ev(`!!S.tut`), true);
+  eq(ev(`S.tut.kind`), "create");
+  assert(c.html.includes("How Receipts works, step 1 of 6"), "drawn on first visit");
+  assert(c.html.includes("Your party is ready") && c.html.includes('data-act="tut-next"') && c.html.includes('data-act="tut-skip"') && !c.html.includes("tut-back"), "first slide");
+  assert(ev(`hasSeenWelcome("ABCDE")`), "marked as seen as soon as it opens");
+  await c.click("tut-next"); await c.click("tut-next");
+  eq(ev(`S.tut.i`), 2);
+  assert(c.html.includes("Climb the standings") && c.html.includes("tut-back"), "slide 3 is the standings");
+  await c.click("tut-back");
+  assert(c.html.includes("Post what you get done"), "back goes to slide 2");
+  for (let k = 0; k < 4; k++) await c.click("tut-next");
+  eq(ev(`S.tut.i`), 5);
+  assert(c.html.includes("Bring your friends") && c.html.includes('data-act="tut-done"') && !c.html.includes("tut-skip"), "the last slide asks for friends instead of skipping");
+  await c.click("tut-done");
+  eq(ev(`S.tut`), null);
+  await c.click("tut-start"); await c.click("tut-next"); await c.click("tut-skip");
+  eq(ev(`S.tut`), null);
+  ev(`S.party.ownerId = "b"; S.members = ${JSON.stringify(members)}`);
+  await c.click("tut-start");
+  eq(ev(`S.tut.kind`), "join");
+  ev(`S.tut.i = 5; render()`);
+  assert(c.html.includes("all set") && c.html.includes('data-act="tut-post"'), "joiners finish by posting");
+  await c.click("tut-post");
+  eq(ev(`[S.tut, S.modal && S.modal.type]`), [null, "create"]);
+  ev(`S.modal = null; S.party.ownerId = "a"`);
+  assert(!/hot seat|stakes|let's play|your crew|legend|unstoppable/i.test(ev(`TUT_SLIDES.map((k) => { S.tut = { kind: "create" }; return tutText(k).join(" "); }).join(" ")`)), "plain wording");
+  ev(`S.tut = null`);
 });
-function TOUR_COPY_OK(t) { return !/hot seat|stakes|let's play|your crew|legend|unstoppable/i.test(t) && !t.includes("  "); }
 
 heading("what the screens call things");
 check("the app's wording stays plain", () => {
