@@ -797,6 +797,22 @@
   html.kb .main { padding-bottom: 24px; }
   .sheet-card { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   @supports (height: 100dvh) { body, .app-shell, .gate { min-height: 100dvh; } }
+  /* ---- guided tour: a dimmed screen, one lit-up control, and a card with an arrow pointing at it ---- */
+  .tour { position: fixed; inset: 0; z-index: 120; }
+  .tour::before { content: ""; position: absolute; inset: 0; background: transparent; }
+  .tour-spot { position: fixed; z-index: 1; pointer-events: none; box-shadow: 0 0 0 9999px rgba(3, 6, 10, 0.72), 0 0 0 2px var(--go); transition: left 0.22s ease, top 0.22s ease, width 0.22s ease, height 0.22s ease; }
+  .tour-card { position: fixed; z-index: 2; width: min(340px, calc(100vw - 32px)); background: var(--surface); color: var(--ink); border: 1px solid var(--line-2); border-radius: 16px; padding: 16px 16px 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); }
+  .tour-card.mid { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
+  .tour:has(.tour-card.mid)::before { background: rgba(3, 6, 10, 0.72); }
+  .tour-arrow { position: absolute; width: 14px; height: 14px; background: var(--surface); border-left: 1px solid var(--line-2); border-top: 1px solid var(--line-2); transform: rotate(45deg); }
+  .tour-step { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
+  .tour-card h3 { font-size: 1.25rem; margin-bottom: 6px; }
+  .tour-card p { font-size: 0.92rem; line-height: 1.45; color: var(--dim); }
+  .tour-dots { display: flex; gap: 5px; margin: 12px 0; }
+  .tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
+  .tour-dots i.on { background: var(--go); width: 16px; border-radius: 3px; }
+  .tour-btns { display: flex; align-items: center; gap: 8px; }
+  @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
   @media (prefers-reduced-motion: reduce) {
     *, *::after, *::before { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; scroll-behavior: auto !important; }
   }
@@ -1419,7 +1435,7 @@ function setPref(k, v) { localStorage.setItem("rcpt:prefs", JSON.stringify({ ...
 const S = {
   backend: null, ready: false, pid: null, switchingParty: false, sampleAvailable: null,
   party: null, members: {}, log: [], flags: {}, punishments: {}, reactions: {}, seasons: {}, comments: {}, media: {},
-  tab: "home", youPage: null, profileId: null, profTab: "posts", periodSel: THIS_WEEK, actFilter: "all", boardView: "board", feedSort: "latest", feedLimit: 20, logCat: "all",
+  tour: null, tab: "home", youPage: null, profileId: null, profTab: "posts", periodSel: THIS_WEEK, actFilter: "all", boardView: "board", feedSort: "latest", feedLimit: 20, logCat: "all",
   subs: [], anim: true, syncError: false,
   onbMode: "create",
   onbStep: "basics", onbPartyMode: "personal", onbDraft: { partyName: "", yourName: "", theme: "", taskCount: 15 },
@@ -3145,6 +3161,7 @@ function renderSplash() {
 }
 function postRender() {
   requestAnimationFrame(() => {
+    if (S.tour) tourPlace();
     document.querySelectorAll("[data-w]").forEach((i) => { i.style.width = i.dataset.w; });
     document.querySelectorAll("[data-h]").forEach((i) => { i.style.height = i.dataset.h; });
     if (S.anim) document.querySelectorAll("[data-count]").forEach((el) => countUp(el, +el.dataset.count));
@@ -3531,7 +3548,8 @@ function renderApp() {
       </nav>
     </div>
     ${S.modal ? renderModal() : ""}
-    ${S.lightbox ? renderLightbox() : ""}`;
+    ${S.lightbox ? renderLightbox() : ""}
+    ${S.tour ? tourHtml() : ""}`;
 }
 function renderTab() {
   if (S.profileId && S.members[S.profileId]) return viewProfile(S.profileId, false);
@@ -3604,6 +3622,97 @@ function blockedSheet() {
   return sheetWrap("Blocked people", ids.length ? `<div class="list">${ids.map((id) => `<div class="list-row"><div class="fx"><b>${esc(nameOf(id))}</b></div><button class="btn ghost sm" data-act="unblock" data-id="${esc(id)}">Unblock</button></div>`).join("")}</div>`
     : `<div class="empty-state"><b>Nobody is blocked</b><span>Blocked people's posts and comments are hidden from you only.</span></div>`);
 }
+/* ============================ guided tour ============================
+   Dim the screen, light up one real control at a time, and say what it does. Next, Back and Skip; Escape also skips.
+   Runs once after joining or creating a party, and again from Settings. */
+const TOUR_STEPS = [
+  { tab: "home", t: "Welcome to the party", b: "This is a one-minute tour of how everything works. You can skip it any time and replay it from Settings." },
+  { tab: "home", sel: ".feed-tabs", t: "The feed", b: "Everyone's posts show up here, newest first. Tap the heart to react and the speech bubble to comment. A post is a task someone finished, with a photo or video as proof." },
+  { tab: "home", sel: ".dock-plus", t: "Post a task", b: "Tap + to log something you got done. Pick a task, add a photo or short video as proof, and post it. The points are added right away." },
+  { tab: "standings", sel: '.dock-btn[data-tab="standings"]', t: "Standings", b: "The leaderboard for this week. It resets every Monday, so everyone starts fresh. Switch to all-time to see the full history." },
+  { tab: "vote", sel: '.dock-btn[data-tab="vote"]', t: "Penalty", b: "Whoever is in last place at the end of the week does a penalty. The group nominates ideas here and votes. If nobody has an idea, it can suggest some." },
+  { tab: "you", sel: '.dock-btn[data-tab="you"]', t: "Your profile", b: "Your photo, your stats and your posts. Settings is in here too, where you can change your picture, switch dark mode, or leave the party." },
+  { tab: "home", sel: '[data-act="open-activity"]', t: "Activity", b: "The bell shows when someone reacts to or comments on your post, and when a vote needs you." },
+  { tab: "home", sel: ".party-pill", t: "Your parties", b: "Tap the party name to switch between parties, join another one, or start a new one." },
+  { tab: "home", t: "That's it", b: "A party is more fun with more people. Invite your friends to join, or head to the feed and post your first task.", last: true },
+];
+const tourSeen = (code) => { try { return localStorage.getItem("rcpt:toured:" + code) === "1"; } catch { return true; } };
+const tourMark = (code) => { try { localStorage.setItem("rcpt:toured:" + code, "1"); } catch {} };
+function tourStep() { return S.tour ? TOUR_STEPS[Math.max(0, Math.min(TOUR_STEPS.length - 1, S.tour.i))] : null; }
+function tourHtml() {
+  const st = tourStep(); if (!st) return "";
+  const n = TOUR_STEPS.length, i = S.tour.i;
+  const css = S.tour.css && S.tour.css.i === i ? S.tour.css : null;
+  const dots = TOUR_STEPS.map((_, k) => `<i${k === i ? ' class="on"' : ""}></i>`).join("");
+  return `<div class="tour" id="tour" role="dialog" aria-modal="true" aria-label="Tour: ${esc(st.t)}">
+    <div class="tour-spot" id="tour-spot" style="${css ? css.spot : "display:none"}"></div>
+    <div class="tour-card${st.sel ? "" : " mid"}" id="tour-card" style="${css ? css.card : "visibility:hidden"}">
+      <span class="tour-arrow" id="tour-arrow" style="${css ? css.arrow : "display:none"}"></span>
+      <div class="tour-step">Step ${i + 1} of ${n}</div>
+      <h3>${esc(st.t)}</h3>
+      <p>${esc(st.b)}</p>
+      <div class="tour-dots" aria-hidden="true">${dots}</div>
+      <div class="tour-btns">
+        ${st.last ? "" : `<button class="btn ghost sm" data-act="tour-skip">Skip</button>`}
+        <span class="grow"></span>
+        ${i > 0 ? `<button class="btn ghost sm" data-act="tour-back">Back</button>` : ""}
+        ${st.last ? `${HOSTED ? `<button class="btn ghost sm" data-act="tour-done">Done</button><button class="btn sm" data-act="tour-invite">Invite friends</button>` : `<button class="btn sm" data-act="tour-done">Done</button>`}` : `<button class="btn sm" data-act="tour-next">${i === 0 ? "Start" : "Next"}</button>`}
+      </div>
+    </div></div>`;
+}
+/* put the spotlight over the real control and the card on whichever side has room; the arrow points at the control */
+function tourPlace() {
+  const st = tourStep(); if (!st) return;
+  try {
+    const spot = document.getElementById("tour-spot"), card = document.getElementById("tour-card"), arrow = document.getElementById("tour-arrow");
+    if (!card) return;
+    const vw = innerWidth, vh = innerHeight, cw = Math.min(340, vw - 32);
+    const target = st.sel ? document.querySelector(st.sel) : null;
+    let css;
+    if (!target) {
+      css = { i: S.tour.i, spot: "display:none", arrow: "display:none", card: `width:${cw}px;left:${Math.round((vw - cw) / 2)}px;top:50%;transform:translateY(-50%)` };
+    } else {
+      let r = target.getBoundingClientRect();
+      if (r.top < 70 || r.bottom > vh - 10) { target.scrollIntoView({ block: "center" }); r = target.getBoundingClientRect(); }
+      const pad = 6, x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad), w = Math.min(vw - 8, r.width + pad * 2), h = r.height + pad * 2;
+      const below = r.top + r.height / 2 < vh / 2;
+      const ch = card.offsetHeight || 190;
+      const left = Math.max(16, Math.min(vw - cw - 16, r.left + r.width / 2 - cw / 2));
+      const top = below ? Math.min(vh - ch - 12, y + h + 14) : Math.max(12, y - ch - 14);
+      const ax = Math.max(18, Math.min(cw - 18, r.left + r.width / 2 - left));
+      css = { i: S.tour.i, spot: `left:${Math.round(x)}px;top:${Math.round(y)}px;width:${Math.round(w)}px;height:${Math.round(h)}px;border-radius:${r.width < 70 ? 999 : 14}px`,
+        card: `width:${cw}px;left:${Math.round(left)}px;top:${Math.round(top)}px`, arrow: `left:${Math.round(ax - 8)}px;${below ? "top:-7px" : "bottom:-7px"}` };
+      if (!below) css.arrow += ";transform:rotate(225deg)";
+    }
+    S.tour.css = css;
+    if (spot) spot.style.cssText = css.spot;
+    card.style.cssText = css.card;
+    if (arrow) arrow.style.cssText = css.arrow;
+    const b = card.querySelector(".btn:last-child"); if (b && document.activeElement !== b && !(document.activeElement && card.contains(document.activeElement))) b.focus({ preventScroll: true });
+  } catch {}
+}
+function tourGo(i) {
+  const st = TOUR_STEPS[i]; if (!st) return;
+  S.tour = { i };
+  if (st.tab && S.tab !== st.tab) { S.tab = st.tab; S.profileId = null; S.youPage = null; }
+  dx("tour", { a: "step", i });
+  render();
+}
+function tourStart() {
+  if (!S.party) return;
+  markWelcomeSeen(S.party.code); S.modal = null;
+  dx("tour", { a: "start" });
+  tourGo(0);
+}
+function tourEnd(how) {
+  if (S.party) tourMark(S.party.code);
+  const at = S.tour ? S.tour.i : 0;
+  S.tour = null; S.tab = "home";
+  dx("tour", { a: how, i: at });
+  render();
+}
+addEventListener("resize", () => { if (S.tour) tourPlace(); });
+
 async function shareInvite() {
   if (!S.party) return;
   if (HOSTED) { invState(); S.modal = { type: "invite" }; dx("invite_open"); render(); return; }
@@ -4706,6 +4815,7 @@ function viewYouSettings() {
     </div>
     <div class="set-sec">Party</div>
     <div class="set-list">
+      ${link("Take the tour again", "tour-start", "", "A quick walkthrough of every screen")}
       ${isOwner && !S.party.demoSeeded && !S.party.demo ? link("Fill with demo activity", "open-fill-demo", "", "Add sample teammates and five weeks of posts") : ""}
       ${isOwner ? link("Delete this party", "goto-delete-party", "", "", "danger-t") : link("Leave this party", "leave-party", "", "", "danger-t")}
     </div>
@@ -4790,8 +4900,8 @@ function renderModal() {
         <li><b>Whoever is in last place does a penalty</b> that the group nominates and votes on.</li>
         <li><b>The party creator can void</b> any post that looks fake.</li>
       </ol>
-      <button class="btn wide" data-act="dismiss-welcome">Got it</button>
-      ${HOSTED && memberCount() < 3 ? `<button class="btn ghost wide" style="margin-top:8px" data-act="welcome-invite">Invite friends now</button>` : ""}`, { lock: true, noClose: true });
+      <button class="btn wide" data-act="tour-start">Show me around</button>
+      <button class="btn ghost wide" style="margin-top:8px" data-act="dismiss-welcome">Skip the tour</button>`, { lock: true, noClose: true });
   }
   if (m.type === "punish-gen") {
     const list = S.punGen.items || [];
@@ -5061,6 +5171,12 @@ async function onClick(e) {
     if (d.mode === "personal") { await finishCreate(); return; }
     S.onbStep = "theme"; renderOnboard(); return;
   }
+  if (a === "tour-start") { tourStart(); return; }
+  if (a === "tour-next") { if (S.tour) tourGo(Math.min(TOUR_STEPS.length - 1, S.tour.i + 1)); return; }
+  if (a === "tour-back") { if (S.tour) tourGo(Math.max(0, S.tour.i - 1)); return; }
+  if (a === "tour-skip") { tourEnd("skip"); return; }
+  if (a === "tour-done") { tourEnd("done"); return; }
+  if (a === "tour-invite") { tourEnd("done"); shareInvite(); return; }
   if (a === "dismiss-welcome") { markWelcomeSeen(S.party.code); S.modal = null; render(); return; }
   if (a === "pick-task-count") {
     const ta = $("#f-theme");
@@ -5520,6 +5636,7 @@ async function onClick(e) {
 }
 document.addEventListener("click", (e) => onClick(e).catch((err) => { console.error(err); dxCaptureError("click", err, { a: e.target && e.target.closest && e.target.closest("[data-act]") ? e.target.closest("[data-act]").dataset.act : "" }); toast("Something went wrong. Try again."); }));
 document.addEventListener("keydown", (e) => {
+  if (S.tour) { if (e.key === "Escape") { e.preventDefault(); tourEnd("skip"); return; } if (e.key === "ArrowRight") { e.preventDefault(); if (S.tour.i < TOUR_STEPS.length - 1) tourGo(S.tour.i + 1); return; } if (e.key === "ArrowLeft") { e.preventDefault(); if (S.tour.i > 0) tourGo(S.tour.i - 1); return; } }
   const tile = e.target && e.target.matches && e.target.matches('[role="button"][data-act]');
   if (tile && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); return; } // photo and video tiles work from the keyboard
   if (e.key === "Tab" && (S.modal || S.lightbox)) { // keep Tab inside the open sheet or photo viewer
