@@ -80,7 +80,6 @@
   .link { display: inline-flex; align-items: center; gap: 2px; background: none; border: none; padding: 0; color: var(--blue); font-weight: 700; font-size: 0.8rem; }
   .link .i { width: 1em; height: 1em; }
   .link-name { background: none; border: none; padding: 0; color: inherit; font-weight: 700; font-size: inherit; }
-  .link-name:hover { color: var(--blue); }
   .rule { height: 1px; background: var(--line); margin: 20px 0; }
   .danger-t { color: var(--hot) !important; }
 
@@ -126,11 +125,9 @@
   /* ---- buttons + inputs ---- */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 10px; padding: 13px 18px; background: var(--go); color: var(--go-ink); font-weight: 800; font-stretch: 84%; font-size: 0.92rem; text-transform: uppercase; letter-spacing: 0.05em; transition: transform 0.12s, filter 0.15s; }
   a.btn { text-decoration: none; }
-  .btn:hover { filter: brightness(1.08); }
   .btn:active { transform: scale(0.98); }
   .btn:disabled { opacity: 0.4; transform: none; filter: none; }
   .btn.ghost { background: var(--raised); color: var(--ink); border-color: var(--line-2); }
-  .btn.ghost:hover { background: var(--raised-2); filter: none; }
   .btn.hot { background: var(--hot); color: var(--hot-ink); }
   .btn.sm { padding: 8px 14px; font-size: 0.78rem; border-radius: 9px; }
   .btn.wide { width: 100%; }
@@ -153,6 +150,8 @@
   .code-in { text-transform: uppercase; letter-spacing: 0.3em; font-family: var(--mono); font-size: 1.1rem; text-align: center; }
   .inline-form { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .inline-form.end { justify-content: flex-end; }
+  .inline-form > input { flex: 1 1 0; min-width: 0; }
+  .inline-form > .btn { flex: none; white-space: nowrap; }
   .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
   .btn-row.end { justify-content: flex-end; }
   .btn-row.between { justify-content: flex-start; }
@@ -167,7 +166,6 @@
   .chips.scroll::-webkit-scrollbar { display: none; }
   .chip-b { flex: none; border: 1px solid var(--line-2); background: none; color: var(--dim); border-radius: 999px; font-size: 0.74rem; font-weight: 700; padding: 6px 13px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; transition: background 0.15s, color 0.15s; }
   .chip-b .i { width: 1em; height: 1em; }
-  .chip-b:hover { color: var(--ink); border-color: var(--dim); }
   .chip-b.on { background: var(--blue); border-color: var(--blue); color: var(--blue-ink); }
   .tabs { display: flex; border-bottom: 1px solid var(--line); margin-top: 6px; background: var(--bg); }
   .tabs button { flex: 1; position: relative; background: none; border: none; padding: 13px 8px 12px; color: var(--faint); font-weight: 800; font-stretch: 84%; text-transform: uppercase; letter-spacing: 0.07em; font-size: 0.8rem; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -203,7 +201,6 @@
   .alert .i { color: var(--hot); margin-top: 1px; }
   .alert.note .i { color: var(--dim); }
   .back-row { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; color: var(--dim); font-weight: 700; font-size: 0.84rem; padding: 14px 0 0; }
-  .back-row:hover { color: var(--ink); }
   .award-row { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .award-row span { color: var(--faint); font-size: 0.8rem; flex: 0 0 104px; }
   .award-row b { flex: 1; }
@@ -248,7 +245,6 @@
   .party-pill { display: inline-flex; align-items: center; gap: 4px; max-width: 46%; background: var(--raised); border: 1px solid var(--line); color: var(--dim); font-size: 0.74rem; font-weight: 700; padding: 5px 8px 5px 11px; border-radius: 999px; }
   .party-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .party-pill .i { width: 14px; height: 14px; }
-  .party-pill:hover { color: var(--ink); }
   .main { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
   .page.anim > * { animation: enter 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   .page.anim > *:nth-child(2) { animation-delay: 0.04s; }
@@ -380,7 +376,6 @@
   .post-caption .link-name { margin-right: 6px; }
   .post-comments { padding: 2px 14px 0; }
   .comment-more { display: block; background: none; border: none; padding: 2px 0 4px; font-size: 0.84rem; color: var(--faint); }
-  .comment-more:hover { color: var(--ink); }
   .comment-row { font-size: 0.88rem; line-height: 1.4; padding: 1px 0; }
   .comment-row .link-name { margin-right: 6px; }
   .comment-form { display: flex; align-items: center; gap: 10px; padding: 8px 0 4px; }
@@ -566,7 +561,6 @@
   .menu { margin: 8px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
   .menu-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 15px 14px; background: none; border: none; border-bottom: 1px solid var(--line); text-align: left; font-weight: 700; font-size: 0.95rem; }
   .menu-row:last-child { border-bottom: none; }
-  .menu-row:hover { background: var(--raised); }
   .menu-ic { width: 34px; height: 34px; border-radius: 10px; background: var(--raised-2); display: grid; place-items: center; color: var(--dim); }
   .menu-row .chev { margin-left: auto; color: var(--faint); width: 18px; height: 18px; }
   .formguide { display: flex; align-items: flex-end; gap: 6px; height: 138px; padding: 14px 12px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
@@ -615,7 +609,6 @@
   .set-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: none; border-bottom: 1px solid var(--line); background: none; text-align: left; font-size: 0.94rem; color: var(--ink); }
   .set-row:last-child { border-bottom: none; }
   .set-row small { display: block; font-size: 0.76rem; color: var(--faint); margin-top: 1px; }
-  .set-row.link:hover { background: var(--raised); }
   .set-row .chev { color: var(--faint); }
   .sw { position: relative; flex: none; width: 46px; height: 28px; border-radius: 14px; border: none; background: var(--raised-2); padding: 0; transition: background 0.18s; }
   .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.18s; }
@@ -626,7 +619,6 @@
   .av-pv { display: block; line-height: 0; }
   .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
   .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; background: var(--sw); padding: 0; transition: transform 0.12s; }
-  .swatch:hover { transform: scale(1.12); }
   .swatch.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sw); }
 
   /* =====================================================================
@@ -659,7 +651,6 @@
   .plays { display: grid; gap: 7px; }
   .plays .cat-h { margin-bottom: 0; }
   .play { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 11px 12px 11px 14px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--raised); color: var(--ink); transition: border-color 0.12s, transform 0.12s; }
-  .play:hover { border-color: var(--go); }
   .play:active { transform: scale(0.99); }
   .play-t { display: grid; gap: 1px; min-width: 0; }
   .play-t b { font-size: 0.94rem; line-height: 1.2; }
@@ -667,7 +658,6 @@
   .odds { flex: none; min-width: 64px; text-align: center; padding: 7px 10px; border-radius: 9px; background: color-mix(in srgb, var(--go) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--go) 50%, var(--line-2)); color: var(--go); font-weight: 900; font-stretch: 66%; font-style: italic; font-size: 1.3rem; line-height: 1; }
   .odds.off { font-size: 0.7rem; font-style: normal; font-stretch: 88%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); background: none; border-color: var(--line-2); line-height: 1.15; padding: 8px 10px; }
   .play.capped { opacity: 0.6; }
-  .play.capped:hover { border-color: var(--line-2); }
   .slip-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line-2); margin-bottom: 12px; }
   .slip-pick.pen { background: color-mix(in srgb, var(--hot) 9%, var(--raised)); border-color: color-mix(in srgb, var(--hot) 40%, var(--line-2)); }
   .slip-pick.pen > .i { color: var(--hot); width: 24px; height: 24px; }
@@ -746,7 +736,6 @@
   .foot-note { text-align: center; margin-top: 18px; font-size: 0.84rem; color: var(--faint); }
   .opt-cards { display: grid; gap: 10px; }
   .opt-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; text-align: left; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); }
-  .opt-card:hover { border-color: var(--go); }
   .opt-ic { width: 44px; height: 44px; border-radius: 12px; background: var(--raised-2); display: grid; place-items: center; color: var(--go); flex: none; }
   .opt-ic svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .opt-tx { display: grid; gap: 2px; flex: 1; }
@@ -906,6 +895,76 @@
   .tut-confetti { position: absolute; left: 50%; top: 32%; width: 0; height: 0; pointer-events: none; z-index: 5; }
   .tut-confetti i { position: absolute; width: 9px; height: 14px; border-radius: 2px; background: var(--c); transform: rotate(var(--r)); opacity: 0; animation: taConf 1.5s var(--d) ease-out both; }
   @keyframes taConf { 0% { opacity: 1; transform: translate(0, 0) rotate(var(--r)); } 100% { opacity: 0; transform: translate(var(--x), 260px) rotate(calc(var(--r) + 540deg)); } }
+  /* ============================ built for fingers ============================
+     Pressed states instead of hover, hit areas of at least 44pt, no text selection on controls, no tap delay. */
+  @media (hover: hover) {
+    .link-name:hover { color: var(--blue); }
+    .btn:hover { filter: brightness(1.08); }
+    .btn.ghost:hover { background: var(--raised-2); filter: none; }
+    .chip-b:hover { color: var(--ink); border-color: var(--dim); }
+    .back-row:hover { color: var(--ink); }
+    .party-pill:hover { color: var(--ink); }
+    .comment-more:hover { color: var(--ink); }
+    .menu-row:hover { background: var(--raised); }
+    .set-row.link:hover { background: var(--raised); }
+    .swatch:hover { transform: scale(1.12); }
+    .play:hover { border-color: var(--go); }
+    .play.capped:hover { border-color: var(--line-2); }
+    .opt-card:hover { border-color: var(--go); }
+  }
+  html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, [data-act]:not(input):not(textarea), .dock, .top, .tabs, .seg, .sheet-head, .grab { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .btn, .icon-btn, .act-btn, .dock-btn, .menu-row, .set-row.link, .opt-card, .pchip, .play, .chip-b, .party-pill, .tabs button, .seg button, .swatch, .tut-back, .onb-back { transition: transform 0.14s ease, background-color 0.14s ease, opacity 0.14s ease, filter 0.14s ease, border-color 0.14s ease, color 0.14s ease; }
+  .btn:not(:disabled):active { transform: scale(0.97); filter: brightness(0.93); }
+  .btn.ghost:not(:disabled):active { background: var(--raised-2); filter: none; }
+  .icon-btn:active, .act-btn:active { background: color-mix(in srgb, var(--ink) 11%, transparent); transform: scale(0.9); }
+  .icon-btn.sm:active { background: var(--raised-2); }
+  .dock-btn:active { transform: scale(0.9); opacity: 0.75; }
+  .menu-row:active, .set-row.link:active { background: var(--raised-2); }
+  .opt-card:active, .pchip:active, .play:active { transform: scale(0.98); background: var(--raised); }
+  .chip-b:active, .party-pill:active, .tabs button:active, .seg button:active { opacity: 0.6; }
+  .swatch:active { transform: scale(0.86); }
+  .tut-back:active, .onb-back:active { transform: scale(0.92); }
+  .back-row:active, .link:active, .link-name:active, .tut-skip:active, .tut-alt:active { opacity: 0.5; }
+  .post-photo-wrap:active { filter: brightness(0.96); }
+  @media (pointer: coarse) {
+    .btn { min-height: 48px; } .btn.sm { min-height: 40px; }
+    .seg button { min-height: 40px; } .tabs button { min-height: 48px; }
+    .chip-b { min-height: 36px; }
+    input[type=text], input[type=number], input[type=search], input[type=email], input[type=password], select { min-height: 48px; }
+    .menu-row, .set-row { min-height: 54px; }
+    .icon-btn.sm { width: 36px; height: 36px; }
+    .swatch, .link, .back-row, .chip-b, .link-name { position: relative; }
+    .icon-btn.sm::after, .swatch::after, .link::after, .back-row::after, .chip-b::after, .link-name::after { content: ""; position: absolute; inset: -7px; }
+    .swatches { gap: 12px; }
+    .back-row { padding-bottom: 6px; }
+  }
+  /* sheets that you can drag down, and that slide away */
+  @supports (height: 100dvh) { .sheet, .sheet-card { max-height: 92dvh; } .lightbox img, .lightbox video { max-height: 78dvh; } }
+  .sheet { will-change: transform; }
+  .sheet.dragging { transition: none; }
+  .scrim.leaving { animation: fadeOut 0.2s ease both; pointer-events: none; }
+  .scrim.leaving .sheet { animation: sink 0.22s cubic-bezier(0.5, 0, 0.9, 0.4) both; }
+  @keyframes fadeOut { to { opacity: 0; } }
+  @keyframes sink { to { transform: translateY(105%); } }
+  .lightbox.dragging img, .lightbox.dragging video { transition: none; }
+  .lightbox img, .lightbox video { transition: transform 0.22s ease; }
+  /* pull to refresh */
+  .ptr { position: fixed; z-index: 35; left: 50%; top: calc(env(safe-area-inset-top) + 56px); width: 38px; height: 38px; margin-left: -19px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); color: var(--ink); opacity: 0; pointer-events: none; transform: translateY(-60px) scale(0.6); }
+  .ptr svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+  .ptr .arc { display: none; }
+  .ptr.armed .arrow { transform: rotate(180deg); color: var(--go); }
+  .ptr.spin .arrow { display: none; } .ptr.spin .arc { display: block; color: var(--go); animation: ptrSpin 0.7s linear infinite; }
+  @keyframes ptrSpin { to { transform: rotate(360deg); } }
+  .main.settle { transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  /* swipe back from the left edge */
+  .edge-back { position: fixed; z-index: 150; left: 0; top: 50%; width: 42px; height: 42px; margin-top: -21px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); color: var(--ink); opacity: 0; pointer-events: none; transform: translateX(-52px); }
+  .edge-back .i { width: 22px; height: 22px; }
+  .edge-back.armed { color: var(--go); border-color: var(--go); }
+  .edge-back.settle { transition: transform 0.2s ease, opacity 0.2s ease; }
+  /* connection */
+  .offline-bar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 12px; background: var(--ink); color: var(--bg); font-size: 0.78rem; font-weight: 700; animation: taUp 0.25s both; }
+  .offline-bar .i { width: 14px; height: 14px; }
   @media (prefers-reduced-motion: reduce) { .tut *, .tut *::before { animation: none !important; transition: none !important; } }
 
   /* ---- the signed-out screen: a logo, a form, nothing else ---- */
@@ -1486,10 +1545,14 @@ function haptic(kind) {
   if (!NATIVE) return;
   try {
     const h = plugin("Haptics"); if (!h) return;
-    const r = kind === "ok" ? h.notification({ type: "SUCCESS" }) : kind === "warn" ? h.notification({ type: "WARNING" }) : h.impact({ style: kind === "heavy" ? "HEAVY" : "LIGHT" });
+    const r = kind === "ok" ? h.notification({ type: "SUCCESS" }) : kind === "warn" ? h.notification({ type: "WARNING" }) : h.impact({ style: kind === "heavy" ? "HEAVY" : kind === "medium" ? "MEDIUM" : "LIGHT" });
     if (r && r.catch) r.catch(() => {});
   } catch {}
 }
+/* which taps feel like something: switching screens, flipping switches and filters, opening sheets, and anything you can't take back */
+const HAPTIC_LIGHT = new Set(["tab", "open-parties", "open-activity", "feed-sort", "board-view", "period", "act-filter", "log-cat", "profile-tab", "you-page", "you-back", "profile-back", "onb-mode", "onb-back", "fb-mode", "set-theme", "toggle-pref", "toggle-lock", "av-color", "pf-color", "av-shuffle", "pf-shuffle", "react-picker", "close-modal", "story-open", "open-statement", "open-vote", "post-menu", "report-reason", "ct-freq-select", "pick-task-count"]);
+const HAPTIC_WARN = new Set(["confirm-delete-party", "confirm-del-party", "confirm-delete-account", "confirm-logout", "confirm-end-season", "del-entry", "del-punish", "del-custom", "leave-party", "remove-account", "pg-remove", "ai-remove-row", "cancel-vote", "close-early"]);
+function hapticFor(a) { return a === "open-create" ? "medium" : HAPTIC_LIGHT.has(a) ? "light" : HAPTIC_WARN.has(a) ? "warn" : ""; }
 
 /* Native setup: mark the page so the app-only styles apply, slide the tab bar away while typing, and follow invite links opened from outside. */
 if (NATIVE) {
@@ -1497,6 +1560,13 @@ if (NATIVE) {
   const typing = (t) => !!(t && t.matches && t.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select"));
   addEventListener("focusin", (e) => { if (typing(e.target)) document.documentElement.classList.add("kb"); });
   addEventListener("focusout", () => setTimeout(() => { if (!typing(document.activeElement)) document.documentElement.classList.remove("kb"); }, 60));
+  // WebKit sends no focusout when a focused field is removed from the page (the sign-in or onboarding form being swapped for the next screen), which left the tab bar hidden. Checking after every screen change fixes that.
+  try {
+    if (typeof MutationObserver === "function" && document.body) new MutationObserver(() => {
+      const cl = document.documentElement.classList;
+      if (cl.contains("kb") && !typing(document.activeElement)) cl.remove("kb");
+    }).observe(document.body, { childList: true, subtree: true });
+  } catch {}
   try {
     const app = plugin("App");
     if (app && app.addListener) app.addListener("appUrlOpen", (ev) => {
@@ -1566,6 +1636,12 @@ function applyTheme() {
   const pref = themePref();
   const dark = pref === "dark" || (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
+  statusBarFor(dark);
+}
+/* the clock and battery must stay readable when the app's theme differs from the phone's */
+function statusBarFor(dark) {
+  if (!NATIVE) return;
+  try { const sb = plugin("StatusBar"); const r = sb && sb.setStyle({ style: dark ? "DARK" : "LIGHT" }); if (r && r.catch) r.catch(() => {}); } catch {}
 }
 applyTheme();
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (themePref() === "system") applyTheme(); }); } catch {}
@@ -1576,7 +1652,7 @@ const S = {
   backend: null, ready: false, pid: null, switchingParty: false, sampleAvailable: null,
   party: null, members: {}, log: [], flags: {}, punishments: {}, reactions: {}, seasons: {}, comments: {}, media: {},
   tut: null, tab: "home", youPage: null, profileId: null, profTab: "posts", periodSel: THIS_WEEK, actFilter: "all", boardView: "board", feedSort: "latest", feedLimit: 20, logCat: "all",
-  subs: [], anim: true, syncError: false,
+  subs: [], anim: true, syncError: false, refreshing: false, offline: typeof navigator !== "undefined" && navigator.onLine === false, tabScroll: {},
   onbMode: "create",
   onbStep: "basics", onbPartyMode: "personal", onbDraft: { partyName: "", yourName: "", theme: "", taskCount: 15 },
   aiGen: { status: "idle", tasks: [], error: null },
@@ -3015,6 +3091,20 @@ function renderLogin() {
    which would otherwise trigger the "someone else deleted this" teardown path immediately — before
    deleteParty() has actually finished wiping the subcollections. */
 let _deletingPartyCode = null;
+const coarse = () => { try { return !!matchMedia("(pointer: coarse)").matches; } catch { return false; } };
+function closeModal() {
+  try { const ae = document.activeElement; if (ae && ae.blur && ae.matches && ae.matches("input, textarea")) ae.blur(); } catch {}
+  S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = ""; render();
+}
+/* close the open sheet if it may be dismissed (a sheet that must be answered has a "noop" backdrop); slides away on a touch screen */
+function dismissModal() {
+  const sc = document.querySelector(".scrim");
+  if (!S.modal || !sc || !sc.dataset || sc.dataset.act !== "scrim") return false;
+  if (!coarse()) { closeModal(); return true; }
+  if (sc.classList.contains("leaving")) return true;
+  sc.classList.add("leaving"); setTimeout(() => { if (S.modal) closeModal(); }, 200);
+  return true;
+}
 function enterParty(code) {
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
@@ -3022,7 +3112,11 @@ function enterParty(code) {
                        // so a switch never flashes stale data (S.switchingParty covers the gap itself)
   localStorage.setItem("rcpt:lastParty", code); localStorage.setItem("rcpt:lastParty:" + S.pid, code);
   S.tab = "home"; S.youPage = null; S.profileId = null; S.profTab = "posts"; S.periodSel = THIS_WEEK; S.anim = true;
-  _seenFeedIds = new Set();
+  _seenFeedIds = new Set(); S.tabScroll = {};
+  startWatchers(code);
+}
+/* (re)open every live listener for the party; leaves what is on screen alone until fresh data arrives */
+function startWatchers(code) {
   const b = S.backend;
   S.subs.push(b.watchParty(code, (p) => {
     if (p && p.deleted === true) {
@@ -3256,6 +3350,8 @@ function render() {
   const ae = document.activeElement;
   const focusId = ae && ae.classList && ae.classList.contains("comment-input") ? ae.dataset.id : null;
   // a field inside a sheet keeps its text and caret when the party updates behind it (a friend posting shouldn't close your keyboard)
+  const scrolls = [...document.querySelectorAll(".sheet-card, .strip")].map((el) => [el.className, el.scrollTop, el.scrollLeft]);
+  const modalKey = S.modal ? S.modal.type : "";
   const keep = ae && ae.id && typeof ae.matches === "function" && ae.matches(".sheet input, .sheet textarea") ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
   try { renderApp(); S.renderError = null; }
   catch (err) {
@@ -3266,6 +3362,11 @@ function render() {
     return;
   }
   postRender();
+  if (scrolls.some((x) => x[1] || x[2]) && modalKey === _modalKey) {
+    const els = [...document.querySelectorAll(".sheet-card, .strip")];
+    scrolls.forEach(([k, t, l], i) => { const el = els[i]; if (el && el.className === k) { if (t) el.scrollTop = t; if (l) el.scrollLeft = l; } });
+  }
+  _modalKey = modalKey;
   if (S.modal && S.modal.type === "photo-crop") cropApply();
   manageFocus();
   drafts.forEach(([id, v]) => { const el = document.querySelector(`.comment-input[data-id="${esc(id)}"]`); if (el) el.value = v; });
@@ -3274,7 +3375,7 @@ function render() {
   S.anim = false;
 }
 /* Sheets and the photo viewer: when one opens, keyboard focus moves into it; when it closes, focus goes back to what opened it. */
-let _dialogKey = "", _opener = null;
+let _dialogKey = "", _opener = null, _modalKey = "";
 function manageFocus() {
   const dlg = document.querySelector(".sheet, .lightbox");
   const key = dlg ? (S.modal ? "m:" + S.modal.type : "lightbox") : "";
@@ -3412,8 +3513,8 @@ const MODE_ICONS = {
 };
 function createStepBasics(pref) {
   return `<div class="card">
-    <label class="field"><span class="lbl">Party name</span><input type="text" id="f-party" maxlength="32" placeholder="Study Group" value="${esc(S.onbDraft.partyName)}" /></label>
-    <label class="field"><span class="lbl">Your name</span><input type="text" id="f-name" maxlength="24" value="${esc(S.onbDraft.yourName || pref)}" placeholder="First name or handle" /></label>
+    <label class="field"><span class="lbl">Party name</span><input type="text" id="f-party" maxlength="32" autocapitalize="words" enterkeyhint="next" data-next="#f-name" placeholder="Study Group" value="${esc(S.onbDraft.partyName)}" /></label>
+    <label class="field"><span class="lbl">Your name</span><input type="text" id="f-name" maxlength="24" autocapitalize="words" autocomplete="nickname" enterkeyhint="go" data-enter="onb-continue-basics" value="${esc(S.onbDraft.yourName || pref)}" placeholder="First name or handle" /></label>
     ${avatarPickerBlock()}
     <button class="btn wide" data-act="onb-continue-basics">Continue</button>
   </div>`;
@@ -3479,15 +3580,15 @@ function taskReviewPanel(kind) {
           <input type="text" class="ai-name" value="${esc(t.name)}" aria-label="Task name" />
           <button class="chip-b rm" data-act="ai-remove-row" data-id="${esc(t.id)}" aria-label="Remove">${ico("close")}</button>
           <input type="text" class="ai-cat" value="${esc(t.cat)}" aria-label="Category" />
-          <input class="ai-pts" type="number" min="${MIN_AI_PTS}" max="${MAX_AI_PTS}" value="${t.points}" aria-label="Points" />
+          <input class="ai-pts" type="number" inputmode="numeric" min="${MIN_AI_PTS}" max="${MAX_AI_PTS}" value="${t.points}" aria-label="Points" />
           <select class="ai-freq-type" data-act="ai-freq-type-change" aria-label="Limit">
             <option value="" ${!type ? "selected" : ""}>No limit</option>
             <option value="day" ${type === "day" ? "selected" : ""}>Per day</option>
             <option value="week" ${type === "week" ? "selected" : ""}>Per week</option>
             <option value="cooldown" ${isCooldown ? "selected" : ""}>Cooldown</option>
           </select>
-          <input class="ai-freq-n" type="number" min="1" max="${type === "week" ? 7 : 5}" title="Times" value="${freq && !isCooldown ? freq.limit : 1}" style="${isCooldown ? "display:none" : ""}" />
-          <input class="ai-freq-hrs" type="number" min="1" max="999" title="Cooldown amount" value="${isCooldown ? (cdInDays ? cdHours / 24 : cdHours) : 2}" style="${isCooldown ? "" : "display:none"}" />
+          <input class="ai-freq-n" type="number" inputmode="numeric" min="1" max="${type === "week" ? 7 : 5}" title="Times" value="${freq && !isCooldown ? freq.limit : 1}" style="${isCooldown ? "display:none" : ""}" />
+          <input class="ai-freq-hrs" type="number" inputmode="numeric" min="1" max="999" title="Cooldown amount" value="${isCooldown ? (cdInDays ? cdHours / 24 : cdHours) : 2}" style="${isCooldown ? "" : "display:none"}" />
           <select class="ai-freq-unit" style="${isCooldown ? "" : "display:none"}">
             <option value="1" ${isCooldown && !cdInDays ? "selected" : ""}>hrs</option>
             <option value="24" ${!isCooldown || cdInDays ? "selected" : ""}>days</option>
@@ -3498,7 +3599,7 @@ function taskReviewPanel(kind) {
     <div class="ai-add">
       <input type="text" id="ai-new-name" placeholder="Add a task…" />
       <input type="text" id="ai-new-cat" placeholder="Category" />
-      <input type="number" id="ai-new-pts" placeholder="Pts" value="10" />
+      <input type="number" inputmode="numeric" id="ai-new-pts" placeholder="Pts" value="10" />
       <button class="btn ghost sm" data-act="ai-add-row">Add</button>
     </div>
     ${S.sampleAvailable === false || (isRegen && (S.party.themeGenCount || 0) >= MAX_AI_GENERATIONS) ? "" : taskCountPicker()}
@@ -3573,8 +3674,8 @@ function renderOnboardScreen() {
     <div class="gate${gateAnim("join")}">
       ${inv ? `<div class="hero compact">${brandBlock(true)}<h1>You're invited</h1><p>Join ${esc(inv.name)}. Choose a name to get started.</p></div>${inviteBanner(inv.name, true)}` : HOSTED ? head("Join a party", "Enter the code your friend sent you.") : `${heroBlock()}${sampleBoard()}${toggle("join")}`}
       <div class="card">
-        <label class="field"><span class="lbl">Invite code</span><input type="text" id="f-code" maxlength="5" placeholder="5 letters" class="code-in" autocapitalize="characters" value="${esc(S.joinCode || "")}" /></label>
-        <label class="field"><span class="lbl">Your name</span><input type="text" id="f-name" maxlength="24" value="${esc(pref)}" placeholder="First name or handle" /></label>
+        <label class="field"><span class="lbl">Invite code</span><input type="text" id="f-code" maxlength="5" placeholder="5 letters" class="code-in" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="next" data-next="#f-name" value="${esc(S.joinCode || "")}" /></label>
+        <label class="field"><span class="lbl">Your name</span><input type="text" id="f-name" maxlength="24" autocapitalize="words" autocomplete="nickname" enterkeyhint="go" data-enter="do-join" value="${esc(pref)}" placeholder="First name or handle" /></label>
         ${avatarPickerBlock()}
         <button class="btn wide" data-act="do-join">Join the party</button>
       </div>
@@ -3692,8 +3793,9 @@ function renderApp() {
           <span class="grow"></span>
           <button class="icon-btn" data-act="open-activity" aria-label="Activity${actN ? " (" + actN + " new)" : ""}">${ico("bell")}${actN ? `<span class="badge-n">${actN > 9 ? "9+" : actN}</span>` : ""}</button>
         </div>
+        ${S.offline ? `<div class="offline-bar" role="status">${ico("alert")}You're offline. Posts will go through when you're back.</div>` : ""}
       </header>
-      <main class="main"><div class="page${S.anim ? " anim" : ""}">${renderTab()}</div></main>
+      <main class="main"${S.refreshing ? ' style="transform:translateY(58px)"' : ""}><div class="page${S.anim ? " anim" : ""}">${renderTab()}</div></main>
       <nav class="dock" aria-label="Main">${DOCK.map(([id, label, icon]) => id === "create"
         ? `<button class="dock-plus" data-act="open-create" aria-label="Log a task">${ico("plus")}</button>`
         : `<button class="dock-btn" data-act="tab" data-tab="${id}" aria-current="${S.tab === id && !(S.profileId && id === "you")}" aria-label="${label}">
@@ -4356,7 +4458,7 @@ function commentSection(entryId) {
     ${shown.map((c) => `<div class="comment-row"><button class="link-name" data-act="open-profile" data-id="${esc(c.authorId)}">${esc(firstName(c.authorName))}</button>${esc(c.text)}${HOSTED && c.authorId !== S.pid ? `<button class="cm-flag" data-act="report-open" data-kind="comment" data-id="${esc(entryId)}" data-author="${esc(c.authorId)}" aria-label="Report this comment">${ico("flag")}</button>` : ""}</div>`).join("")}
     <div class="comment-form">
       <span class="cf-av">${av(me, 24)}</span>
-      <input type="text" class="comment-input" data-id="${esc(entryId)}" maxlength="240" placeholder="Add a comment…" aria-label="Add a comment" />
+      <input type="text" class="comment-input" data-id="${esc(entryId)}" maxlength="240" enterkeyhint="send" autocapitalize="sentences" placeholder="Add a comment…" aria-label="Add a comment" />
       <button class="comment-send" data-act="comment-send" data-id="${esc(entryId)}">Post</button>
     </div>
   </div>`;
@@ -4522,7 +4624,7 @@ function punishSection() {
         <p class="hint" style="margin-top:0">Nominate from here, or write your own during a vote.</p>
         ${pool.map((t, i) => `<div class="pool-row"><span class="tx">${esc(t)}</span><button class="chip-b" data-act="del-punish" data-i="${i}">Remove</button></div>`).join("") || '<div class="empty-state"><b>Empty</b></div>'}
         <div class="inline-form">
-          <input type="text" id="pu-new" maxlength="160" placeholder="Add a penalty…" />
+          <input type="text" id="pu-new" maxlength="160" enterkeyhint="done" data-enter="add-punish" placeholder="Add a penalty…" />
           <button class="btn sm" data-act="add-punish">Add</button>
         </div>
       </div>
@@ -4881,7 +4983,7 @@ function viewYouTaskList() {
     <div class="card form-grid">
       <label class="field span2"><span class="lbl">Task</span><input type="text" id="ct-name" maxlength="48" placeholder="Walk the dog" /></label>
       <label class="field"><span class="lbl">Category</span><input type="text" id="ct-cat" maxlength="28" placeholder="Goals" /></label>
-      <label class="field"><span class="lbl">Points</span><input type="number" id="ct-pts" min="1" max="50" value="10" /></label>
+      <label class="field"><span class="lbl">Points</span><input type="number" inputmode="numeric" id="ct-pts" min="1" max="50" value="10" /></label>
       <label class="field"><span class="lbl">Limit</span>
         <select id="ct-freq" data-act="ct-freq-select">
           <option value="">No limit</option>
@@ -4895,7 +4997,7 @@ function viewYouTaskList() {
       </label>
       <label class="field" id="ct-freq-cd-wrap" style="display:none"><span class="lbl">Every</span>
         <div class="inline-form">
-          <input type="number" id="ct-freq-hours" min="1" max="999" value="2" style="width:70px" />
+          <input type="number" inputmode="numeric" id="ct-freq-hours" min="1" max="999" value="2" style="width:70px" />
           <select id="ct-freq-unit" style="width:90px"><option value="1">hours</option><option value="24" selected>days</option></select>
         </div>
       </label>
@@ -4912,7 +5014,7 @@ function viewYouTaskList() {
 }
 function viewYouEditProfile() {
   const me = S.members[S.pid] || {};
-  return `<label class="field"><span class="lbl">Display name</span><input type="text" id="pf-name" maxlength="24" value="${esc(me.name)}" /></label>
+  return `<label class="field"><span class="lbl">Display name</span><input type="text" id="pf-name" maxlength="24" autocapitalize="words" enterkeyhint="done" data-done value="${esc(me.name)}" /></label>
     <label class="field"><span class="lbl">Bio</span><textarea id="pf-bio" rows="3" maxlength="150" placeholder="A short bio (optional)">${esc(me.bio || "")}</textarea></label>
     <div class="field"><span class="lbl">Profile picture</span>
       <div class="av-picker">
@@ -5001,7 +5103,7 @@ function quickTaskForm(first) {
   return `<div class="card quick-task" style="margin-bottom:14px">
     <div class="form-grid">
       <label class="field span2"><span class="lbl">${first ? "What did you do?" : "New task"}</span><input type="text" id="qt-name" maxlength="48" placeholder="Walk the dog" /></label>
-      <label class="field"><span class="lbl">Points</span><input type="number" id="qt-pts" min="1" max="50" value="10" /></label>
+      <label class="field"><span class="lbl">Points</span><input type="number" inputmode="numeric" id="qt-pts" min="1" max="50" value="10" /></label>
       <label class="field"><span class="lbl">Category</span><input type="text" id="qt-cat" maxlength="28" placeholder="Goals" /></label>
     </div>
     <button class="btn wide" data-act="quick-task">Continue to photo</button>
@@ -5096,7 +5198,7 @@ function renderModal() {
     const personal = partyMode() === "personal";
     return sheetWrap("Choose a task", allTasks.length ? `
       ${m.quick ? quickTaskForm(false) : `<button class="chip-b" data-act="quick-open" style="margin-bottom:10px">+ New task</button>`}
-      <input type="search" id="log-q" placeholder="Search ${allTasks.length} task${allTasks.length === 1 ? "" : "s"}…" value="${esc(S.logQ)}" data-act="log-q" />
+      <input type="search" id="log-q" enterkeyhint="search" data-done autocapitalize="none" autocorrect="off" placeholder="Search ${allTasks.length} task${allTasks.length === 1 ? "" : "s"}…" value="${esc(S.logQ)}" data-act="log-q" />
       <div class="chips scroll">${cats.map((c) => `<button class="chip-b${cat === c ? " on" : ""}" data-act="log-cat" data-c="${esc(c)}">${c === "all" ? "All" : esc(c)}</button>`).join("")}</div>
       <div class="plays">${filtered.map((g) => `
         <div class="cat-h"><h3>${esc(g.cat)}</h3><small>${g.tasks.length}</small></div>
@@ -5266,6 +5368,7 @@ async function onClick(e) {
   const a = el.dataset.act, d = el.dataset;
   if (!DX_QUIET.has(a)) dx("act", { a, v: DX.view, n: DX.acts });
   if (!S.modal && !S.lightbox) _lastTap = { act: a, id: d.id && SAFE_ID.test(d.id) ? d.id : "" };
+  const hk = hapticFor(a); if (hk) haptic(hk);
 
   if (a === "onb-mode") { S.onbMode = d.mode; renderOnboard(); return; }
   if (a === "av-shuffle") { S.draftAv.seed = (Math.random() * 1e9) | 0; renderOnboard(); return; }
@@ -5468,9 +5571,15 @@ async function onClick(e) {
     const sameTab = d.tab === S.tab;
     S.profileId = null;
     if (d.tab === "log") { S.modal = { type: "create" }; render(); return; }
+    const from = S.tab;
     S.tab = d.tab === "hq" ? "home" : d.tab;
     if (sameTab && S.tab === "you") { S.youPage = null; S.profTab = "posts"; }
-    S.anim = true; render(); scrollTo({ top: 0, behavior: "smooth" }); return;
+    S.tabScroll = S.tabScroll || {};
+    if (!sameTab) S.tabScroll[from] = window.scrollY || 0;
+    S.anim = true; render();
+    if (sameTab) scrollTo({ top: 0, behavior: "smooth" }); // tapping the tab you are on goes back to the top
+    else { const y = S.tabScroll[S.tab] || 0; requestAnimationFrame(() => scrollTo(0, y)); } // a different tab opens where you left it
+    return;
   }
   if (a === "open-create") { S.modal = { type: "create" }; render(); return; }
   if (a === "goto-party-tasks") { S.modal = null; S.tab = "you"; S.youPage = "party"; render(); return; }
@@ -5517,8 +5626,8 @@ async function onClick(e) {
     toast(t ? freqWaitMessage(S.pid, t) : "Already posted");
     return;
   }
-  if (a === "scrim") { if (e.target === el) { S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = ""; render(); } return; }
-  if (a === "close-modal") { S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = ""; render(); return; }
+  if (a === "scrim") { if (e.target === el && !dismissModal()) closeModal(); return; }
+  if (a === "close-modal") { if (!dismissModal()) closeModal(); return; }
   if (a === "open-footage") { S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = ""; S.modal = { type: "footage", period: d.period }; render(); return; }
   if (a === "confirm-footage") {
     const note = ($("#log-note") && $("#log-note").value) || S.draftNote;
@@ -5770,6 +5879,14 @@ document.addEventListener("keydown", (e) => {
     }
   }
   if (e.key === "Escape") { if (S.lightbox) { S.lightbox = null; render(); } else if (S.modal) { S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; render(); } }
+  if (e.key === "Enter" && e.target.dataset && (e.target.dataset.next || e.target.dataset.enter || e.target.dataset.done != null) && e.target.tagName !== "TEXTAREA") {
+    e.preventDefault();
+    const t = e.target.dataset;
+    if (t.next) { const n = document.querySelector(t.next); if (n && n.focus) n.focus(); }
+    else if (t.enter) { const b = document.querySelector('[data-act="' + t.enter + '"]'); if (b && b.click) b.click(); }
+    else if (e.target.blur) e.target.blur();
+    return;
+  }
   if (e.key === "Enter" && e.target.id === "fb-pass") { e.preventDefault(); fbSubmitEmail(); return; }
   if (e.key === "Enter" && e.target.id === "inv-to") { e.preventDefault(); const b = document.querySelector('[data-act="inv-add"]'); if (b) b.click(); return; }
   if (e.key === "Enter" && e.target.classList && e.target.classList.contains("comment-input")) {
@@ -6339,6 +6456,189 @@ async function bootHosted() {
   S.ready = true;
   _fb.auth.onAuthStateChanged((u) => { onAuth(u); });
 }
+
+/* ============================ touch: gestures and phone integration ============================
+   Pull down to refresh, drag a sheet or photo down to close it, swipe in from the left edge to go back,
+   press and hold a post for its menu. Each gesture decides what it is after a few pixels of movement,
+   so ordinary scrolling and taps are left alone. */
+const pullDone = (pull) => pull >= 72;
+const sheetDismisses = (dy, vy) => dy > 110 || (dy > 36 && vy > 0.6); // vy is px per ms
+const edgeBackDone = (dx, dy) => dx > 72 && Math.abs(dy) < 64;
+const rubber = (d, max) => max * (1 - Math.exp(-Math.max(0, d) / max)); // resistance: the further you pull, the less it moves
+const isField = (el) => !!(el && el.matches && el.matches("input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select"));
+const q1 = (sel) => document.querySelector(sel);
+let _G = null, _swallow = 0;
+
+function gestureChrome() {
+  if (q1("#ptr")) return;
+  try {
+    document.body.insertAdjacentHTML("beforeend", `<div class="ptr" id="ptr" aria-hidden="true"><svg class="arrow" viewBox="0 0 24 24"><path d="M12 5v13"/><path d="M6 12l6 6 6-6"/></svg><svg class="arc" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div><div class="edge-back" id="edge-back" aria-hidden="true">${ico("back")}</div>`);
+  } catch {}
+}
+/* the same thing the system back swipe does: close what is open, or step back one screen */
+function goBack() {
+  if (S.lightbox) { S.lightbox = null; haptic("light"); render(); return true; }
+  if (S.modal) return dismissModal();
+  const b = q1('[data-act="profile-back"], [data-act="you-back"], [data-act="onb-back"], .onb-back');
+  if (b && b.click) { b.click(); return true; }
+  return false;
+}
+/* pull to refresh: listen again from the start, which also fixes a stuck "can't load updates" state */
+async function refreshNow() {
+  const t0 = Date.now(); S.refreshing = true;
+  try {
+    if (HOSTED && typeof _fb !== "undefined" && _fb) await syncMyParties();
+    if (S.party) { S.subs.forEach((u) => { try { u(); } catch {} }); S.subs = []; S.syncError = false; startWatchers(S.party.code); }
+  } catch {}
+  const wait = 700 - (Date.now() - t0); if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  S.refreshing = false;
+}
+
+document.addEventListener("touchstart", (e) => {
+  _G = null;
+  if (S.tut || S.locked || S.crop || !e.touches || e.touches.length !== 1) return;
+  const t = e.touches[0], tg = e.target;
+  if (!tg || !tg.closest || tg.closest(".crop-vp, input[type=range], video[controls]")) return;
+  gestureChrome();
+  const g = { x: t.clientX, y: t.clientY, tg, mode: "", vy: 0, ly: t.clientY, lt: Date.now(), dx: 0, dy: 0, armed: false, cand: {}, lp: 0, pull: 0 };
+  if (S.lightbox) g.cand.down = "lb";
+  else if (S.modal) {
+    const sc = q1(".scrim"), card = tg.closest(".sheet-card");
+    if (sc && sc.dataset && sc.dataset.act === "scrim" && !isField(tg) && (!card || tg.closest(".grab, .sheet-head") || card.scrollTop <= 0)) g.cand.down = "sheet";
+  } else {
+    const strip = tg.closest(".strip");
+    if (g.x <= 22 && !(strip && strip.scrollLeft > 0)) g.cand.edge = true;
+    if ((window.scrollY || 0) <= 0 && S.party && !S.refreshing && !isField(tg)) g.cand.down = "ptr";
+    const post = tg.closest(".post");
+    const mb = post && !isField(tg) && !tg.closest(".comment-form, .post-actions") ? post.querySelector('[data-act="post-menu"]') : null;
+    if (mb) g.lp = setTimeout(() => { if (_G === g && !g.mode) { _G = null; haptic("medium"); mb.click(); _swallow = Date.now(); } }, 480);
+  }
+  _G = g;
+}, { passive: true });
+
+document.addEventListener("touchmove", (e) => {
+  const g = _G;
+  if (!g || !e.touches || e.touches.length !== 1) return;
+  const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y, now = Date.now();
+  g.dx = dx; g.dy = dy;
+  if (g.lp && Math.hypot(dx, dy) > 10) { clearTimeout(g.lp); g.lp = 0; }
+  const dt = now - g.lt; if (dt > 0) g.vy = 0.7 * g.vy + 0.3 * ((t.clientY - g.ly) / dt);
+  g.ly = t.clientY; g.lt = now;
+  if (!g.mode) {
+    if (Math.hypot(dx, dy) < 8) return;
+    if (g.cand.edge && dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.3) g.mode = "edge";
+    else if (g.cand.down && dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.2) g.mode = g.cand.down;
+    else {
+      if (Math.abs(dy) > 14 && isField(document.activeElement) && !isField(g.tg)) { try { document.activeElement.blur(); } catch {} } // scrolling puts the keyboard away
+      if (g.lp) clearTimeout(g.lp);
+      _G = null; return;
+    }
+  }
+  if (e.cancelable) e.preventDefault();
+  gestureMove(g, dx, dy);
+}, { passive: false });
+
+function gestureMove(g, dx, dy) {
+  if (g.mode === "sheet") {
+    const sh = q1(".sheet"), sc = q1(".scrim"); if (!sh) return;
+    const y = Math.max(0, dy); sh.classList.add("dragging"); sh.style.transform = `translateY(${y}px)`;
+    if (sc) sc.style.background = `rgba(2,4,8,${(0.7 * (1 - Math.min(1, y / 420))).toFixed(3)})`;
+  } else if (g.mode === "lb") {
+    const lb = q1(".lightbox"), m = lb && lb.querySelector("img, video"); if (!lb || !m) return;
+    const y = Math.max(0, dy);
+    lb.classList.add("dragging"); m.style.transform = `translateY(${y}px) scale(${(1 - Math.min(0.25, y / 1200)).toFixed(3)})`;
+    lb.style.background = `rgba(2,4,8,${(0.95 * (1 - Math.min(1, y / 360))).toFixed(3)})`;
+  } else if (g.mode === "edge") {
+    const b = q1("#edge-back"); if (!b) return;
+    const arm = edgeBackDone(dx, dy);
+    b.classList.remove("settle"); b.style.opacity = String(Math.min(1, dx / 50)); b.style.transform = `translateX(${Math.min(56, Math.max(0, dx) * 0.55) - 52}px)`;
+    if (arm !== g.armed) { g.armed = arm; b.classList.toggle("armed", arm); if (arm) haptic("light"); }
+  } else if (g.mode === "ptr") {
+    const main = q1(".main"), p = q1("#ptr"), pull = rubber(dy, 130); g.pull = pull;
+    if (main) { main.classList.remove("settle"); main.style.transform = `translateY(${pull.toFixed(1)}px)`; }
+    if (p) {
+      p.style.opacity = String(Math.min(1, pull / 46)); p.style.transform = `translateY(${(pull - 56).toFixed(1)}px) scale(${(0.6 + Math.min(0.4, pull / 150)).toFixed(2)})`;
+      const arm = pullDone(pull); p.classList.toggle("armed", arm);
+      if (arm !== g.armed) { g.armed = arm; if (arm) haptic("light"); }
+    }
+  }
+}
+
+async function gestureEnd(cancelled) {
+  const g = _G; _G = null;
+  if (!g) return;
+  if (g.lp) clearTimeout(g.lp);
+  if (!g.mode) { // a tap on empty space puts the keyboard away
+    if (!cancelled && isField(document.activeElement) && !g.tg.closest("input, textarea, select, label, button, a, [data-act]")) { try { document.activeElement.blur(); } catch {} }
+    return;
+  }
+  if (g.mode === "sheet") {
+    const sh = q1(".sheet"), sc = q1(".scrim");
+    if (!cancelled && sheetDismisses(g.dy, g.vy)) {
+      haptic("light");
+      if (sh) { sh.style.transition = "transform 0.2s ease-out"; sh.style.transform = "translateY(105%)"; }
+      if (sc) { sc.style.transition = "background 0.2s"; sc.style.background = "rgba(2,4,8,0)"; }
+      setTimeout(() => { if (S.modal) closeModal(); }, 190);
+    } else if (sh) {
+      sh.style.transition = "transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1)"; sh.style.transform = ""; if (sc) sc.style.background = "";
+      setTimeout(() => { sh.classList.remove("dragging"); sh.style.transition = ""; }, 300);
+    }
+  } else if (g.mode === "lb") {
+    const lb = q1(".lightbox"), m = lb && lb.querySelector("img, video");
+    if (!cancelled && sheetDismisses(g.dy, g.vy)) { haptic("light"); S.lightbox = null; render(); }
+    else if (lb && m) { m.style.transform = ""; lb.style.background = ""; setTimeout(() => lb.classList.remove("dragging"), 240); }
+  } else if (g.mode === "edge") {
+    const b = q1("#edge-back");
+    if (b) { b.classList.add("settle"); b.classList.remove("armed"); b.style.opacity = "0"; b.style.transform = "translateX(-52px)"; }
+    if (!cancelled && edgeBackDone(g.dx, g.dy)) goBack();
+  } else if (g.mode === "ptr") {
+    const main = q1(".main"), p = q1("#ptr");
+    if (!cancelled && pullDone(g.pull)) {
+      if (main) { main.classList.add("settle"); main.style.transform = "translateY(58px)"; }
+      if (p) { p.classList.add("spin"); p.classList.remove("armed"); p.style.opacity = "1"; p.style.transform = "translateY(2px) scale(1)"; }
+      dx("refresh", { a: "pull" });
+      await refreshNow();
+      haptic("ok");
+    }
+    const m2 = q1(".main"); if (m2) { m2.classList.add("settle"); m2.style.transform = ""; }
+    const p2 = q1("#ptr"); if (p2) { p2.classList.remove("spin", "armed"); p2.style.opacity = "0"; p2.style.transform = "translateY(-60px) scale(0.6)"; }
+    if (S.party) renderSoon();
+  }
+}
+document.addEventListener("touchend", () => { gestureEnd(false); }, { passive: true });
+document.addEventListener("touchcancel", () => { gestureEnd(true); }, { passive: true });
+/* a press-and-hold that opened a menu must not also count as a tap on whatever was under the finger */
+document.addEventListener("click", (e) => { if (_swallow && Date.now() - _swallow < 900) { _swallow = 0; e.stopPropagation(); e.preventDefault(); } }, true);
+
+/* links to other pages open in the in-app browser, not by leaving the app */
+function openLink(url) {
+  try { const b = plugin("Browser"); if (b && b.open) { const r = b.open({ url }); if (r && r.catch) r.catch(() => {}); return; } } catch {}
+  window.open(url, "_blank");
+}
+document.addEventListener("click", (e) => {
+  if (!NATIVE) return;
+  const a = e.target && e.target.closest && e.target.closest("a[href]");
+  if (!a) return;
+  let u; try { u = new URL(a.getAttribute("href"), location.href); } catch { return; }
+  if (!/^https?:$/.test(u.protocol)) return; // sms:, mailto: and friends go to the phone as usual
+  if (a.target === "_blank" || u.origin !== location.origin) { e.preventDefault(); openLink(u.href); }
+});
+
+/* phone settings: no pinch-zoom, no keyboard toolbar, the focused field scrolled into view, and connection changes */
+if (NATIVE) {
+  try { const vp = q1('meta[name="viewport"]'); if (vp && vp.setAttribute) vp.setAttribute("content", "width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"); } catch {}
+  try {
+    const kb = plugin("Keyboard");
+    if (kb) {
+      const r = kb.setAccessoryBarVisible && kb.setAccessoryBarVisible({ isVisible: false }); if (r && r.catch) r.catch(() => {});
+      const l = kb.addListener && kb.addListener("keyboardDidShow", () => { try { const a = document.activeElement; if (isField(a) && a.scrollIntoView) a.scrollIntoView({ block: "center", behavior: "smooth" }); } catch {} });
+      if (l && l.catch) l.catch(() => {});
+    }
+  } catch {}
+}
+addEventListener("offline", () => { S.offline = true; haptic("warn"); if (S.party || S.loggedOut) renderSoon(); });
+addEventListener("online", () => { S.offline = false; if (S.party) toast("Back online"); if (S.party || S.loggedOut) renderSoon(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.party && !S.modal && !S.locked) renderSoon(); }); // times and countdowns catch up on return
 
 /* ============================ boot ============================ */
 async function boot() {

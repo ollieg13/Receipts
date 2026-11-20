@@ -1,3 +1,4 @@
+import fs from "node:fs";
 // The game's rules and the helpers behind the screens, checked without a database.
 // Run with: node tests/logic.test.mjs   (also part of npm test)
 process.env.TZ = "America/Los_Angeles"; // a zone with daylight-saving changes, to catch day-counting mistakes
@@ -704,7 +705,7 @@ check("inside the iPhone app: no Google button, no install prompts, taps buzz; i
   assert(!app.html.includes("fb-google") && !app.html.includes("Continue with Google") && app.html.includes("fb-email-submit"), "email only");
   assert(/house rules/.test(app.html) && app.html.includes("privacy.html#terms"), "sign-up shows the agreement");
   app.ev(`haptic("ok"); haptic("light"); haptic("heavy"); haptic("warn")`);
-  eq(calls.map((x) => x.slice(0, 2).join(".") + ":" + JSON.stringify(x[2] || {})), ['App.addListener:"appUrlOpen"', 'BiometricAuthNative.checkBiometry:{}', 'SplashScreen.hide:{}', 'Haptics.notification:{"type":"SUCCESS"}', 'Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"HEAVY"}', 'Haptics.notification:{"type":"WARNING"}']);
+  eq(calls.map((x) => x.slice(0, 2).join(".") + ":" + JSON.stringify(x[2] || {})), ['App.addListener:"appUrlOpen"', 'BiometricAuthNative.checkBiometry:{}', 'StatusBar.setStyle:{"style":"LIGHT"}', 'Keyboard.setAccessoryBarVisible:{"isVisible":false}', 'Keyboard.addListener:"keyboardDidShow"', 'SplashScreen.hide:{}', 'Haptics.notification:{"type":"SUCCESS"}', 'Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"HEAVY"}', 'Haptics.notification:{"type":"WARNING"}']);
   app.stop();
   eq(c.ev("NATIVE"), false);
   eq(c.ev("haptic('ok')"), undefined); // nothing happens in a browser
@@ -820,6 +821,88 @@ check("in the tutorial the heart can be tapped and the avatar colour can be chan
   eq(ev(`S.members.a.avatarColor`), 3);
   ev(`S.tut = null`);
 });
+
+heading("built for touch");
+const nativeApp = (extra = {}) => {
+  const calls = [];
+  const cap = { isNativePlatform: () => true, registerPlugin: (name) => new Proxy({}, { get: (_, m) => (arg) => { calls.push(name + "." + String(m) + ":" + JSON.stringify(arg === undefined ? null : arg)); if (m === "checkBiometry") return Promise.resolve({ isAvailable: false }); return undefined; } }) };
+  const app = createClient({ uid: "z", fs: null, hosted: true, now: () => clock, capacitor: cap, ...extra });
+  app.ev(`S.ready = true; S.loggedOut = false; S.pid = "a"; S.party = { code: "ABCDE", name: "T", ownerId: "a", customTasks: [], punishmentPool: [], mode: "personal" }; S.members = ${JSON.stringify(members)}; S.modal = null; S.tab = "home"; render()`);
+  calls.length = 0;
+  return { app, calls };
+};
+check("gesture thresholds: a short pull does nothing, a long or fast one counts", () => {
+  eq([ev(`pullDone(40)`), ev(`pullDone(72)`), ev(`pullDone(120)`)], [false, true, true]);
+  eq([ev(`sheetDismisses(20, 0)`), ev(`sheetDismisses(60, 0.2)`), ev(`sheetDismisses(60, 0.9)`), ev(`sheetDismisses(140, 0)`)], [false, false, true, true]);
+  eq([ev(`edgeBackDone(40, 0)`), ev(`edgeBackDone(90, 10)`), ev(`edgeBackDone(90, 120)`)], [false, true, false]);
+  const r = [10, 100, 400].map((d) => ev(`rubber(${d}, 130)`));
+  assert(r[0] < r[1] && r[1] < r[2] && r[2] < 130, "resistance grows but never passes the limit");
+});
+check("the right taps buzz: switching screens, opening +, anything destructive, and nothing for ordinary taps", () => {
+  eq([ev(`hapticFor("tab")`), ev(`hapticFor("open-create")`), ev(`hapticFor("confirm-logout")`), ev(`hapticFor("toggle-pref")`), ev(`hapticFor("react")`), ev(`hapticFor("copy-code")`)], ["light", "medium", "warn", "light", "", ""]);
+  const { app, calls } = nativeApp();
+  app.click("tab", { tab: "standings" });
+  app.click("open-create");
+  app.click("confirm-logout");
+  eq(calls.filter((x) => x.startsWith("Haptics.")).slice(0, 3), ['Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"MEDIUM"}', 'Haptics.notification:{"type":"WARNING"}']);
+});
+check("the status bar follows the app's own light or dark choice, not just the phone's", async () => {
+  const { app, calls } = nativeApp();
+  await app.click("set-theme", { v: "dark" });
+  await app.click("set-theme", { v: "light" });
+  eq(calls.filter((x) => x.startsWith("StatusBar.")), ['StatusBar.setStyle:{"style":"DARK"}', 'StatusBar.setStyle:{"style":"LIGHT"}']);
+});
+check("each tab remembers where you were; tapping the tab you are on goes to the top", async () => {
+  const { app } = nativeApp();
+  app.ev(`window.scrollY = 640; scrollTo = (a, b) => { globalThis.__st = [a, b]; }`);
+  await app.click("tab", { tab: "standings" });
+  eq(app.ev(`S.tabScroll.home`), 640);
+  app.ev(`window.scrollY = 90`);
+  await app.click("tab", { tab: "home" });
+  eq(app.ev(`S.tabScroll.standings`), 90);
+  await new Promise((r) => setTimeout(r, 10));
+  eq(app.ev(`globalThis.__st`), [0, 640]);
+  await app.click("tab", { tab: "home" });
+  eq(app.ev(`globalThis.__st[0]`), { top: 0, behavior: "smooth" });
+});
+check("links open in the in-app browser; phone links and the app's own screens are left alone", () => {
+  const { app, calls } = nativeApp();
+  app.ev(`openLink("https://example.com/privacy.html")`);
+  assert(calls.includes('Browser.open:{"url":"https://example.com/privacy.html"}'), "Browser.open was called: " + calls.join(" | "));
+  const web = createClient({ uid: "w", fs: null, hosted: true, now: () => clock });
+  web.ev(`window.open = (u) => { globalThis.__opened = u; }; openLink("https://example.com/x")`);
+  eq(web.ev(`globalThis.__opened`), "https://example.com/x");
+});
+check("going offline shows a bar and says so; coming back removes it", () => {
+  const { app } = nativeApp();
+  app.ev(`S.offline = true; render()`);
+  assert(app.html.includes("offline-bar") && app.html.includes("You're offline"), "bar shown");
+  app.ev(`S.offline = false; render()`);
+  assert(!app.html.includes("offline-bar"), "bar gone");
+});
+check("closing a sheet clears its draft, and the back swipe closes the photo viewer first", async () => {
+  const { app } = nativeApp();
+  app.ev(`S.modal = { type: "create" }; S.draftNote = "hello"`);
+  await app.click("close-modal");
+  eq(app.ev(`[S.modal, S.draftNote]`), [null, ""]);
+  app.ev(`S.lightbox = "e0"; render()`);
+  eq(app.ev(`goBack()`), true);
+  eq(app.ev(`S.lightbox`), null);
+});
+check("Return moves from one field to the next and submits the last; numbers get the number pad", async () => {
+  const src = require_html();
+  assert(/data-next="#f-name"/.test(src) && /data-enter="do-join"/.test(src) && /data-enter="onb-continue-basics"/.test(src), "forms chain");
+  assert(/type="number" inputmode="numeric"/.test(src), "number pad");
+  assert(/enterkeyhint="send"/.test(src), "comments say Send");
+});
+check("the tab bar can't get stuck hidden, and short buttons next to a field stay on one line", async () => {
+  // found on a real iPhone simulator: WebKit sends no focusout when a focused field is removed from the page, so after
+  // adding a penalty with Return the tab bar stayed hidden. The page now re-checks after every screen change.
+  const src = require_html();
+  assert(/new MutationObserver\(\(\) => \{\s*const cl = document\.documentElement\.classList;\s*if \(cl\.contains\("kb"\) && !typing\(document\.activeElement\)\) cl\.remove\("kb"\);/.test(src), "kb class is cleared when the focused field disappears");
+  assert(/\.inline-form > \.btn \{[^}]*white-space: nowrap/.test(src), "the Add button next to a field doesn't wrap");
+});
+function require_html() { return fs.readFileSync(new URL("../podium-or-penalty.html", import.meta.url), "utf8"); }
 
 heading("what the screens call things");
 check("the app's wording stays plain", () => {
