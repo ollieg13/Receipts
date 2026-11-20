@@ -152,6 +152,9 @@
   .inline-form.end { justify-content: flex-end; }
   .inline-form > input { flex: 1 1 0; min-width: 0; }
   .inline-form > .btn { flex: none; white-space: nowrap; }
+  .demo-link { display: block; margin: 4px auto 0; padding: 12px 16px; background: none; border: none; color: var(--dim); font-size: 0.92rem; text-align: center; }
+  .demo-link b { color: var(--blue); font-weight: 800; }
+  .demo-link:disabled { opacity: 0.6; }
   .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
   .btn-row.end { justify-content: flex-end; }
   .btn-row.between { justify-content: flex-start; }
@@ -957,6 +960,36 @@
   .ptr.spin .arrow { display: none; } .ptr.spin .arc { display: block; color: var(--go); animation: ptrSpin 0.7s linear infinite; }
   @keyframes ptrSpin { to { transform: rotate(360deg); } }
   .main.settle { transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  /* moving between screens (View Transitions, iOS 18+): a pushed screen slides in over the one before it, going back slides it away,
+     swiping between tabs slides sideways, small switches fade. The top bar and the tab bar stay where they are. */
+  .top { view-transition-name: bar-top; }
+  .dock { view-transition-name: bar-dock; }
+  html[data-nav]::view-transition { background: var(--bg); }
+  html[data-nav]::view-transition-group(bar-top), html[data-nav]::view-transition-group(bar-dock) { animation-duration: 0.18s; }
+  html[data-nav]::view-transition-group(root) { animation-duration: 0.17s; }
+  html[data-nav="push"]::view-transition-group(root), html[data-nav="pop"]::view-transition-group(root),
+  html[data-nav="slide-l"]::view-transition-group(root), html[data-nav="slide-r"]::view-transition-group(root) { animation: none; }
+  html[data-nav="push"]::view-transition-old(root), html[data-nav="push"]::view-transition-new(root),
+  html[data-nav="pop"]::view-transition-old(root), html[data-nav="pop"]::view-transition-new(root),
+  html[data-nav="slide-l"]::view-transition-old(root), html[data-nav="slide-l"]::view-transition-new(root),
+  html[data-nav="slide-r"]::view-transition-old(root), html[data-nav="slide-r"]::view-transition-new(root) { mix-blend-mode: normal; animation-duration: 0.36s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); animation-fill-mode: both; }
+  html[data-nav="push"]::view-transition-old(root) { animation-name: navOutL; }
+  html[data-nav="push"]::view-transition-new(root) { animation-name: navInR; box-shadow: -10px 0 28px rgba(0, 0, 0, 0.28); }
+  html[data-nav="pop"]::view-transition-old(root) { animation-name: navOutR; z-index: 2; box-shadow: -10px 0 28px rgba(0, 0, 0, 0.28); }
+  html[data-nav="pop"]::view-transition-new(root) { animation-name: navInL; }
+  html[data-nav="slide-l"]::view-transition-old(root) { animation-name: slideOutL; animation-duration: 0.3s; }
+  html[data-nav="slide-l"]::view-transition-new(root) { animation-name: slideInR; animation-duration: 0.3s; }
+  html[data-nav="slide-r"]::view-transition-old(root) { animation-name: slideOutR; animation-duration: 0.3s; }
+  html[data-nav="slide-r"]::view-transition-new(root) { animation-name: slideInL; animation-duration: 0.3s; }
+  @keyframes navInR { from { transform: translateX(100%); } }
+  @keyframes navOutL { to { transform: translateX(-28%); } }
+  @keyframes navInL { from { transform: translateX(-28%); } }
+  @keyframes navOutR { to { transform: translateX(100%); } }
+  @keyframes slideInR { from { transform: translateX(22%); opacity: 0; } }
+  @keyframes slideInL { from { transform: translateX(-22%); opacity: 0; } }
+  @keyframes slideOutL { to { transform: translateX(-22%); opacity: 0; } }
+  @keyframes slideOutR { to { transform: translateX(22%); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { html[data-nav]::view-transition-group(*), html[data-nav]::view-transition-old(*), html[data-nav]::view-transition-new(*) { animation: none !important; } }
   /* swipe back from the left edge */
   .edge-back { position: fixed; z-index: 150; left: 0; top: 50%; width: 42px; height: 42px; margin-top: -21px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); color: var(--ink); opacity: 0; pointer-events: none; transform: translateX(-52px); }
   .edge-back .i { width: 22px; height: 22px; }
@@ -1550,7 +1583,7 @@ function haptic(kind) {
   } catch {}
 }
 /* which taps feel like something: switching screens, flipping switches and filters, opening sheets, and anything you can't take back */
-const HAPTIC_LIGHT = new Set(["tab", "open-parties", "open-activity", "feed-sort", "board-view", "period", "act-filter", "log-cat", "profile-tab", "you-page", "you-back", "profile-back", "onb-mode", "onb-back", "fb-mode", "set-theme", "toggle-pref", "toggle-lock", "av-color", "pf-color", "av-shuffle", "pf-shuffle", "react-picker", "close-modal", "story-open", "open-statement", "open-vote", "post-menu", "report-reason", "ct-freq-select", "pick-task-count"]);
+const HAPTIC_LIGHT = new Set(["tab", "open-parties", "open-activity", "feed-sort", "board-view", "period", "act-filter", "log-cat", "profile-tab", "you-page", "you-back", "profile-back", "onb-mode", "onb-back", "fb-mode", "set-theme", "toggle-pref", "toggle-lock", "av-color", "pf-color", "av-shuffle", "pf-shuffle", "react-picker", "close-modal", "story-open", "open-statement", "open-vote", "post-menu", "report-reason", "ct-freq-select", "pick-task-count", "start-demo"]);
 const HAPTIC_WARN = new Set(["confirm-delete-party", "confirm-del-party", "confirm-delete-account", "confirm-logout", "confirm-end-season", "del-entry", "del-punish", "del-custom", "leave-party", "remove-account", "pg-remove", "ai-remove-row", "cancel-vote", "close-early"]);
 function hapticFor(a) { return a === "open-create" ? "medium" : HAPTIC_LIGHT.has(a) ? "light" : HAPTIC_WARN.has(a) ? "warn" : ""; }
 
@@ -3345,6 +3378,8 @@ function render() {
   if (S.loggedOut) return HOSTED ? renderHostedLogin() : renderLogin();
   if (!S.party || !S.members[S.pid]) return renderOnboard();
   if (!_lockChecked) { _lockChecked = true; if (NATIVE && lockOn()) { S.locked = true; setTimeout(unlock, 50); } }
+  // while the demo data is being written, a progress sheet is up and the party changes hundreds of times behind it; redrawing the whole app each time is what makes it slow
+  if (S.demoBusy && S.modal && (S.modal.type === "demo-load" || S.modal.type === "fill-demo") && document.querySelector(".fill-status")) return;
   _memo = {}; _runCache = null;
   const drafts = [...document.querySelectorAll(".comment-input")].filter((i) => i.value).map((i) => [i.dataset.id, i.value]);
   const ae = document.activeElement;
@@ -3664,6 +3699,7 @@ function renderOnboardScreen() {
         <button class="opt-card" data-act="onb-mode" data-mode="create"><span class="opt-ic">${ico("plus")}</span><span class="opt-tx"><b>Start a party</b><small>Set one up in under a minute</small></span>${ico("chevRight", "chev")}</button>
         <button class="opt-card" data-act="onb-mode" data-mode="join"><span class="opt-ic">${ico("users")}</span><span class="opt-tx"><b>Join with a code</b><small>Got an invite code from a friend?</small></span>${ico("chevRight", "chev")}</button>
       </div>
+      ${HOSTED ? `<button class="demo-link" data-act="start-demo" ${S.demoBusy ? "disabled" : ""}>${S.demoBusy ? esc(S.demoBusy) : `Just looking? <b>Try a demo team</b>`}</button>` : ""}
       <p class="entry-legal">${HOSTED ? `<button class="link" data-act="open-logout">Log out</button>` : ""}</p>
     </div>`;
     return;
@@ -3795,7 +3831,7 @@ function renderApp() {
         </div>
         ${S.offline ? `<div class="offline-bar" role="status">${ico("alert")}You're offline. Posts will go through when you're back.</div>` : ""}
       </header>
-      <main class="main"${S.refreshing ? ' style="transform:translateY(58px)"' : ""}><div class="page${S.anim ? " anim" : ""}">${renderTab()}</div></main>
+      <main class="main"${S.refreshing ? ' style="transform:translateY(58px)"' : ""}><div class="page${S.anim && !S.noEnter ? " anim" : ""}">${renderTab()}</div></main>
       <nav class="dock" aria-label="Main">${DOCK.map(([id, label, icon]) => id === "create"
         ? `<button class="dock-plus" data-act="open-create" aria-label="Log a task">${ico("plus")}</button>`
         : `<button class="dock-btn" data-act="tab" data-tab="${id}" aria-current="${S.tab === id && !(S.profileId && id === "you")}" aria-label="${label}">
@@ -4748,13 +4784,55 @@ function voteBox(period) {
 }
 
 /* ---------- profiles, stats and the Profile tab ---------- */
+/* Moving between screens. Where the phone can animate it (View Transitions), the change is wrapped in one: the screen is drawn
+   inside it and the browser slides or fades between the old picture and the new one. Elsewhere it just changes. */
+let _morphing = false;
+function morph(kind, change) {
+  let ok = kind !== "none" && !_morphing && !S.modal && !S.lightbox && typeof document.startViewTransition === "function";
+  try { if (ok && window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) ok = false; } catch {}
+  if (!ok) { change(); return; }
+  const root = document.documentElement;
+  _morphing = true; root.dataset.nav = kind;
+  const end = () => { _morphing = false; delete root.dataset.nav; };
+  try {
+    const t = document.startViewTransition(() => { S.noEnter = true; try { change(); } finally { S.noEnter = false; } });
+    t.finished.then(end, end);
+    setTimeout(end, 1500); // never leave the animation switch on
+  } catch { end(); change(); }
+}
+/* a screen pushed on top of the one you were on remembers where you were scrolled to, so back lands you in the same place */
+function pushScreen(change) {
+  const y = window.scrollY || 0, from = S.modal ? "none" : "push";
+  S.navY = S.navY || [];
+  morph(from, () => { S.navY.push(y); change(); S.anim = true; render(); scrollTo({ top: 0, behavior: "instant" }); });
+}
+function popScreen(change) {
+  morph(S.modal ? "none" : "pop", () => { const y = (S.navY || []).pop() || 0; change(); render(); scrollTo({ top: y, behavior: "instant" }); });
+}
+const TAB_ORDER = ["home", "standings", "vote", "you"];
+const tabSwipeTarget = (tab, dx) => { const i = TAB_ORDER.indexOf(tab); return i < 0 ? null : TAB_ORDER[i + (dx < 0 ? 1 : -1)] || null; };
+const tabSwipeDone = (dx, dy) => Math.abs(dx) > 64 && Math.abs(dy) < Math.abs(dx) * 0.7;
+/* switch tab: each tab opens where you left it, tapping the tab you are on goes back to its first screen / the top */
+function gotoTab(tab, opts) {
+  const same = tab === S.tab, from = S.tab, y0 = window.scrollY || 0, deep = !!S.profileId || (same && tab === "you" && !!S.youPage);
+  const kind = same ? (deep ? "pop" : "none") : opts && opts.dir ? (opts.dir > 0 ? "slide-l" : "slide-r") : "fade";
+  S.tabScroll = S.tabScroll || {};
+  if (!same) S.tabScroll[from] = y0;
+  morph(kind, () => {
+    S.profileId = null; S.navY = [];
+    S.tab = tab;
+    if (same && tab === "you") { S.youPage = null; S.profTab = "posts"; }
+    S.anim = true; render();
+    if (same) scrollTo({ top: 0, behavior: deep ? "instant" : "smooth" }); // tapping the tab you are on goes back to the top
+    else scrollTo({ top: S.tabScroll[tab] || 0, behavior: "instant" });
+  });
+}
 function openProfile(id) {
-  S.modal = null;
+  if (id !== S.pid && !S.members[id]) return;
   S.profTab = "posts";
-  if (id === S.pid) { S.profileId = null; S.tab = "you"; S.youPage = null; }
-  else if (S.members[id]) S.profileId = id;
-  else return;
-  S.anim = true; render(); scrollTo({ top: 0 });
+  const go = () => { S.modal = null; if (id === S.pid) { S.profileId = null; S.tab = "you"; S.youPage = null; } else S.profileId = id; };
+  if (S.modal) { go(); S.anim = true; render(); scrollTo({ top: 0 }); return; }
+  pushScreen(go);
 }
 const YOU_ROWS = [
   ["activity", "My posts", "grid"], ["achievements", "Badges", "award"], ["objectives", "Weekly challenges", "target"],
@@ -5216,6 +5294,12 @@ function renderModal() {
           ${quickTaskForm(true)}
           ${partyMode() === "themed" && amOwner && S.sampleAvailable !== false ? `<div class="or-line"><span>or</span></div><button class="btn ghost wide" data-act="open-regen">Generate tasks${aiWord()}</button>` : ""}`);
   }
+  if (m.type === "demo-load") {
+    return sheetWrap("Setting up the demo team", `
+      <p class="hint" style="margin-top:0">Adding sample teammates and five weeks of posts, photos, likes and comments. This takes about a minute.</p>
+      <div class="cmp-spin" style="margin:20px auto" aria-hidden="true"></div>
+      <p class="hint fill-status" role="status" style="min-height:1.2em;text-align:center">${esc(S.demoBusy)}</p>`, { lock: true, noClose: true });
+  }
   if (m.type === "fill-demo") {
     const busy = !!S.demoBusy;
     return sheetWrap("Fill with demo activity?", `
@@ -5568,27 +5652,18 @@ async function onClick(e) {
   }
 
   if (a === "tab") {
-    const sameTab = d.tab === S.tab;
-    S.profileId = null;
-    if (d.tab === "log") { S.modal = { type: "create" }; render(); return; }
-    const from = S.tab;
-    S.tab = d.tab === "hq" ? "home" : d.tab;
-    if (sameTab && S.tab === "you") { S.youPage = null; S.profTab = "posts"; }
-    S.tabScroll = S.tabScroll || {};
-    if (!sameTab) S.tabScroll[from] = window.scrollY || 0;
-    S.anim = true; render();
-    if (sameTab) scrollTo({ top: 0, behavior: "smooth" }); // tapping the tab you are on goes back to the top
-    else { const y = S.tabScroll[S.tab] || 0; requestAnimationFrame(() => scrollTo(0, y)); } // a different tab opens where you left it
+    if (d.tab === "log") { S.profileId = null; S.modal = { type: "create" }; render(); return; }
+    gotoTab(d.tab === "hq" ? "home" : d.tab);
     return;
   }
   if (a === "open-create") { S.modal = { type: "create" }; render(); return; }
   if (a === "goto-party-tasks") { S.modal = null; S.tab = "you"; S.youPage = "party"; render(); return; }
-  if (a === "you-page") { S.youPage = d.you; render(); scrollTo({ top: 0, behavior: "smooth" }); return; }
-  if (a === "you-back") { S.youPage = null; render(); return; }
+  if (a === "you-page") { pushScreen(() => { S.youPage = d.you; }); return; }
+  if (a === "you-back") { popScreen(() => { S.youPage = null; }); return; }
   if (a === "act-filter") { S.actFilter = d.f; render(); return; }
-  if (a === "board-view") { S.boardView = d.v; S.anim = true; render(); return; }
+  if (a === "board-view") { morph("fade", () => { S.boardView = d.v; S.anim = true; render(); }); return; }
   if (a === "log-cat") { S.logCat = d.c; render(); return; }
-  if (a === "feed-sort") { S.feedSort = d.v; S.feedLimit = 20; S.anim = false; render(); return; }
+  if (a === "feed-sort") { morph("fade", () => { S.feedSort = d.v; S.feedLimit = 20; S.anim = false; render(); }); return; }
   if (a === "feed-more") { S.feedLimit += 20; syncWindow(); render(); return; }
   if (a === "copy-code") { try { await navigator.clipboard.writeText(S.party.code); toast("Code copied"); } catch { toast(S.party.code); } return; }
 
@@ -5679,8 +5754,8 @@ async function onClick(e) {
   if (a === "react-picker") { if (_reactPicker.has(d.id)) _reactPicker.delete(d.id); else _reactPicker.add(d.id); render(); return; }
   if (a === "open-profile") { openProfile(d.id); return; }
   if (a === "show-likes") { S.modal = { type: "likes", id: d.id }; render(); return; }
-  if (a === "profile-back") { S.profileId = null; render(); return; }
-  if (a === "profile-tab") { S.profTab = d.t; render(); return; }
+  if (a === "profile-back") { popScreen(() => { S.profileId = null; }); return; }
+  if (a === "profile-tab") { morph("fade", () => { S.profTab = d.t; render(); }); return; }
   if (a === "story-open") {
     const cutoff = Date.now() - 86400000;
     const latest = S.log.filter((e) => e.memberId === d.id && hasPhoto(e) && e.ts > cutoff && !isVoid(e.id)).sort((x, y) => y.ts - x.ts)[0];
@@ -5690,6 +5765,7 @@ async function onClick(e) {
     return;
   }
   if (a === "load-demo") { await loadDemo(); return; }
+  if (a === "start-demo") { await startDemoTeam(); return; }
   if (a === "noop") return;
   if (a === "fb-google") {
     const f = S.authForm; f.error = ""; f.busy = true; renderHostedLogin();
@@ -6161,6 +6237,30 @@ async function loadDemo(opts) {
   }
 }
 
+/* "Try a demo team": one tap makes a party with sample teammates and weeks of posts, so the app can be explored before inviting anyone
+   (and so a reviewer opening it for the first time has something to look at). */
+async function startDemoTeam() {
+  if (S.demoBusy || !S.backend || !S.pid) return;
+  S.demoBusy = "Setting up…"; S.modal = { type: "demo-load" }; render();
+  try {
+    S.onbDraft = { partyName: DEMO_NAME, yourName: (localStorage.getItem("rcpt:name") || "").trim() || "Captain", theme: "", taskCount: 15 };
+    S.onbPartyMode = "personal";
+    if (!S.draftAv || S.draftAv.seed == null) S.draftAv = { seed: hashStr(S.pid) % 900, color: 2 };
+    await finishCreate();
+    for (let i = 0; i < 120 && !(S.party && S.members[S.pid]); i++) await new Promise((r) => setTimeout(r, 100));
+    if (!(S.party && S.members[S.pid])) throw new Error("the party didn't open");
+    markWelcomeSeen(S.party.code); S.tut = null;
+    S.demoBusy = "";
+    await loadDemo({ into: true });
+  } catch (err) {
+    console.error(err); dxCaptureError("demo", err);
+    S.demoBusy = ""; toast("Couldn't set up the demo team");
+  }
+  S.demoBusy = "";
+  if (S.modal && S.modal.type === "demo-load") S.modal = null;
+  S.tab = "home"; render();
+}
+
 /* ---- demo activity engine: one-off bursts and a live simulator, demo party only ---- */
 const _rpick = (a) => a[Math.floor(Math.random() * a.length)];
 function demoIds() { return Object.keys(S.members).filter((id) => id.startsWith("demo_")); }
@@ -6335,6 +6435,8 @@ async function syncMyParties() {
   } catch {}
 }
 async function onAuth(user) {
+  // the same person signing in again (a refreshed login token) while their party is open must not reopen it: that sends you back to Home mid-swipe
+  if (user && S.pid === user.uid && S.party && S.members[S.pid] && !S.loggedOut && !S.switchingParty) { S.user = { uid: user.uid, email: user.email || "", name: user.displayName || "" }; return; }
   demoLiveStop();
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
@@ -6421,7 +6523,7 @@ function renderHostedLogin() {
     <div class="entry-card">
       <div class="seg entry-seg" role="tablist">${[["signin", "Log in"], ["signup", "Create account"]].map(([v, l]) => `<button role="tab" data-act="fb-mode" data-v="${v}" aria-current="${f.mode === v}">${l}</button>`).join("")}</div>
       <form id="fb-form" class="entry-form" novalidate>
-        <label class="field"><span class="lbl">Email</span><input type="email" id="fb-email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(f.email)}" placeholder="you@example.com" /></label>
+        <label class="field"><span class="lbl">Email</span><input type="email" id="fb-email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" data-next="#fb-pass" value="${esc(f.email)}" placeholder="you@example.com" /></label>
         <label class="field"><span class="lbl">Password</span><input type="password" id="fb-pass" name="password" autocomplete="${up ? "new-password" : "current-password"}" enterkeyhint="go" placeholder="${up ? "At least 8 characters" : "Your password"}" /></label>
         ${f.error ? `<p class="hint" style="color:var(--hot);margin:0">${esc(f.error)}</p>` : ""}
         <button type="submit" class="btn wide" data-act="fb-email-submit" ${f.busy ? "disabled" : ""}>${f.busy ? "Please wait…" : up ? "Create account" : "Log in"}</button>
@@ -6501,6 +6603,7 @@ document.addEventListener("touchstart", (e) => {
   if (!tg || !tg.closest || tg.closest(".crop-vp, input[type=range], video[controls]")) return;
   gestureChrome();
   const g = { x: t.clientX, y: t.clientY, tg, mode: "", vy: 0, ly: t.clientY, lt: Date.now(), dx: 0, dy: 0, armed: false, cand: {}, lp: 0, pull: 0 };
+  if (g.x <= 22 && (S.lightbox || S.modal)) g.cand.edge = true; // the back swipe closes whatever is on top first
   if (S.lightbox) g.cand.down = "lb";
   else if (S.modal) {
     const sc = q1(".scrim"), card = tg.closest(".sheet-card");
@@ -6509,6 +6612,8 @@ document.addEventListener("touchstart", (e) => {
     const strip = tg.closest(".strip");
     if (g.x <= 22 && !(strip && strip.scrollLeft > 0)) g.cand.edge = true;
     if ((window.scrollY || 0) <= 0 && S.party && !S.refreshing && !isField(tg)) g.cand.down = "ptr";
+    // sideways swipe on a main screen moves to the next or previous tab (not from the left edge, which is "back", nor over a row that scrolls sideways)
+    if (S.party && !S.profileId && !S.youPage && g.x > 22 && TAB_ORDER.includes(S.tab) && !isField(tg) && !strip && !tg.closest(".chips.scroll, .tabs")) g.cand.swipe = true;
     const post = tg.closest(".post");
     const mb = post && !isField(tg) && !tg.closest(".comment-form, .post-actions") ? post.querySelector('[data-act="post-menu"]') : null;
     if (mb) g.lp = setTimeout(() => { if (_G === g && !g.mode) { _G = null; haptic("medium"); mb.click(); _swallow = Date.now(); } }, 480);
@@ -6528,6 +6633,7 @@ document.addEventListener("touchmove", (e) => {
     if (Math.hypot(dx, dy) < 8) return;
     if (g.cand.edge && dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.3) g.mode = "edge";
     else if (g.cand.down && dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.2) g.mode = g.cand.down;
+    else if (g.cand.swipe && Math.abs(dx) > Math.abs(dy) * 1.7) g.mode = "swipe";
     else {
       if (Math.abs(dy) > 14 && isField(document.activeElement) && !isField(g.tg)) { try { document.activeElement.blur(); } catch {} } // scrolling puts the keyboard away
       if (g.lp) clearTimeout(g.lp);
@@ -6553,6 +6659,12 @@ function gestureMove(g, dx, dy) {
     const arm = edgeBackDone(dx, dy);
     b.classList.remove("settle"); b.style.opacity = String(Math.min(1, dx / 50)); b.style.transform = `translateX(${Math.min(56, Math.max(0, dx) * 0.55) - 52}px)`;
     if (arm !== g.armed) { g.armed = arm; b.classList.toggle("armed", arm); if (arm) haptic("light"); }
+  } else if (g.mode === "swipe") {
+    const m = q1(".main"); if (!m) return;
+    const has = !!tabSwipeTarget(S.tab, dx), mag = rubber(Math.abs(dx), has ? 110 : 34) * (dx < 0 ? -1 : 1);
+    m.classList.remove("settle"); m.style.transform = `translateX(${mag.toFixed(1)}px)`; m.style.opacity = has ? String((1 - Math.min(0.4, Math.abs(mag) / 260)).toFixed(2)) : "";
+    const arm = has && tabSwipeDone(dx, dy);
+    if (arm !== g.armed) { g.armed = arm; if (arm) haptic("light"); }
   } else if (g.mode === "ptr") {
     const main = q1(".main"), p = q1("#ptr"), pull = rubber(dy, 130); g.pull = pull;
     if (main) { main.classList.remove("settle"); main.style.transform = `translateY(${pull.toFixed(1)}px)`; }
@@ -6591,6 +6703,10 @@ async function gestureEnd(cancelled) {
     const b = q1("#edge-back");
     if (b) { b.classList.add("settle"); b.classList.remove("armed"); b.style.opacity = "0"; b.style.transform = "translateX(-52px)"; }
     if (!cancelled && edgeBackDone(g.dx, g.dy)) goBack();
+  } else if (g.mode === "swipe") {
+    const m = q1(".main"), to = !cancelled && tabSwipeDone(g.dx, g.dy) ? tabSwipeTarget(S.tab, g.dx) : null;
+    if (m) { if (!to) m.classList.add("settle"); else m.classList.remove("settle"); m.style.transform = ""; m.style.opacity = ""; }
+    if (to) gotoTab(to, { dir: g.dx < 0 ? 1 : -1 });
   } else if (g.mode === "ptr") {
     const main = q1(".main"), p = q1("#ptr");
     if (!cancelled && pullDone(g.pull)) {

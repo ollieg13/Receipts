@@ -860,10 +860,48 @@ check("each tab remembers where you were; tapping the tab you are on goes to the
   app.ev(`window.scrollY = 90`);
   await app.click("tab", { tab: "home" });
   eq(app.ev(`S.tabScroll.standings`), 90);
-  await new Promise((r) => setTimeout(r, 10));
-  eq(app.ev(`globalThis.__st`), [0, 640]);
+  eq(app.ev(`globalThis.__st[0]`), { top: 640, behavior: "instant" });
   await app.click("tab", { tab: "home" });
   eq(app.ev(`globalThis.__st[0]`), { top: 0, behavior: "smooth" });
+});
+check("a repeated sign-in event for the person already in their party doesn't send them back to Home", async () => {
+  const { app } = nativeApp();
+  await app.click("tab", { tab: "standings" });
+  await app.ev(`onAuth({ uid: "a", email: "a@example.test" })`);
+  eq(app.ev(`S.tab`), "standings");
+  eq(app.ev(`S.party.code`), "ABCDE");
+});
+check("swiping sideways moves between the four tabs, and stops at the ends", () => {
+  eq(["home", "standings", "vote", "you"].map((t) => ev(`tabSwipeTarget("${t}", -80)`)), ["standings", "vote", "you", null]);
+  eq(["home", "standings", "vote", "you"].map((t) => ev(`tabSwipeTarget("${t}", 80)`)), [null, "home", "standings", "vote"]);
+  eq([ev(`tabSwipeDone(40, 0)`), ev(`tabSwipeDone(90, 10)`), ev(`tabSwipeDone(90, 80)`), ev(`tabSwipeDone(-90, 20)`)], [false, true, false, true]);
+});
+check("changing screens slides inside a view transition where the phone has them, and just changes where it doesn't", async () => {
+  const { app } = nativeApp();
+  const other = app.ev(`Object.keys(S.members).find((id) => id !== S.pid)`);
+  // no view transitions: the change is immediate and ordinary
+  await app.click("open-profile", { id: other });
+  eq(app.ev(`S.profileId`), other);
+  await app.click("profile-back");
+  eq(app.ev(`S.profileId`), null);
+  // with them: the change runs inside one, tagged with the direction, and the tag is cleared afterwards
+  app.ev(`globalThis.__vt = []; document.startViewTransition = (cb) => { __vt.push(document.documentElement.dataset.nav); cb(); return { finished: Promise.resolve() }; }`);
+  app.ev(`window.scrollY = 420; scrollTo = (a) => { globalThis.__st = a; }`);
+  await app.click("open-profile", { id: other });
+  eq(app.ev(`S.profileId`), other);
+  eq(app.ev(`__st`), { top: 0, behavior: "instant" });
+  app.ev(`window.scrollY = 0`);
+  await app.click("profile-back");
+  eq(app.ev(`S.profileId`), null);
+  eq(app.ev(`__st`), { top: 420, behavior: "instant" }); // back lands where the feed was
+  await app.click("tab", { tab: "standings" });
+  eq(app.ev(`__vt`), ["push", "pop", "fade"]);
+  await new Promise((r) => setTimeout(r, 10));
+  eq(app.ev(`document.documentElement.dataset.nav`), undefined);
+  // a sheet is its own animation: no slide underneath it
+  app.ev(`S.modal = { type: "create" }`);
+  await app.click("tab", { tab: "home" });
+  eq(app.ev(`__vt.length`), 3);
 });
 check("links open in the in-app browser; phone links and the app's own screens are left alone", () => {
   const { app, calls } = nativeApp();

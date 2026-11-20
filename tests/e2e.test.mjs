@@ -357,6 +357,20 @@ await check("a demo party deletes cleanly", async () => {
   await until(async () => (await serverDoc(`parties/${DEMO}`)) === null, "demo party gone", 30000);
 });
 
+await check("\"Try a demo team\" makes a party for a new person in one tap, fills it, and opens it on Home", async () => {
+  const erin = await person("erin");
+  erin.ev(`S.ready = true; S.loggedOut = false; S.tab = "standings"`);
+  await erin.click("start-demo");
+  await until(() => erin.S.party && erin.S.party.demoSeeded && erin.S.log.length > 60 && Object.keys(erin.S.members).length === 12, "the demo team to open", 90000);
+  assert(erin.S.party.demo === true && erin.S.party.name === erin.ev(`DEMO_NAME`), "party is a named demo party");
+  assert(erin.S.party.ownerId === "erin", "the person who tapped owns it");
+  assert(!erin.S.demoBusy && !erin.S.modal, "the progress sheet closes when it is done");
+  eq(erin.S.tab, "home");
+  const code = erin.S.party.code;
+  await erin.ev(`deleteParty()`);
+  await until(async () => (await serverDoc(`parties/${code}`)) === null, "demo team gone", 30000);
+});
+
 console.log("deleting");
 await check("deleting your account removes your posts and membership, and refuses while you own a party", async () => {
   await post(bo, taskByName(bo, "Read for 30 minutes"), "to be deleted");
