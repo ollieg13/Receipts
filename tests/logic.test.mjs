@@ -623,13 +623,16 @@ check("blocking hides a person's posts and comments, survives a restart, and can
   setup([["a", 5], ["b", 7], ["c", 3]]);
   ev(`S.ready = true; S.loggedOut = false; S.blocked = new Set(); __saved = []; S.backend = { saveBlocks: async (u, ids) => { __saved.push(ids); }, loadBlocks: async () => [], saveReport: async () => {} };
       S.comments = { e0: [{ authorId: "b", authorName: "Bea", text: "hello there", ts: 1 }, { authorId: "c", authorName: "Cal", text: "hi again", ts: 2 }] }; S.tab = "home"; render()`);
-  assert(c.html.includes("Bea") && c.html.includes("hello there"), "visible before");
+  assert(c.html.includes('data-act="comments-open"'), "a post with comments offers to open them");
   assert(c.html.includes('data-act="post-menu"'), "other people's posts have a menu");
+  await c.click("comments-open", { id: "e0" }); // comments live in a sheet, not under the post
+  assert(c.html.includes("Bea") && c.html.includes("hello there"), "visible before");
   await c.click("block", { id: "b" });
   eq(ev("[...S.blocked]"), ["b"]);
   eq(ev("__saved.at(-1)"), ["b"]);
   eq(JSON.parse(c.storage.get("rcpt:blocked:a")), ["b"]);
   ev("render()");
+  await c.click("comments-open", { id: "e0" });
   assert(!c.html.includes("hello there") && c.html.includes("hi again"), "Bea's comment hidden, Cal's not");
   eq(ev(`combinedFeed().filter((x) => x.data.memberId === "b").length`), 0);
   eq(ev(`feedPost(S.log.find((e) => e.memberId === "b"), {})`), "");
@@ -640,6 +643,7 @@ check("blocking hides a person's posts and comments, survives a restart, and can
   await c.click("unblock", { id: "b" });
   eq(ev("S.blocked.size"), 0);
   ev("render()");
+  await c.click("comments-open", { id: "e0" });
   assert(c.html.includes("hello there"), "back after unblocking");
   await ev(`setBlocked("a", true)`); // you can't block yourself
   eq(ev("S.blocked.size"), 0);
@@ -926,6 +930,73 @@ check("closing a sheet clears its draft, and the back swipe closes the photo vie
   app.ev(`S.lightbox = "e0"; render()`);
   eq(app.ev(`goBack()`), true);
   eq(app.ev(`S.lightbox`), null);
+});
+heading("the post sheet");
+const composerApp = () => {
+  const { app } = nativeApp();
+  app.ev(`S.party.customTasks = [{ id: "t1", name: "Run", points: 20, cat: "Fitness", addedBy: "a" }, { id: "t2", name: "Read", points: 10, cat: "Mind", addedBy: "a" }]; S.log = []; S.backend = { addEntry: async () => {} }`);
+  app.ev(`globalThis.__toasts = []; toast = (m) => { __toasts.push(m); }`); // this client has no database harness, so listen for toasts directly
+  return app;
+};
+const lastToast = (app) => { const t = app.ev(`__toasts`); return t[t.length - 1] || ""; };
+const PIC = "data:image/jpeg;base64,AAAA";
+check("the picture comes first: choosing a task keeps the photo and caption, and Change goes back to the list with them", async () => {
+  const app = composerApp();
+  await app.click("open-create");
+  eq(app.ev(`S.modal.type`), "create");
+  assert(app.html.includes('id="log-q"') && app.html.includes('data-act="pick-photo"'), "the picture buttons on top and search in the bottom bar");
+  app.ev(`S.draftPhoto = ${JSON.stringify(PIC)}; S.draftNote = "felt great"; render()`);
+  assert(app.html.includes("Photo added") && app.html.includes('data-act="pick-task"'), "the list stays, with the picture shown small");
+  await app.click("pick-task", { id: "t1" });
+  eq(app.ev(`[S.modal.type, S.modal.task.id, S.draftPhoto, S.draftNote]`), ["log", "t1", PIC, "felt great"]);
+  assert(app.html.includes("Post · +20 pts") && app.html.includes('data-act="change-task"') && !app.html.includes('id="log-q"'), "the bar now holds the caption and Post, with the points");
+  await app.click("change-task");
+  eq(app.ev(`[S.modal.type, S.draftPhoto]`), ["create", PIC]);
+});
+check("without a photo the post button says what is missing, and a recent task is offered first", async () => {
+  const app = composerApp();
+  app.ev(`S.log = [{ id: "e1", memberId: "a", taskId: "t2", taskName: "Read", points: 10, ts: ${clock - 1000}, weekKey: THIS_WEEK }]`);
+  await app.click("open-create");
+  assert(app.html.includes("<h3>Recent</h3>"), "Recent comes first");
+  assert(app.html.indexOf("<h3>Recent</h3>") < app.html.indexOf("<h3>Fitness</h3>"), "and above the categories");
+  await app.click("pick-task", { id: "t1" });
+  assert(app.html.includes("Add a photo or video to post") && /data-act="confirm-log"\s+disabled/.test(app.html), "Post is off until there is a picture");
+});
+check("a draft survives the app being reloaded, and closing the sheet throws it away", async () => {
+  const app = composerApp();
+  await app.click("open-create");
+  app.ev(`S.draftPhoto = ${JSON.stringify(PIC)}`);
+  await app.click("pick-task", { id: "t2" });
+  app.ev(`S.draftNote = "two chapters"; draftSync()`);
+  app.ev(`S.modal = null; S.draftPhoto = null; S.draftNote = ""; S.draftVideo = null`); // what a reload does: the sheet is gone, the storage is not
+  await app.click("open-create");
+  eq(app.ev(`[S.modal.type, S.modal.task && S.modal.task.id, S.draftNote, S.draftPhoto]`), ["log", "t2", "two chapters", PIC]);
+  eq(lastToast(app), "Draft restored");
+  await app.click("close-modal");
+  await app.click("open-create");
+  eq(app.ev(`[S.modal.type, S.draftNote, S.draftPhoto]`), ["create", "", null]);
+});
+check("a video draft keeps the task and caption but not the picture, which would post as a plain photo", async () => {
+  const app = composerApp();
+  await app.click("open-create");
+  app.ev(`S.draftPhoto = ${JSON.stringify(PIC)}; S.draftVideo = "blob:x"`);
+  await app.click("pick-task", { id: "t1" });
+  eq(app.ev(`[localStorage.getItem(draftKey()) !== null, localStorage.getItem(draftKey() + ":photo")]`), [true, null]);
+});
+check("a post shows Sending… until it is saved, then the toast says where you stand", async () => {
+  const app = composerApp();
+  app.ev(`S.backend = { addEntry: () => new Promise((r) => { globalThis.__saved = r; }) }`);
+  await app.click("open-create");
+  app.ev(`S.draftPhoto = ${JSON.stringify(PIC)}`);
+  await app.click("pick-task", { id: "t1" });
+  const done = app.click("confirm-log");
+  await new Promise((r) => setTimeout(r, 5));
+  eq(app.ev(`[_pendingPosts.size, S.modal, localStorage.getItem(draftKey())]`), [1, null, null]);
+  assert(app.html.includes("Sending…"), "the post card says it is on its way");
+  app.ev(`globalThis.__saved()`);
+  await done;
+  eq(app.ev(`_pendingPosts.size`), 0);
+  assert(/^Posted\. (You're|Up to) #\d+$/.test(lastToast(app)), "toast was: " + lastToast(app));
 });
 check("Return moves from one field to the next and submits the last; numbers get the number pad", async () => {
   const src = require_html();
