@@ -47,6 +47,18 @@ Sentence case everywhere. The only uppercase text is the party code.
 - Motion: `--d-press` 120ms, `--d-state` 200ms, `--d-screen` 300ms, one easing `--ease`. Nothing loops, nothing celebrates.
 - Targets are at least 44 pt.
 
+### Sound
+Sound follows the same rule as motion: quiet, short, never celebratory. Every sound is a soft synthesized blip (Web Audio, no audio files), well under a fifth of a second, and each one goes with a haptic of the same kind (`haptic(kind)` plays both).
+- `tap` (1100→640 Hz, 35 ms): any button, link, tab or switch that has no haptic of its own.
+- `light` (880→540 Hz): tabs, segments, toggles, opening and closing sheets (the `HAPTIC_LIGHT` set).
+- `medium` (520→820 Hz, a small rising "pop"): **+** and other actions that start something.
+- `ok` (two notes, G then D): a post, vote or save went through.
+- `warn` (330→220 Hz, triangle): destructive actions and errors.
+- `medium` and `ok` as listed are for buttons; gestures (swipe thresholds, pull to refresh, long-press, swiping a sheet away, the back swipe) call `haptic(kind, true)`: they buzz but make no sound.
+- No sound when you tap a backdrop or empty space, when the app goes offline (that one only buzzes), or for controls that make their own (the `SOUND_SELF` set: tutorial steps, reactions, the photo tap).
+
+Settings → Sounds turns them off; the choice is saved with the other preferences. On iPhone the audio session is `ambient`, so the ring/silent switch mutes them and they never pause the user's music.
+
 ## Components (all in the migrated zone of the stylesheet)
 `.btn` (primary 52, `.sm` 44, `.ghost` secondary, `.hot` destructive) · `.icon-btn` · inputs (48) · `.tabs` / `.seg` (36) · `.chip-b` (32) · `.card` · `.list` / `.list-row` (56) ·
 `.tag` · `.rk` (rank; medal for 1 to 3) · `.mv` (movement) · `.meter` · `.alert` · `.empty-state` · `.sw` (switch) · sheet shell (`.scrim` `.sheet` `.sheet-card`) ·

@@ -1,4 +1,5 @@
 node_modules/
+ftue-data/
 .firebase/
 *.log
 firebase-debug.log
@@ -8,3 +9,6 @@ site/
 .msg.txt
 firebase.auth.json
 admin-dashboard.html
+
+# local emulator data dumps
+firebase-export-*/

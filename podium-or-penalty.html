@@ -1582,9 +1582,15 @@ const HOSTED = !!window.RCPT_FIREBASE;
 /* Inside the iPhone app (a native shell that loads this site) there is no "add to home screen" and Google blocks its sign-in page. */
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
 const _plugins = {};
-function plugin(name) { try { return _plugins[name] || (_plugins[name] = window.Capacitor.registerPlugin(name)); } catch { return null; } }
-/* a small tap on the phone for a finished action; does nothing in a browser */
-function haptic(kind) {
+/* The phone shell lists its plugins on Capacitor.Plugins. registerPlugin only exists where @capacitor/core is bundled, which this page doesn't do. */
+function plugin(name) {
+  try { const c = window.Capacitor; return _plugins[name] || (_plugins[name] = (c.Plugins && c.Plugins[name]) || (c.registerPlugin ? c.registerPlugin(name) : null)); }
+  catch { return null; }
+}
+/* a small tap on the phone for a finished action, plus the matching sound; the buzz does nothing in a browser.
+   Gestures (swipes, pulls, long-press, the back swipe) pass quiet: they buzz but stay silent, so only buttons make a sound. */
+function haptic(kind, quiet) {
+  if (!quiet) sound(kind);
   if (!NATIVE) return;
   try {
     const h = plugin("Haptics"); if (!h) return;
@@ -1596,6 +1602,61 @@ function haptic(kind) {
 const HAPTIC_LIGHT = new Set(["tab", "open-parties", "open-activity", "feed-sort", "board-view", "period", "act-filter", "log-cat", "profile-tab", "you-page", "you-back", "profile-back", "onb-mode", "onb-back", "fb-mode", "set-theme", "toggle-pref", "toggle-lock", "av-color", "pf-color", "av-shuffle", "pf-shuffle", "react-picker", "close-modal", "story-open", "open-statement", "open-vote", "post-menu", "report-reason", "ct-freq-select", "pick-task-count", "start-demo"]);
 const HAPTIC_WARN = new Set(["confirm-delete-party", "confirm-del-party", "confirm-delete-account", "confirm-logout", "confirm-end-season", "del-entry", "del-punish", "del-custom", "leave-party", "remove-account", "pg-remove", "ai-remove-row", "cancel-vote", "close-early"]);
 function hapticFor(a) { return a === "open-create" ? "medium" : HAPTIC_LIGHT.has(a) ? "light" : HAPTIC_WARN.has(a) ? "warn" : ""; }
+
+/* Sound: a quiet click when you tap a button, a soft pop for +, a two-note chime when a post goes through, and a low tone for anything
+   you can't take back. The tones are made on the fly with Web Audio (no files to load) and kept very soft. Settings → Sounds turns them
+   off. On the iPhone the "ambient" audio session follows the silent switch and doesn't interrupt the person's music. */
+let _ac = null, _acFailed = false;
+function audioCtx() {
+  if (_ac || _acFailed) return _ac;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { _acFailed = true; return null; }
+    try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
+    _ac = new AC();
+  } catch { _acFailed = true; }
+  return _ac;
+}
+// each note: [start Hz, end Hz, length s, loudness 0..1, wave, delay s]
+const SOUNDS = {
+  tap: [[1100, 640, 0.035, 0.05, "sine", 0]],
+  light: [[880, 540, 0.04, 0.05, "sine", 0]],
+  medium: [[520, 820, 0.07, 0.07, "sine", 0]],
+  ok: [[784, 784, 0.09, 0.055, "sine", 0], [1175, 1175, 0.16, 0.055, "sine", 0.085]],
+  warn: [[330, 220, 0.12, 0.07, "triangle", 0]],
+};
+function sound(kind) {
+  if (!getPrefs().sounds) return;
+  const notes = SOUNDS[kind] || SOUNDS.tap;
+  const ac = audioCtx();
+  if (!ac) return;
+  try {
+    if (ac.state === "suspended" && ac.resume) ac.resume();
+    const t0 = ac.currentTime + 0.005;
+    for (const [f0, f1, len, vol, wave, delay] of notes) {
+      const o = ac.createOscillator(), g = ac.createGain(), t = t0 + delay;
+      o.type = wave;
+      o.frequency.setValueAtTime(f0, t);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + len);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g).connect(ac.destination);
+      o.start(t); o.stop(t + len + 0.02);
+    }
+  } catch {}
+}
+/* buttons, links, tabs and switches click; a tap on a photo, a backdrop or a text field doesn't */
+function clickable(el) {
+  const t = String(el.tagName || "").toUpperCase();
+  if (t === "BUTTON" || t === "A") return true;
+  const r = el.getAttribute ? el.getAttribute("role") || "" : "";
+  return r === "button" || r === "tab" || r === "switch";
+}
+// these play their own sound (or a better one once they finish), so the plain click would double up
+const SOUND_SELF = new Set(["tut-next", "tut-back", "tut-to", "tut-color", "react", "block", "confirm-log", "photo-tap"]);
+// the phone only lets a page make sound after a touch, so wake the audio on the first one
+addEventListener("pointerdown", () => { if (getPrefs().sounds) { const ac = audioCtx(); if (ac && ac.state === "suspended" && ac.resume) ac.resume(); } }, { capture: true, passive: true });
 
 /* Native setup: mark the page so the app-only styles apply, slide the tab bar away while typing, and follow invite links opened from outside. */
 if (NATIVE) {
@@ -1644,7 +1705,7 @@ function lockHtml() {
 }
 let _hiddenAt = 0, _lockChecked = false;
 if (NATIVE) {
-  lockCheck();
+  Promise.resolve().then(lockCheck); // once the whole script has run: it writes to S, which is declared further down
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { _hiddenAt = Date.now(); if (lockOn() && S.party) { S.locked = true; } }
     else if (S.locked && lockOn()) { render(); unlock(); }
@@ -1688,7 +1749,7 @@ function statusBarFor(dark) {
 }
 applyTheme();
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (themePref() === "system") applyTheme(); }); } catch {}
-function getPrefs() { try { return { autoplay: true, ticker: true, ...JSON.parse(localStorage.getItem("rcpt:prefs") || "{}") }; } catch { return { autoplay: true, ticker: true }; } }
+function getPrefs() { try { return { autoplay: true, ticker: true, sounds: true, stats: true, ...JSON.parse(localStorage.getItem("rcpt:prefs") || "{}") }; } catch { return { autoplay: true, ticker: true, sounds: true, stats: true }; } }
 function setPref(k, v) { localStorage.setItem("rcpt:prefs", JSON.stringify({ ...getPrefs(), [k]: v })); }
 
 const S = {
@@ -1729,6 +1790,7 @@ const dxClean = (s, n) => String(s == null ? "" : s).replace(/data:[a-z]+\/[a-z0
 
 /* Record one thing that happened. `urgent` ones (errors, feedback) are sent as soon as the server's one-a-minute limit allows. */
 function dx(kind, data, urgent) {
+  ftueFromDx(kind, data);
   if (!DX_ON || DX.off) return;
   try {
     if (!urgent && DX.q.length >= DX_MAX_QUEUE) return;
@@ -1806,6 +1868,7 @@ function dxViewKey() {
 }
 /* For each screen: how long it was open and how far down it was scrolled before the next one replaced it. */
 function dxTrackView() {
+  ftueViewSoon();
   if (!DX_ON) return;
   try {
     const v = dxViewKey();
@@ -1837,6 +1900,7 @@ function dxDevice() {
 }
 /* Something broke. The same problem is recorded the first three times, then only every doubling (4th, 8th, 16th…). */
 function dxCaptureError(src, err, extra) {
+  ftueError(src, err);
   if (!DX_ON || DX.off || DX.inErr) return;
   DX.inErr = true;
   try {
@@ -1876,6 +1940,313 @@ if (DX_ON) {
     addEventListener("scroll", dxScroll, { passive: true, capture: true });
   } catch {}
 }
+
+/* ============================ first-time experience (FTUE) ============================ */
+/* What happens in someone's first five minutes: which steps they reach, where they get stuck and where they stop.
+   It is separate from the diagnostics above: it starts before anyone signs in, is tied only to a random number made up on this
+   device (never the account, name, email or party), carries nothing anyone types, and goes to a small server of our own
+   (server/ftue) that keeps only a fixed list of fields and forwards them to PostHog. See FTUE.md.
+   It is off unless the site's config has ftue.url, on devices that used the app before this was added, when the browser asks
+   not to be tracked, and when switched off in Settings. Nothing here may throw, change the screen or get in the way. */
+const FTUE_URL = (() => { try { const f = HOSTED && window.RCPT_FIREBASE.ftue; return f && f.url ? String(f.url).replace(/\/+$/, "") : ""; } catch { return ""; } })();
+const FTUE_KEY = "rcpt:ftue", FTUE_WINDOW = 300000, FTUE_EXPIRY = 86400000, FTUE_MAX = 300, FTUE_QUEUE = 200, FTUE_BATCH = 20;
+/* name: [most times it is recorded, the property that limit is counted by]. Must match server/ftue/catalog.mjs (a test checks). */
+const FTUE_EVENTS = {
+  app_opened: [1], app_reopened: [10], app_ready: [10], auth_screen_viewed: [1], in_app_browser_warned: [1], login_link_copied: [2],
+  privacy_opened: [2], auth_mode_switched: [6], field_started: [1, "field"], auth_submitted: [10], auth_failed: [10], password_reset_requested: [3],
+  signed_up: [1], logged_in: [1], chooser_viewed: [1], path_chosen: [2, "path"], setup_step_viewed: [1, "step"], setup_back: [8],
+  basics_submitted: [3], avatar_changed: [2, "how"], form_blocked: [3, "why"], party_mode_picked: [3], ai_requested: [3, "kind"], ai_result: [5],
+  ai_list_edited: [3, "how"], ai_skipped: [1], join_submitted: [6], party_created: [2], party_joined: [2], invite_declined: [1], demo_started: [2],
+  demo_ready: [2], demo_failed: [2], party_entered: [1], tour_started: [1], tour_step: [1, "i"], tour_interacted: [1], tour_ended: [1], tour_cta: [1],
+  home_viewed: [1], screen_viewed: [1, "screen"], feed_scrolled: [1, "depth"], feed_sorted: [2], feed_refreshed: [2], story_opened: [2],
+  media_opened: [3], profile_opened: [3], activity_opened: [1], summary_opened: [1], party_switcher_opened: [2], penalty_action: [2, "what"],
+  invite_opened: [3], invite_recipient_added: [3], invite_sent: [5], code_copied: [3], results_shared: [2], composer_opened: [5], draft_restored: [2],
+  media_picker_opened: [2, "kind"], media_added: [5], media_failed: [5], media_cleared: [3], task_picked: [5], task_changed: [3],
+  task_filter_used: [1], task_create_opened: [2], task_created: [3], post_submitted: [5], post_succeeded: [5], post_failed: [5],
+  composer_abandoned: [5], reaction_added: [3], reaction_picker_opened: [1], comments_opened: [3], comment_sent: [3], content_reported: [2],
+  setting_changed: [2, "key"], feedback_opened: [2], feedback_sent: [2], error_seen: [3, "src"], offline: [3], app_hidden: [15], app_returned: [15],
+  logged_out: [1], account_deleted: [1], ftue_ended: [1],
+};
+const FTUE_STEPS = ["app_opened", "auth_screen_viewed", "auth_submitted", "signed_up", "chooser_viewed", "party_entered", "tour_started", "tour_ended", "home_viewed", "composer_opened", "media_added", "task_picked", "post_submitted", "post_succeeded", "invite_opened", "invite_sent", "reaction_added", "comment_sent"];
+const FTUE = { on: false, st: null, session: "", shownAt: 0, hiddenAt: 0, scr: "", timer: 0, sendTimer: 0, sendAt: 0, viewTimer: 0, busy: false, fails: 0, nextTry: 0, listening: false };
+
+function ftueUuid(timed) {
+  const b = new Uint8Array(16); crypto.getRandomValues(b);
+  if (timed) { let t = Date.now(); for (let i = 5; i >= 0; i--) { b[i] = t % 256; t = Math.floor(t / 256); } }
+  b[6] = (b[6] & 15) | (timed ? 0x70 : 0x40); b[8] = (b[8] & 63) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+function ftueLoad() { try { const s = JSON.parse(localStorage.getItem(FTUE_KEY) || "null"); return s && s.v === 1 && s.id && Array.isArray(s.q) ? s : null; } catch { return null; } }
+function ftueSave() { try { if (FTUE.st) localStorage.setItem(FTUE_KEY, JSON.stringify(FTUE.st)); } catch {} }
+/* anything else the app ever saved here means this isn't the first time (an invite code is saved before this runs, so it doesn't count) */
+function ftueDeviceUsed() { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ""; if (k.startsWith("rcpt:") && k !== FTUE_KEY && !k.startsWith("rcpt:invite")) return true; } } catch {} return false; }
+function ftueRefused() { try { return navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || window.doNotTrack === "1" || getPrefs().stats === false; } catch { return true; } }
+
+function ftueInit() {
+  if (!FTUE_URL) return;
+  try {
+    if (ftueRefused()) { const old = ftueLoad(); if (old && old.q.length) { old.q = []; FTUE.st = old; ftueSave(); FTUE.st = null; } return; }
+    let st = ftueLoad(); const first = !st;
+    if (first) {
+      st = { v: 1, id: ftueUuid(), start: Date.now(), active: 0, seq: 0, n: {}, got: {}, q: [], done: false, why: "", signedIn: false, entry: pendingInvite() ? "invite" : "direct" };
+      if (ftueDeviceUsed()) { st.done = true; st.why = "existing"; }
+    }
+    FTUE.st = st; FTUE.session = ftueUuid(true); ftueSave();
+    if (st.done) { if (st.q.length) { ftueListen(); ftueSchedule(2000); } return; }
+    FTUE.on = true; FTUE.shownAt = document.hidden ? 0 : Date.now();
+    ftueListen();
+    if (Date.now() - st.start > FTUE_EXPIRY) return ftueEnd("expired");
+    ftue(first ? "app_opened" : "app_reopened");
+    ftueArm();
+  } catch {}
+}
+/* time with the app on screen: the five minutes are five minutes of actually using it */
+function ftueActive() { const st = FTUE.st; return st ? st.active + (FTUE.shownAt ? Date.now() - FTUE.shownAt : 0) : 0; }
+function ftueBank() { if (FTUE.st && FTUE.shownAt) { const now = Date.now(); FTUE.st.active += Math.max(0, now - FTUE.shownAt); FTUE.shownAt = now; } }
+
+/* record one thing that happened; `props` may only hold short codes, numbers and yes/no (the server throws away the rest) */
+function ftue(name, props) {
+  if (!FTUE.on) return;
+  try {
+    const st = FTUE.st, ending = name === "ftue_ended", spec = FTUE_EVENTS[name];
+    if (!spec) return;
+    if (!ending) {
+      if (Date.now() - st.start > FTUE_EXPIRY) return ftueEnd("expired");
+      if (ftueActive() >= FTUE_WINDOW) return ftueEnd("time");
+    }
+    const key = name + (spec[1] && props ? ":" + props[spec[1]] : "");
+    if ((st.n[key] || 0) >= spec[0] || (st.seq >= FTUE_MAX && !ending)) return;
+    st.n[key] = (st.n[key] || 0) + 1;
+    ftueBank();
+    const now = Date.now(), act = Math.round(st.active);
+    const ev = { id: ftueUuid(true), n: name, t: now, ms: Math.max(0, now - st.start), act, seq: ++st.seq, scr: ftueScreen() };
+    if (S.party && S.party.demo) ev.demo = true;
+    if (props) ev.p = props;
+    st.q.push(ev); if (st.q.length > FTUE_QUEUE) st.q.shift();
+    const milestone = FTUE_STEPS.includes(name) && st.got[name] == null;
+    if (milestone) st.got[name] = act;
+    ftueSave();
+    ftueSchedule(milestone ? 800 : 4000);
+  } catch {}
+}
+function ftueEnd(reason) {
+  if (!FTUE.on) return;
+  try {
+    const st = FTUE.st, steps = FTUE_STEPS.filter((s) => st.got[s] != null);
+    ftue("ftue_ended", { reason, furthest: steps[steps.length - 1] || "none", steps, posted: st.got.post_succeeded != null, active_s: Math.round(Math.min(ftueActive(), FTUE_WINDOW) / 1000) });
+    st.done = true; st.why = reason; FTUE.on = false; clearTimeout(FTUE.timer); ftueSave(); ftueSchedule(500);
+  } catch {}
+}
+/* end the window on time even if nothing is being tapped */
+function ftueArm() {
+  clearTimeout(FTUE.timer);
+  if (!FTUE.on || !FTUE.shownAt) return;
+  FTUE.timer = setTimeout(() => { if (FTUE.on && ftueActive() >= FTUE_WINDOW) ftueEnd("time"); else ftueArm(); }, Math.max(1000, FTUE_WINDOW - ftueActive()));
+}
+
+/* ---- sending: small batches; kept on the device until the server says it has them ---- */
+function ftueSchedule(ms) {
+  if (!FTUE_URL || !FTUE.st) return;
+  const at = Math.max(Date.now() + ms, FTUE.nextTry);
+  if (FTUE.sendTimer && FTUE.sendAt <= at) return;
+  clearTimeout(FTUE.sendTimer); FTUE.sendAt = at;
+  FTUE.sendTimer = setTimeout(() => { FTUE.sendTimer = 0; ftueFlush(); }, Math.max(0, at - Date.now()));
+}
+function ftueContext() {
+  const c = {};
+  try {
+    const ua = navigator.userAgent || "", w = window.innerWidth || 390;
+    c.platform = NATIVE ? "ios_app" : isStandalone() ? "home_screen" : "web";
+    c.os = /iPhone|iPad|iPod/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : /Mac OS X/.test(ua) ? "mac" : /Windows/.test(ua) ? "windows" : /Linux/.test(ua) ? "linux" : "other";
+    c.browser = NATIVE ? "app" : /EdgA?\/|EdgiOS/.test(ua) ? "edge" : /SamsungBrowser/.test(ua) ? "samsung" : /CriOS|Chrome\//.test(ua) ? "chrome" : /FxiOS|Firefox\//.test(ua) ? "firefox" : /Safari\//.test(ua) ? "safari" : "other";
+    c.in_app = inAppBrowser(); c.theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    c.lang = String(navigator.language || "").slice(0, 2).toLowerCase();
+    c.width = w < 380 ? "narrow" : w < 500 ? "phone" : w < 900 ? "tablet" : "desktop";
+    c.entry = FTUE.st.entry;
+  } catch {}
+  return c;
+}
+async function ftueFlush() {
+  const st = FTUE.st;
+  if (!FTUE_URL || !st || FTUE.busy || !st.q.length || FTUE.fails >= 8 || navigator.onLine === false) return;
+  FTUE.busy = true;
+  const batch = st.q.slice(0, FTUE_BATCH);
+  const drop = (again) => { const keep = new Set(again), gone = new Set(batch.map((e) => e.id).filter((id) => !keep.has(id))); st.q = st.q.filter((e) => !gone.has(e.id)); ftueSave(); };
+  const later = () => { FTUE.fails++; FTUE.nextTry = Date.now() + Math.min(300000, 5000 * Math.pow(2, FTUE.fails - 1)); };
+  try {
+    const res = await fetch(FTUE_URL + "/v1/ftue", { method: "POST", mode: "cors", credentials: "omit", keepalive: true, headers: { "content-type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({ v: 1, install: st.id, session: FTUE.session, build: BUILD_ID, ctx: ftueContext(), sent: Date.now(), events: batch }) });
+    if (res.ok) { let again = []; try { again = (await res.json()).retry || []; } catch {} drop(again); FTUE.fails = 0; FTUE.nextTry = again.length ? Date.now() + 15000 : 0; }
+    else if (res.status === 400 || res.status === 413) drop([]); // the server will never take these
+    else later();
+  } catch { later(); }
+  finally { FTUE.busy = false; if (FTUE.st === st && st.q.length && FTUE.fails < 8) ftueSchedule(1000); }
+}
+
+/* ---- noticing things ---- */
+function ftueScreen() {
+  try {
+    if (!S.ready || S.switchingParty) return "loading";
+    if (S.loggedOut) return "auth";
+    if (S.locked) return "lock";
+    if (!S.party || !S.members[S.pid]) return S.party ? "loading" : S.onbMode === "choose" ? "chooser" : S.onbMode === "join" ? "join" : "create:" + (S.onbStep || "basics");
+    if (S.tut) return "tour";
+    if (S.lightbox) return "photo";
+    if (S.modal) return "sheet:" + S.modal.type;
+    if (S.profileId) return "profile:other";
+    if (S.tab === "you") return "you:" + (S.youPage || S.profTab || "posts");
+    if (S.tab === "standings") return "standings:" + (S.boardView || "board");
+    return S.tab || "home";
+  } catch { return "loading"; }
+}
+/* called whenever the app draws; looks once the drawing is done, so it sees what the person sees */
+function ftueViewSoon() { if (FTUE.on && !FTUE.viewTimer) FTUE.viewTimer = setTimeout(() => { FTUE.viewTimer = 0; ftueView(); }, 0); }
+function ftueView() {
+  if (!FTUE.on) return;
+  try {
+    const v = ftueScreen(), was = FTUE.scr;
+    if (v === was || v === "loading") return;
+    FTUE.scr = v;
+    if (!was) ftue("app_ready", { load_ms: Math.round(performance.now()) });
+    const composer = (x) => x === "sheet:create" || x === "sheet:log";
+    if (v === "auth") { ftue("auth_screen_viewed", { invited: !!pendingInvite() }); if (inAppBrowser()) ftue("in_app_browser_warned"); }
+    else if (v === "chooser") ftue("chooser_viewed");
+    else if (v === "join" || v.startsWith("create:")) ftue("setup_step_viewed", { step: v === "join" ? "join" : v.slice(7) });
+    else if (v === "home") ftue("home_viewed");
+    else if (v === "photo") ftue("media_opened");
+    else if (composer(v)) { if (!composer(was)) ftue("composer_opened", { from: was || "home" }); }
+    else if (v !== "tour" && v !== "lock") ftue("screen_viewed", { screen: v });
+  } catch {}
+}
+/* buttons, by their data-act name: [event, properties] */
+const FTUE_ACTS = {
+  "fb-mode": (d) => ["auth_mode_switched", { to: d.v === "signup" ? "signup" : "signin" }],
+  "fb-email-submit": () => ["auth_submitted", { method: "password", mode: S.authForm && S.authForm.mode === "signup" ? "signup" : "signin" }],
+  "fb-google": () => ["auth_submitted", { method: "google", mode: S.authForm && S.authForm.mode === "signup" ? "signup" : "signin" }],
+  "fb-reset": () => ["password_reset_requested"],
+  "copy-login-link": () => ["login_link_copied"],
+  "onb-mode": (d) => (d.mode === "choose" ? ["setup_back"] : ["path_chosen", { path: d.mode === "join" ? "join" : "create" }]),
+  "start-demo": () => ["path_chosen", { path: "demo" }],
+  "onb-back": () => ["setup_back"],
+  "onb-continue-basics": () => ["basics_submitted"],
+  "onb-pick-mode": (d) => ["party_mode_picked", { mode: d.mode === "personal" ? "personal" : "themed" }],
+  "av-shuffle": () => ["avatar_changed", { how: "shuffle" }], "pf-shuffle": () => ["avatar_changed", { how: "shuffle" }],
+  "av-color": () => ["avatar_changed", { how: "color" }], "pf-color": () => ["avatar_changed", { how: "color" }], "tut-color": () => ["avatar_changed", { how: "color" }],
+  "pf-pick": () => ["avatar_changed", { how: "photo_open" }],
+  "onb-theme-skip": () => ["ai_skipped"],
+  "onb-theme-generate": () => ["ai_requested", { kind: "tasks" }], "pg-generate": () => ["ai_requested", { kind: "penalties" }], "suggest-points": () => ["ai_requested", { kind: "points" }],
+  "onb-theme-regenerate": () => ["ai_list_edited", { how: "regenerate" }], "regen-again": () => ["ai_list_edited", { how: "regenerate" }],
+  "ai-add-row": () => ["ai_list_edited", { how: "add" }], "ai-remove-row": () => ["ai_list_edited", { how: "remove" }],
+  "do-join": () => ["join_submitted"], "invite-skip": () => ["invite_declined"],
+  "tut-heart": () => ["tour_interacted"], "tut-post": () => ["tour_cta", { to: "post" }], "tut-invite": () => ["tour_cta", { to: "invite" }],
+  "copy-code": () => ["code_copied"], "inv-add": () => ["invite_recipient_added"],
+  "pick-photo": () => ["media_picker_opened", { kind: "photo" }], "pick-video": () => ["media_picker_opened", { kind: "video" }],
+  "clear-photo": () => ["media_cleared"],
+  "pick-task": () => ["task_picked", { how: "existing" }], "change-task": () => ["task_changed"], "log-cat": () => ["task_filter_used"], "quick-open": () => ["task_create_opened"],
+  "task-capped": () => ["form_blocked", { why: "cap" }],
+  "confirm-log": () => ["post_submitted", { media: S.draftVideo ? "video" : S.draftPhoto ? "photo" : "none", note: !!S.draftNote }],
+  "feed-sort": (d) => ["feed_sorted", { to: d.v }],
+  "story-open": () => ["story_opened"], "open-profile": () => ["profile_opened"], "open-activity": () => ["activity_opened"], "open-statement": () => ["summary_opened"], "open-parties": () => ["party_switcher_opened"],
+  "react-picker": () => ["reaction_picker_opened"], "comments-open": () => ["comments_opened"], "comment-focus": () => ["comments_opened"],
+  "open-vote": () => ["penalty_action", { what: "open_vote" }], "nom-custom": () => ["penalty_action", { what: "nominate" }], "nom-pool": () => ["penalty_action", { what: "nominate" }],
+  "start-voting": () => ["penalty_action", { what: "start_voting" }], "submit-ballot": () => ["penalty_action", { what: "ballot" }],
+  "open-feedback": () => ["feedback_opened"],
+  "set-theme": () => ["setting_changed", { key: "theme" }], "toggle-pref": (d) => ["setting_changed", { key: d.k }], "toggle-lock": () => ["setting_changed", { key: "lock" }],
+};
+function ftueAct(a, d) {
+  if (!FTUE.on) return;
+  try { if (Object.prototype.hasOwnProperty.call(FTUE_ACTS, a)) ftue(...FTUE_ACTS[a](d || {})); } catch {}
+}
+/* the results the app already reports for diagnostics */
+function ftueFromDx(kind, d = {}) {
+  try {
+    if (!FTUE.on) return;
+    if (kind === "auth_err") ftue("auth_failed", { method: String(d.how || "").startsWith("password") ? "password" : "google", code: d.c || "unknown" });
+    else if (kind === "party_new") { if (!S.demoBusy) { ftue("party_created", { mode: d.mode === "personal" ? "personal" : "themed", tasks: d.tasks || 0 }); ftue("party_entered", { how: "created" }); } }
+    else if (kind === "party_join") { ftue("party_joined", { via: d.via }); ftue("party_entered", { how: "joined" }); }
+    else if (kind === "post") ftue("post_succeeded", { media: d.media, pts: d.pts, note: !!d.note });
+    else if (kind === "ai") ftue("ai_result", { kind: d.kind, ok: !!d.ok, ms: d.ms, reason: d.reason });
+    else if (kind === "tour") { if (d.a === "start") ftue("tour_started", { kind: d.kind }); else if (d.a === "step") ftue("tour_step", { i: d.i }); else if (d.a === "skip" || d.a === "done") ftue("tour_ended", { how: d.a, i: d.i }); }
+    else if (kind === "invite_open") ftue("invite_opened");
+    else if (kind === "invite_send") ftue("invite_sent", { via: d.via, n: d.n });
+    else if (kind === "share") ftue("results_shared", { what: d.k, ok: d.ok !== false });
+    else if (kind === "avatar_photo") ftue("avatar_changed", { how: d.a === "set" ? "photo_set" : "remove" });
+    else if (kind === "feedback") ftue("feedback_sent"); // never its text
+    else if (kind === "refresh") ftue("feed_refreshed");
+    else if (kind === "report") ftue("content_reported");
+    else if (kind === "logout") { ftue("logged_out"); ftueEnd("logout"); }
+    else if (kind === "account_deleted") { ftue("account_deleted"); ftueEnd("deleted"); }
+  } catch {}
+}
+/* a brand-new account carries on; signing in to an old one means this isn't anyone's first time */
+function ftueAuth(user, how) {
+  if (!FTUE.on || !user || FTUE.st.signedIn) return;
+  try {
+    const m = user.metadata || {}, provider = ((user.providerData || [])[0] || {}).providerId || "";
+    const isNew = how === "password-new" || (!!m.creationTime && m.creationTime === m.lastSignInTime);
+    const method = provider === "google.com" || how === "google" ? "google" : provider === "password" || String(how).startsWith("password") ? "password" : "other";
+    FTUE.st.signedIn = true; ftueSave();
+    if (isNew) ftue("signed_up", { method }); else { ftue("logged_in", { method }); ftueEnd("returning"); }
+  } catch {}
+}
+/* only the kind of problem: where it happened and its code or class name, never the message (which could quote something typed) */
+function ftueError(src, err) {
+  try { if (!FTUE.on) return; ftue("error_seen", { src, code: String((err && (err.code || err.name)) || "unknown").replace(/[^A-Za-z0-9_.\/-]/g, "_").slice(0, 60) }); } catch {}
+}
+const FTUE_FIELDS = { "fb-email": "email", "fb-pass": "password", "f-party": "party_name", "f-name": "your_name", "f-code": "invite_code", "f-theme": "theme", "log-note": "caption", "log-q": "task_search", "qt-name": "task_name", "feedback-text": "feedback" };
+function ftueInput(e) { /* that typing began in a field, never what was typed */
+  if (!FTUE.on) return;
+  try { const el = e.target; const field = el && (FTUE_FIELDS[el.id] || (el.classList && el.classList.contains("comment-input") ? "comment" : "")); if (field) ftue("field_started", { field }); } catch {}
+}
+function ftueScroll() {
+  if (!FTUE.on || FTUE.scr !== "home") return;
+  try {
+    const el = document.scrollingElement || document.documentElement, room = el.scrollHeight - window.innerHeight;
+    if (!(room > 200)) return;
+    const at = (el.scrollTop / room) * 100;
+    if (at >= 50) ftue("feed_scrolled", { depth: 50 });
+    if (at >= 90) ftue("feed_scrolled", { depth: 90 });
+  } catch {}
+}
+function ftueVisibility() {
+  if (!FTUE.st) return;
+  try {
+    if (document.hidden) {
+      ftue("app_hidden"); ftueBank(); FTUE.shownAt = 0; FTUE.hiddenAt = Date.now(); clearTimeout(FTUE.timer); ftueSave(); ftueFlush();
+    } else {
+      FTUE.shownAt = Date.now();
+      if (FTUE.hiddenAt) ftue("app_returned", { away_s: Math.round((Date.now() - FTUE.hiddenAt) / 1000) });
+      FTUE.hiddenAt = 0; ftueArm(); ftueSchedule(500);
+    }
+  } catch {}
+}
+function ftueListen() {
+  if (FTUE.listening) return;
+  FTUE.listening = true;
+  try {
+    document.addEventListener("input", ftueInput, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", ftueVisibility);
+    document.addEventListener("click", (e) => { try { if (e.target && e.target.closest && e.target.closest('a[href*="privacy"]')) ftue("privacy_opened"); } catch {} }, true);
+    addEventListener("pagehide", () => { ftueBank(); ftueSave(); });
+    addEventListener("scroll", ftueScroll, { passive: true, capture: true });
+    addEventListener("online", () => { FTUE.fails = 0; FTUE.nextTry = 0; ftueSchedule(1000); });
+    addEventListener("offline", () => ftue("offline"));
+    if (!DX_ON) { addEventListener("error", (e) => ftueError("window", e && e.error)); addEventListener("unhandledrejection", (e) => ftueError("promise", e && e.reason)); } // with diagnostics on, they pass errors along
+  } catch {}
+}
+/* the Settings switch: off forgets whatever hasn't been sent; on again resumes only if the first five minutes aren't over */
+function ftueSetting(on) {
+  if (!FTUE_URL) return;
+  try {
+    const st = FTUE.st || ftueLoad();
+    if (!st) return;
+    FTUE.st = st;
+    if (!on) { st.q = []; if (!st.done) { st.done = true; st.why = "opted_out"; } FTUE.on = false; clearTimeout(FTUE.timer); clearTimeout(FTUE.sendTimer); FTUE.sendTimer = 0; ftueSave(); }
+    else if (st.why === "opted_out" && Date.now() - st.start < FTUE_EXPIRY && st.active < FTUE_WINDOW) { st.done = false; st.why = ""; FTUE.on = true; FTUE.session = FTUE.session || ftueUuid(true); FTUE.shownAt = Date.now(); FTUE.scr = ""; ftueListen(); ftueArm(); ftueSave(); }
+  } catch {}
+}
+
 
 /* A person stays server-side a member of every party they've ever joined — this list is only the
    client's own memory of which ones, so the switcher has something to show. Never authoritative. */
@@ -2191,11 +2562,11 @@ function openComposer(quick) {
   }
   S.modal = task ? { type: "log", task } : { type: "create", ...(quick ? { quick: true } : {}) };
   render();
-  if (d && (S.draftPhoto || S.draftNote || task)) toast("Draft restored");
+  if (d && (S.draftPhoto || S.draftNote || task)) { ftue("draft_restored"); toast("Draft restored"); }
 }
 async function commitEntry(task, note, photo, video) {
-  if (!photo) return toast("Add a photo or video to post this");
-  if (freqCapReached(S.pid, task)) return toast(freqWaitMessage(S.pid, task));
+  if (!photo) { ftue("form_blocked", { why: "no_media" }); return toast("Add a photo or video to post this"); }
+  if (freqCapReached(S.pid, task)) { ftue("form_blocked", { why: "cap" }); return toast(freqWaitMessage(S.pid, task)); }
   const id = rid();
   const m = S.members[S.pid];
   const before = rankOf(S.pid, THIS_WEEK);
@@ -2223,7 +2594,7 @@ async function commitEntry(task, note, photo, video) {
     // hand the photo back so they can try again without taking it again
     S.modal = { type: "log", task: { ...task, cat: task.cat || "Custom" } };
     S.draftPhoto = photo; S.draftVideo = video || null; S.draftBusy = null; S.draftNote = note || "";
-    draftSync();
+    draftSync(); ftue("post_failed");
   }, "Couldn't post that. Check your connection and try again.");
   _pendingPosts.delete(id);
   if (ok) renderSoon();
@@ -2267,7 +2638,8 @@ async function toggleReaction(entryId, emoji) {
   if (Object.keys(voters).length) cur[emoji] = voters; else delete cur[emoji];
   S.reactions[entryId] = cur;
   render();
-  await saved(() => S.backend.setReaction(S.party.code, entryId, emoji, S.pid, adding ? voters[S.pid] : null), () => { if (prev) S.reactions[entryId] = prev; else delete S.reactions[entryId]; });
+  const ok = await saved(() => S.backend.setReaction(S.party.code, entryId, emoji, S.pid, adding ? voters[S.pid] : null), () => { if (prev) S.reactions[entryId] = prev; else delete S.reactions[entryId]; });
+  if (ok && adding) ftue("reaction_added");
 }
 
 const MAX_COMMENTS = 200; // per entry — a soft guardrail, not a real limit any friend group would hit
@@ -2285,10 +2657,11 @@ async function addComment(entryId, text) {
   if (draft) draft.value = "";
   render();
   const sheet = document.querySelector(".cm-sheet"); if (sheet) sheet.scrollTop = sheet.scrollHeight; // show the comment you just wrote
-  await saved(() => S.backend.addComment(S.party.code, entryId, item), () => {
+  const ok = await saved(() => S.backend.addComment(S.party.code, entryId, item), () => {
     S.comments[entryId] = prev;
     setTimeout(() => { const el = document.querySelector(`.comment-input[data-id="${esc(entryId)}"]`); if (el && !el.value) el.value = text; }, 0); // keep what they typed
   }, "Couldn't post that comment. Try again.");
+  if (ok) ftue("comment_sent");
 }
 /* Changes to the party itself. Only the fields that changed are sent, so two people editing at once don't undo each other. */
 async function patchParty(patch, message) {
@@ -3186,7 +3559,10 @@ let _deletingPartyCode = null;
 const coarse = () => { try { return !!matchMedia("(pointer: coarse)").matches; } catch { return false; } };
 function closeModal() {
   try { const ae = document.activeElement; if (ae && ae.blur && ae.matches && ae.matches("input, textarea")) ae.blur(); } catch {}
-  if (S.modal && (S.modal.type === "log" || S.modal.type === "create")) draftClear();
+  if (S.modal && (S.modal.type === "log" || S.modal.type === "create")) {
+    ftue("composer_abandoned", { stage: S.modal.type === "log" ? (S.draftNote ? "caption" : "task") : S.draftPhoto || S.draftVideo ? "media" : "empty" });
+    draftClear();
+  }
   S.modal = null; S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = ""; render();
 }
 /* close the open sheet if it may be dismissed (a sheet that must be answered has a "noop" backdrop); slides away on a touch screen */
@@ -5178,6 +5554,8 @@ function viewYouSettings() {
     <div class="set-sec">Preferences</div>
     <div class="set-list">
       <div class="set-row"><span>Autoplay videos<small>Play videos silently as you scroll</small></span>${sw("autoplay", P.autoplay, "Autoplay videos")}</div>
+      <div class="set-row"><span>Sounds<small>A quiet click when you tap a button</small></span>${sw("sounds", P.sounds, "Sounds")}</div>
+      ${FTUE_URL ? `<div class="set-row"><span>Share setup stats<small>Anonymous notes on your first five minutes</small></span>${sw("stats", P.stats, "Share setup stats")}</div>` : ""}
       ${NATIVE && S.lockAvail ? `<div class="set-row"><span>App lock<small>Face ID, Touch ID or your passcode to open Receipts</small></span><button class="sw" role="switch" aria-checked="${lockOn()}" aria-label="App lock" data-act="toggle-lock"></button></div>` : ""}
     </div>
     <div class="set-sec">Party</div>
@@ -5499,26 +5877,28 @@ document.addEventListener("change", async (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   if (el.dataset.act === "period") { S.periodSel = el.value; S.anim = true; render(); }
-  if (el.dataset.act === "nom-pool" && el.value) { setNomination(el.dataset.period, el.value, "pool"); }
+  if (el.dataset.act === "nom-pool" && el.value) { ftueAct("nom-pool"); setNomination(el.dataset.period, el.value, "pool"); }
   if (el.dataset.act === "rival-a") { S.rivalA = el.value; render(); }
   if (el.dataset.act === "rival-b") { S.rivalB = el.value; render(); }
   if (el.dataset.act === "video-file") {
     const file = el.files && el.files[0];
     if (!file) return;
     S.draftBusy = 0; S.draftPhoto = null; S.draftVideo = null; render();
+    const t0 = Date.now();
     try {
       const r = await processVideoFile(file, (p) => { const i = document.querySelector(".cmp-prog i"); if (i) i.style.width = Math.round(p * 100) + "%"; });
       if (S.draftBusy == null) return;
-      S.draftBusy = null; S.draftPhoto = r.poster; S.draftVideo = r.video; draftSync(); render();
-    } catch (err) { S.draftBusy = null; render(); toast((err && err.message) || "Couldn't read that video"); }
+      S.draftBusy = null; S.draftPhoto = r.poster; S.draftVideo = r.video; draftSync(); render(); ftue("media_added", { kind: "video", ms: Date.now() - t0 });
+    } catch (err) { S.draftBusy = null; render(); ftue("media_failed", { kind: "video" }); toast((err && err.message) || "Couldn't read that video"); }
   }
   if (el.dataset.act === "pf-file") { startCrop(el.files && el.files[0]); return; }
   if (el.dataset.act === "photo-file") {
     const file = el.files && el.files[0];
     if (!file) return;
     toast("Processing photo…");
-    try { S.draftPhoto = await readPhoto(file); draftSync(); render(); }
-    catch { toast("Couldn't read that image"); }
+    const t0 = Date.now();
+    try { S.draftPhoto = await readPhoto(file); draftSync(); render(); ftue("media_added", { kind: "photo", ms: Date.now() - t0 }); }
+    catch { ftue("media_failed", { kind: "photo" }); toast("Couldn't read that image"); }
   }
   if (el.dataset.act === "ct-freq-select") {
     const wrap = document.getElementById("ct-freq-cd-wrap");
@@ -5540,8 +5920,11 @@ async function onClick(e) {
   if (!el) return;
   const a = el.dataset.act, d = el.dataset;
   if (!DX_QUIET.has(a)) dx("act", { a, v: DX.view, n: DX.acts });
+  ftueAct(a, d);
   if (!S.modal && !S.lightbox) _lastTap = { act: a, id: d.id && SAFE_ID.test(d.id) ? d.id : "" };
-  const hk = hapticFor(a); if (hk) haptic(hk);
+  const hk = hapticFor(a);
+  if (hk) haptic(hk);
+  else if (!SOUND_SELF.has(a) && clickable(el)) sound("tap");
 
   if (a === "onb-mode") { S.onbMode = d.mode; renderOnboard(); return; }
   if (a === "av-shuffle") { S.draftAv.seed = (Math.random() * 1e9) | 0; renderOnboard(); return; }
@@ -5551,8 +5934,8 @@ async function onClick(e) {
 
   if (a === "onb-continue-basics") {
     const name = ($("#f-party").value || "").trim(), nmV = ($("#f-name").value || "").trim();
-    if (!name) return toast("Name your party");
-    if (!nmV) return toast("Add your name");
+    if (!name) { ftue("form_blocked", { why: "no_party_name" }); return toast("Name your party"); }
+    if (!nmV) { ftue("form_blocked", { why: "no_name" }); return toast("Add your name"); }
     S.onbDraft.partyName = name; S.onbDraft.yourName = nmV;
     S.onbStep = "mode"; renderOnboard(); return;
   }
@@ -5591,7 +5974,7 @@ async function onClick(e) {
     const themeText = a === "onb-theme-generate"
       ? ($("#f-theme") && $("#f-theme").value || "").trim()
       : S.onbDraft.theme;
-    if (a === "onb-theme-generate") { if (!themeText) return toast("Describe your group first"); S.onbDraft.theme = themeText; }
+    if (a === "onb-theme-generate") { if (!themeText) { ftue("form_blocked", { why: "no_theme" }); return toast("Describe your group first"); } S.onbDraft.theme = themeText; }
     const count = clamp(S.onbDraft.taskCount || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASK_COUNT);
     S.aiGen = { status: "loading", tasks: S.aiGen.tasks || [], error: null };
     render();
@@ -5608,7 +5991,7 @@ async function onClick(e) {
   }
   if (a === "onb-confirm-review") {
     S.aiGen.tasks = readReviewRowsFromDOM();
-    if (!S.aiGen.tasks.length) return toast("Add at least one task");
+    if (!S.aiGen.tasks.length) { ftue("form_blocked", { why: "no_tasks" }); return toast("Add at least one task"); }
     await finishCreate(); return;
   }
   if (a === "ai-remove-row") {
@@ -5674,10 +6057,10 @@ async function onClick(e) {
   }
   if (a === "do-join") {
     const code = ($("#f-code").value || "").trim().toUpperCase(), nm = ($("#f-name").value || "").trim();
-    if (code.length !== 5) return toast("Check the code");
-    if (!nm) return toast("Add your name");
+    if (code.length !== 5) { ftue("form_blocked", { why: "bad_code" }); return toast("Check the code"); }
+    if (!nm) { ftue("form_blocked", { why: "no_name" }); return toast("Add your name"); }
     const party = await S.backend.loadParty(code);
-    if (!party || party.deleted === true) return toast("No party with that code");
+    if (!party || party.deleted === true) { ftue("form_blocked", { why: "code_not_found" }); return toast("No party with that code"); }
     localStorage.setItem("rcpt:name", nm);
     await S.backend.saveMember(code, S.pid, { name: nm, avatarSeed: S.draftAv.seed, avatarColor: S.draftAv.color, joinedAt: Date.now(), ...(isPhotoUri(S.draftAv.photo) ? { avatarPhoto: S.draftAv.photo } : {}) });
     rememberParty(code, party.name);
@@ -5710,7 +6093,7 @@ async function onClick(e) {
   if (a === "inv-add") {
     const el = $("#inv-to"), v = invState();
     if (el) v.text = el.value;
-    if (!v.text.trim()) return toast("Type a phone number or an email first");
+    if (!v.text.trim()) { ftue("form_blocked", { why: "no_recipient" }); return toast("Type a phone number or an email first"); }
     invAdd(v.text); render();
     if (!v.text) { const again = $("#inv-to"); if (again && again.focus) again.focus(); }
     return;
@@ -5777,11 +6160,12 @@ async function onClick(e) {
   if (a === "quick-open") { S.modal = { type: "create", quick: true }; render(); return; }
   if (a === "quick-task") {
     const nameV = (($("#qt-name") || {}).value || "").trim();
-    if (!nameV) return toast("Name the task");
+    if (!nameV) { ftue("form_blocked", { why: "no_task_name" }); return toast("Name the task"); }
     const pts = clamp(Math.round(+(($("#qt-pts") || {}).value) || 10), 1, 50);
     const cat = ((($("#qt-cat") || {}).value) || "").trim().slice(0, 28) || "Goals";
     const task = { id: "custom__" + rid(), name: nameV, points: pts, cat, addedBy: S.pid, freq: null };
     if (!(await addToParty("customTasks", task))) return;
+    ftue("task_created"); ftue("task_picked", { how: "new" });
     S.modal = { type: "log", task };
     draftSync(); render(); return;
   }
@@ -5878,7 +6262,7 @@ async function onClick(e) {
   if (a === "fb-toggle") { const f = S.authForm; f.email = ($("#fb-email").value || "").trim(); f.mode = f.mode === "signup" ? "signin" : "signup"; f.error = ""; renderHostedLogin(); return; }
   if (a === "fb-reset") {
     const f = S.authForm, email = ($("#fb-email").value || "").trim(); f.email = email;
-    if (!email) { f.error = "Enter your email above first."; renderHostedLogin(); return; }
+    if (!email) { ftue("form_blocked", { why: "no_email" }); f.error = "Enter your email above first."; renderHostedLogin(); return; }
     try { await _fb.auth.sendPasswordResetEmail(email); f.error = ""; renderHostedLogin(); toast("Password reset email sent"); } catch (e) { f.error = AUTH_MSG[e.code] || "Couldn't send that email."; renderHostedLogin(); }
     return;
   }
@@ -5905,7 +6289,7 @@ async function onClick(e) {
   if (a === "set-theme") { localStorage.setItem("rcpt:theme", d.v); applyTheme(); render(); return; }
   if (a === "toggle-demo-live") { if (S.demoLive) demoLiveStop(); else demoLiveStart(); render(); return; }
   if (a === "demo-burst") { await demoBurst(); return; }
-  if (a === "toggle-pref") { const k = d.k; setPref(k, !getPrefs()[k]); render(); return; }
+  if (a === "toggle-pref") { const k = d.k; setPref(k, !getPrefs()[k]); if (k === "sounds" && getPrefs().sounds) sound("light"); if (k === "stats") ftueSetting(getPrefs().stats); render(); return; }
   if (a === "open-activity") {
     const key = "rcpt:actseen:" + S.party.code;
     const since = +(localStorage.getItem(key) || 0);
@@ -6337,6 +6721,7 @@ async function loadDemo(opts) {
 async function startDemoTeam() {
   if (S.demoBusy || !S.backend || !S.pid) return;
   S.demoBusy = "Setting up…"; S.modal = { type: "demo-load" }; render();
+  const began = Date.now(); ftue("demo_started");
   try {
     S.onbDraft = { partyName: DEMO_NAME, yourName: (localStorage.getItem("rcpt:name") || "").trim() || "Captain", theme: "", taskCount: 15 };
     S.onbPartyMode = "personal";
@@ -6347,8 +6732,9 @@ async function startDemoTeam() {
     markWelcomeSeen(S.party.code); S.tut = null;
     S.demoBusy = "";
     await loadDemo({ into: true });
+    ftue("demo_ready", { ms: Date.now() - began }); ftue("party_entered", { how: "demo" });
   } catch (err) {
-    console.error(err); dxCaptureError("demo", err);
+    console.error(err); dxCaptureError("demo", err); ftue("demo_failed");
     S.demoBusy = ""; toast("Couldn't set up the demo team");
   }
   S.demoBusy = "";
@@ -6545,6 +6931,7 @@ async function onAuth(user) {
   S.loggedOut = false; S.modal = null; S.crop = null;
   try { const kept = localStorage.getItem("rcpt:photo:" + user.uid); S.draftAv.photo = isPhotoUri(kept) ? kept : ""; } catch { S.draftAv.photo = ""; }
   if (!DX.sessionSent) { DX.sessionSent = true; dx("session", dxDevice()); }
+  ftueAuth(user, DX.how);
   if (DX.how) { dx(DX.how === "password-new" || (user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime) ? "signup" : "login", { how: DX.how.replace("-new", "") }); DX.how = ""; }
   await syncMyParties();
   await loadBlocks(user.uid);
@@ -6674,7 +7061,7 @@ function gestureChrome() {
 }
 /* the same thing the system back swipe does: close what is open, or step back one screen */
 function goBack() {
-  if (S.lightbox) { S.lightbox = null; haptic("light"); render(); return true; }
+  if (S.lightbox) { S.lightbox = null; haptic("light", true); render(); return true; }
   if (S.modal) return dismissModal();
   const b = q1('[data-act="profile-back"], [data-act="you-back"], [data-act="onb-back"], .onb-back');
   if (b && b.click) { b.click(); return true; }
@@ -6711,7 +7098,7 @@ document.addEventListener("touchstart", (e) => {
     if (S.party && !S.profileId && !S.youPage && g.x > 22 && TAB_ORDER.includes(S.tab) && !isField(tg) && !strip && !tg.closest(".chips.scroll, .tabs")) g.cand.swipe = true;
     const post = tg.closest(".post");
     const mb = post && !isField(tg) && !tg.closest(".comment-form, .post-actions") ? post.querySelector('[data-act="post-menu"]') : null;
-    if (mb) g.lp = setTimeout(() => { if (_G === g && !g.mode) { _G = null; haptic("medium"); mb.click(); _swallow = Date.now(); } }, 480);
+    if (mb) g.lp = setTimeout(() => { if (_G === g && !g.mode) { _G = null; haptic("medium", true); mb.click(); _swallow = Date.now(); } }, 480);
   }
   _G = g;
 }, { passive: true });
@@ -6753,20 +7140,20 @@ function gestureMove(g, dx, dy) {
     const b = q1("#edge-back"); if (!b) return;
     const arm = edgeBackDone(dx, dy);
     b.classList.remove("settle"); b.style.opacity = String(Math.min(1, dx / 50)); b.style.transform = `translateX(${Math.min(56, Math.max(0, dx) * 0.55) - 52}px)`;
-    if (arm !== g.armed) { g.armed = arm; b.classList.toggle("armed", arm); if (arm) haptic("light"); }
+    if (arm !== g.armed) { g.armed = arm; b.classList.toggle("armed", arm); if (arm) haptic("light", true); }
   } else if (g.mode === "swipe") {
     const m = q1(".main"); if (!m) return;
     const has = !!tabSwipeTarget(S.tab, dx), mag = rubber(Math.abs(dx), has ? 110 : 34) * (dx < 0 ? -1 : 1);
     m.classList.remove("settle"); m.style.transform = `translateX(${mag.toFixed(1)}px)`; m.style.opacity = has ? String((1 - Math.min(0.4, Math.abs(mag) / 260)).toFixed(2)) : "";
     const arm = has && tabSwipeDone(dx, dy);
-    if (arm !== g.armed) { g.armed = arm; if (arm) haptic("light"); }
+    if (arm !== g.armed) { g.armed = arm; if (arm) haptic("light", true); }
   } else if (g.mode === "ptr") {
     const main = q1(".main"), p = q1("#ptr"), pull = rubber(dy, 130); g.pull = pull;
     if (main) { main.classList.remove("settle"); main.style.transform = `translateY(${pull.toFixed(1)}px)`; }
     if (p) {
       p.style.opacity = String(Math.min(1, pull / 46)); p.style.transform = `translateY(${(pull - 56).toFixed(1)}px) scale(${(0.6 + Math.min(0.4, pull / 150)).toFixed(2)})`;
       const arm = pullDone(pull); p.classList.toggle("armed", arm);
-      if (arm !== g.armed) { g.armed = arm; if (arm) haptic("light"); }
+      if (arm !== g.armed) { g.armed = arm; if (arm) haptic("light", true); }
     }
   }
 }
@@ -6782,7 +7169,7 @@ async function gestureEnd(cancelled) {
   if (g.mode === "sheet") {
     const sh = q1(".sheet"), sc = q1(".scrim");
     if (!cancelled && sheetDismisses(g.dy, g.vy)) {
-      haptic("light");
+      haptic("light", true);
       if (sh) { sh.style.transition = "transform 0.2s ease-out"; sh.style.transform = "translateY(105%)"; }
       if (sc) { sc.style.transition = "background 0.2s"; sc.style.background = "rgba(2,4,8,0)"; }
       setTimeout(() => { if (S.modal) closeModal(); }, 190);
@@ -6792,7 +7179,7 @@ async function gestureEnd(cancelled) {
     }
   } else if (g.mode === "lb") {
     const lb = q1(".lightbox"), m = lb && lb.querySelector("img, video");
-    if (!cancelled && sheetDismisses(g.dy, g.vy)) { haptic("light"); S.lightbox = null; render(); }
+    if (!cancelled && sheetDismisses(g.dy, g.vy)) { haptic("light", true); S.lightbox = null; render(); }
     else if (lb && m) { m.style.transform = ""; lb.style.background = ""; setTimeout(() => lb.classList.remove("dragging"), 240); }
   } else if (g.mode === "edge") {
     const b = q1("#edge-back");
@@ -6809,7 +7196,7 @@ async function gestureEnd(cancelled) {
       if (p) { p.classList.add("spin"); p.classList.remove("armed"); p.style.opacity = "1"; p.style.transform = "translateY(2px) scale(1)"; }
       dx("refresh", { a: "pull" });
       await refreshNow();
-      haptic("ok");
+      haptic("ok", true);
     }
     const m2 = q1(".main"); if (m2) { m2.classList.add("settle"); m2.style.transform = ""; }
     const p2 = q1("#ptr"); if (p2) { p2.classList.remove("spin", "armed"); p2.style.opacity = "0"; p2.style.transform = "translateY(-60px) scale(0.6)"; }
@@ -6847,7 +7234,7 @@ if (NATIVE) {
     }
   } catch {}
 }
-addEventListener("offline", () => { S.offline = true; haptic("warn"); if (S.party || S.loggedOut) renderSoon(); });
+addEventListener("offline", () => { S.offline = true; haptic("warn", true); if (S.party || S.loggedOut) renderSoon(); });
 addEventListener("online", () => { S.offline = false; if (S.party) toast("Back online"); if (S.party || S.loggedOut) renderSoon(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.party && !S.modal && !S.locked) renderSoon(); }); // times and countdowns catch up on return
 
@@ -6880,5 +7267,6 @@ async function boot() {
   }
   render();
 }
+ftueInit();
 boot();
 </script>

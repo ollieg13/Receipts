@@ -71,8 +71,8 @@ function makeElement(tag = "div") {
  *   userAgent  what the browser calls itself
  *   capacitor  pass an object to run as inside the iPhone app shell (window.Capacitor)
  */
-export function createClient({ uid, fs, config = {}, hosted = true, now, search = "", userAgent = "node-test", capacitor }) {
-  const storage = new Map();
+export function createClient({ uid, fs, config = {}, hosted = true, now, search = "", userAgent = "node-test", capacitor, saved = [], fetchImpl, navigatorExtra = {} }) {
+  const storage = new Map(saved); // `saved`: what this device already has in localStorage (a reload, or someone who used the app before)
   const localStorage = {
     getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k),
     clear: () => storage.clear(), key: (i) => [...storage.keys()][i] ?? null, get length() { return storage.size; },
@@ -91,7 +91,7 @@ export function createClient({ uid, fs, config = {}, hosted = true, now, search 
   const g = {
     document: documentStub, localStorage, console, firebase, crypto: webcrypto, URL, URLSearchParams, Blob, atob, btoa, performance, EventTarget, Event, TextEncoder, TextDecoder, structuredClone,
     location: { search, pathname: "/", origin: "https://receipts.test", hash: "", href: "https://receipts.test/" + search },
-    history: { replaceState() {} }, navigator: { userAgent, share: undefined, clipboard: { writeText: async () => {} }, maxTouchPoints: 0, platform: "test" },
+    history: { replaceState() {} }, navigator: { userAgent, share: undefined, clipboard: { writeText: async () => {} }, maxTouchPoints: 0, platform: "test", ...navigatorExtra },
     matchMedia: () => ({ matches: false, addEventListener() {} }), scrollTo() {}, addEventListener() {}, requestAnimationFrame: (f) => setTimeout(f, 0),
     setTimeout: (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; }, clearTimeout,
     setInterval: (f, ms) => { const t = setInterval(f, ms); t.unref?.(); timers.add(t); return t; }, clearInterval,
@@ -105,6 +105,7 @@ export function createClient({ uid, fs, config = {}, hosted = true, now, search 
     };
   }
   if (capacitor) g.Capacitor = capacitor;
+  if (fetchImpl) g.fetch = fetchImpl; // only tests that talk to a local server give the page a network
   if (hosted) g.RCPT_FIREBASE = { apiKey: "demo", projectId: "demo-receipts", ai: false, diag: false, ...config }; // usage reports are off unless a test turns them on (config: { diag: true })
   const ctx = vm.createContext(g);
   ctx.window = ctx;
@@ -127,8 +128,15 @@ export function createClient({ uid, fs, config = {}, hosted = true, now, search 
       for (const fn of listeners.click || []) await fn(e);
       return client;
     },
-    async change(act, data = {}, value = "") {
-      const node = { dataset: { act, ...data }, value, closest: () => null };
+    /** a keystroke in a field */
+    async type(id, extra = {}) {
+      const el = { id, dataset: {}, value: "x", closest: () => null, classList: { contains: () => false }, ...extra };
+      for (const fn of listeners.input || []) await fn({ target: el });
+    },
+    /** the app going to the background or coming back */
+    async hide(hidden) { documentStub.hidden = hidden; for (const fn of listeners.visibilitychange || []) await fn({}); },
+    async change(act, data = {}, value = "", extra = {}) {
+      const node = { dataset: { act, ...data }, value, closest: () => null, ...extra };
       const e = { target: { closest: (s) => (s === "[data-act]" ? node : null) } };
       for (const fn of listeners.change || []) await fn(e);
     },

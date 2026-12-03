@@ -5,6 +5,9 @@ screen for them, and the database rules give nobody who uses the app any way to 
 the person it's about. You read them with `scripts/admin.mjs`, which signs in with your own Firebase login. (In this repo's
 Claude session, just ask: "how's the app doing?", "any errors?", "what did Ada do?" and it runs the commands below.)
 
+What a new person does in their first five minutes, including before sign-in, is a separate, anonymous system that is off
+until you set it up: see [FTUE.md](FTUE.md).
+
 ## What the app records
 Only on the hosted site, never in the claude.ai version, and never before someone has signed in:
 

@@ -28,6 +28,15 @@ if (emulator) {
   config = JSON.parse(readFileSync(CONFIG, "utf8"));
 }
 
+// First-five-minutes statistics (FTUE.md) are off unless the config names the ingest server. Emulator: RCPT_FTUE=http://localhost:8790
+if (emulator && process.env.RCPT_FTUE) config.ftue = { url: process.env.RCPT_FTUE };
+let ftueOrigin = "";
+if (config.ftue && config.ftue.url) {
+  let u = null; try { u = new URL(config.ftue.url); } catch {}
+  if (!u || (u.protocol !== "https:" && !/^(localhost|127\.0\.0\.1)$/.test(u.hostname))) { console.error(`\nftue.url in the config must be an https:// address (or http://localhost for testing), not ${JSON.stringify(config.ftue.url)}.\n`); process.exit(1); }
+  ftueOrigin = " " + u.origin;
+}
+
 const src = readFileSync("podium-or-penalty.html", "utf8");
 const grab = (re, what) => { const m = re.exec(src); if (!m) { console.error("podium-or-penalty.html changed shape: can't find " + what); process.exit(1); } return m; };
 const title = grab(/<title>([^<]*)<\/title>/, "<title>")[1];
@@ -48,7 +57,7 @@ const csp = [
   "font-src https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://www.gstatic.com https://www.google.com https://www.recaptcha.net",
   "media-src 'self' blob: data:",
-  `connect-src 'self' https://*.googleapis.com https://www.google.com https://www.recaptcha.net https://www.gstatic.com${local}`,
+  `connect-src 'self' https://*.googleapis.com https://www.google.com https://www.recaptcha.net https://www.gstatic.com${ftueOrigin}${local}`,
   "frame-src 'self' https://www.google.com https://www.recaptcha.net https://accounts.google.com https://*.firebaseapp.com",
   "worker-src 'self'",
   "manifest-src 'self'",
@@ -114,7 +123,12 @@ for (const f of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png"
   if (existsSync("assets/" + f)) copyFileSync("assets/" + f, `${OUT}/${f}`);
 }
 // the privacy page is plain HTML; it gets its own, much stricter policy
-const privacy = readFileSync("assets/privacy.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
+// the privacy page says what this build really does: the first-visit statistics paragraphs are in only when they are on
+const leaveOut = ftueOrigin ? "off" : "on";
+const privacyText = readFileSync("assets/privacy.html", "utf8")
+  .replace(new RegExp(`[ \\t]*<!--ftue:${leaveOut}-->[\\s\\S]*?<!--/ftue:${leaveOut}-->\\n?`, "g"), "")
+  .replace(/[ \t]*<!--\/?ftue:(on|off)-->\n?/g, "");
+const privacy = privacyText.replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
 writeFileSync(`${OUT}/privacy.html`, privacy);
 const notFound = readFileSync("assets/404.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
 writeFileSync(`${OUT}/404.html`, notFound);

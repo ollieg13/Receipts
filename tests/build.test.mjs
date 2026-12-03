@@ -75,6 +75,32 @@ check("the service worker and manifest are the ones in assets/", () => {
   const m = JSON.parse(read(dir, "manifest.webmanifest"));
   assert(m.start_url === "/" && m.display === "standalone" && m.icons.length >= 2, "manifest incomplete");
 });
+// first-five-minutes statistics (FTUE.md): only when the config names the server
+const withFtue = (url) => {
+  const out = mkdtempSync(join(tmpdir(), "receipts-site-ftue-")), cfg = join(mkdtempSync(join(tmpdir(), "receipts-cfg-ftue-")), "c.json");
+  writeFileSync(cfg, JSON.stringify({ apiKey: "k", authDomain: "x.web.app", projectId: "x", appId: "1:2:web:3", ...(url === undefined ? {} : { ftue: { url } }) }));
+  execFileSync("node", ["build.mjs", "--config", cfg, "--out", out], { stdio: "pipe" });
+  return out;
+};
+const csp = (d) => /Content-Security-Policy" content="([^"]*)"/.exec(read(d, "index.html"))[1];
+check("with no statistics server the page may not contact one and the privacy page doesn't mention it", () => {
+  for (const d of [prodDir, withFtue("")]) {
+    const p = read(d, "privacy.html");
+    assert(!/PostHog|First-visit/.test(p), "privacy page mentions statistics that are off");
+    assert(/no advertising or third-party analytics trackers/.test(p) && /Last updated November 16, 2026/.test(p) && !/ftue:/.test(p), "privacy page changed or has leftover markers");
+    assert(!/workers\.dev/.test(csp(d)), "policy allows a statistics server");
+  }
+});
+check("with one, the page may contact exactly that address and the privacy page says what is sent", () => {
+  const d = withFtue("https://receipts-ftue.example.workers.dev/"), p = read(d, "privacy.html");
+  assert(/connect-src [^;]* https:\/\/receipts-ftue\.example\.workers\.dev(;| )/.test(csp(d) + ";"), "not in connect-src: " + csp(d));
+  assert(/First-visit statistics<\/h2>/.test(p) && /PostHog/.test(p) && /Share setup stats/.test(p), "privacy page doesn't explain it");
+  assert(!/no advertising or third-party analytics trackers/.test(p) && !/ftue:/.test(p) && (p.match(/Last updated/g) || []).length === 1, "privacy page contradicts itself");
+});
+check("an insecure statistics address stops the build", () => {
+  let stopped = false; try { withFtue("http://stats.example.com"); } catch { stopped = true; }
+  assert(stopped, "built with plain http");
+});
 check("firebase.json sends the security headers and keeps the pages fresh", () => {
   const cfg = JSON.parse(readFileSync("firebase.json", "utf8"));
   const by = (src) => (cfg.hosting.headers.find((h) => h.source === src) || { headers: [] }).headers.map((x) => x.key);

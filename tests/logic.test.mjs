@@ -698,10 +698,11 @@ check("the report, block and menu screens are well-formed and the profile and se
   assert(c.html.includes("Blocked people") && c.html.includes("1 blocked"), "settings shows the list");
   ev(`S.youPage = null; S.tab = "home"; S.modal = null; S.blocked = new Set(); S.report = null`);
 });
-check("inside the iPhone app: no Google button, no install prompts, taps buzz; in a browser none of that", () => {
+check("inside the iPhone app: no Google button, no install prompts, taps buzz; in a browser none of that", async () => {
   const calls = [];
   const cap = { isNativePlatform: () => true, registerPlugin: (n) => new Proxy({}, { get: (o, k) => (...a) => { calls.push([n, k, ...a]); return Promise.resolve(); } }) };
   const app = createClient({ uid: "n", fs: null, now: () => clock, capacitor: cap });
+  await new Promise((r) => setTimeout(r, 5)); // the lock check runs once the whole script has
   eq(app.ev("NATIVE"), true);
   eq(app.ev("isStandalone()"), true);
   assert(app.ev(`typeof installTip`) === "undefined", "no add-to-home-screen prompt");
@@ -709,7 +710,7 @@ check("inside the iPhone app: no Google button, no install prompts, taps buzz; i
   assert(!app.html.includes("fb-google") && !app.html.includes("Continue with Google") && app.html.includes("fb-email-submit"), "email only");
   assert(/house rules/.test(app.html) && app.html.includes("privacy.html#terms"), "sign-up shows the agreement");
   app.ev(`haptic("ok"); haptic("light"); haptic("heavy"); haptic("warn")`);
-  eq(calls.map((x) => x.slice(0, 2).join(".") + ":" + JSON.stringify(x[2] || {})), ['App.addListener:"appUrlOpen"', 'BiometricAuthNative.checkBiometry:{}', 'StatusBar.setStyle:{"style":"LIGHT"}', 'Keyboard.setAccessoryBarVisible:{"isVisible":false}', 'Keyboard.addListener:"keyboardDidShow"', 'SplashScreen.hide:{}', 'Haptics.notification:{"type":"SUCCESS"}', 'Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"HEAVY"}', 'Haptics.notification:{"type":"WARNING"}']);
+  eq(calls.map((x) => x.slice(0, 2).join(".") + ":" + JSON.stringify(x[2] || {})), ['App.addListener:"appUrlOpen"', 'StatusBar.setStyle:{"style":"LIGHT"}', 'Keyboard.setAccessoryBarVisible:{"isVisible":false}', 'Keyboard.addListener:"keyboardDidShow"', 'BiometricAuthNative.checkBiometry:{}', 'SplashScreen.hide:{}', 'Haptics.notification:{"type":"SUCCESS"}', 'Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"HEAVY"}', 'Haptics.notification:{"type":"WARNING"}']);
   app.stop();
   eq(c.ev("NATIVE"), false);
   eq(c.ev("haptic('ok')"), undefined); // nothing happens in a browser
@@ -790,6 +791,19 @@ check("after signing in with no party you pick start or join; each form has a wa
   h.ev(`S.authForm.mode = "signup"; render()`);
   assert(h.html.includes('autocomplete="new-password"'), "sign-up asks the phone for a new password");
 });
+check("the real iPhone shell has no registerPlugin: its plugins are found on Capacitor.Plugins, and starting up raises nothing", async () => {
+  const calls = [], stray = [], note = (e) => stray.push(String(e && e.message || e));
+  const stub = (name) => new Proxy({}, { get: (_, m) => () => { calls.push(name + "." + String(m)); return Promise.resolve(m === "checkBiometry" ? { isAvailable: false, deviceIsSecure: true } : undefined); } });
+  process.on("unhandledRejection", note);
+  const Plugins = Object.fromEntries(["App", "BiometricAuthNative", "Haptics", "Keyboard", "SplashScreen", "StatusBar", "Browser"].map((n) => [n, stub(n)]));
+  const app = createClient({ uid: "r", fs: null, hosted: true, now: () => clock, capacitor: { isNativePlatform: () => true, Plugins } });
+  const bare = createClient({ uid: "r2", fs: null, hosted: true, now: () => clock, capacitor: { isNativePlatform: () => true } }); // no plugins at all
+  await new Promise((r) => setTimeout(r, 30));
+  app.ev(`haptic("light")`);
+  process.off("unhandledRejection", note);
+  for (const c of ["App.addListener", "BiometricAuthNative.checkBiometry", "StatusBar.setStyle", "Keyboard.setAccessoryBarVisible", "Haptics.impact"]) assert(calls.includes(c), "never reached " + c + ": " + calls.join(" "));
+  eq([app.ev("S.lockAvail"), bare.ev("S.lockAvail"), stray], [true, false, []]);
+});
 check("the app lock: off by default, only offered in the iPhone app, asks the phone, locks again after leaving, and unlocks", async () => {
   const calls = [];
   const cap = { isNativePlatform: () => true, registerPlugin: (name) => new Proxy({}, { get: (_, m) => (arg) => { calls.push(name + "." + String(m)); if (m === "checkBiometry") return Promise.resolve({ isAvailable: true, deviceIsSecure: true }); if (m === "internalAuthenticate") return globalThis.__authFail ? Promise.reject({ code: "userCancel" }) : Promise.resolve(); return undefined; } }) };
@@ -849,6 +863,38 @@ check("the right taps buzz: switching screens, opening +, anything destructive, 
   app.click("open-create");
   app.click("confirm-logout");
   eq(calls.filter((x) => x.startsWith("Haptics.")).slice(0, 3), ['Haptics.impact:{"style":"LIGHT"}', 'Haptics.impact:{"style":"MEDIUM"}', 'Haptics.notification:{"type":"WARNING"}']);
+});
+check("buttons click quietly, + pops, posting chimes, a backdrop stays silent, and Settings can turn sounds off", async () => {
+  const { app } = nativeApp();
+  // a stand-in for Web Audio that writes down the first pitch of every note
+  app.ev(`globalThis.__tones = []; _ac = null; _acFailed = false; window.AudioContext = class { constructor() { this.state = "running"; this.currentTime = 0; this.destination = {}; }
+    createOscillator() { return { type: "", frequency: { setValueAtTime: (f) => __tones.push(f), exponentialRampToValueAtTime() {} }, connect: (g) => g, start() {}, stop() {} }; }
+    createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (d) => d }; } }`);
+  const tones = () => app.ev(`__tones.splice(0)`);
+  const BTN = { tagName: "BUTTON" };
+  await app.click("copy-code", {}, BTN);
+  eq(tones(), [1100], "an ordinary button clicks");
+  await app.click("open-create", {}, BTN);
+  eq(tones(), [520], "+ has its own pop");
+  await app.click("del-entry", { id: "nope" }, BTN);
+  eq(tones(), [330], "anything you can't take back sounds low");
+  await app.click("scrim", {}, { tagName: "DIV" });
+  eq(tones(), [], "tapping a backdrop or a photo makes no sound");
+  app.ev(`haptic("ok")`);
+  eq(tones(), [784, 1175], "a finished post chimes");
+  app.ev(`haptic("warn", true)`);
+  eq(tones(), [], "going offline buzzes but stays quiet");
+  app.ev(`S.lightbox = { id: "x" }; goBack()`);
+  eq(tones(), [], "a gesture (the back swipe closing a photo) buzzes but stays quiet");
+  app.ev(`S.modal = null; S.tab = "you"; S.youPage = "settings"; render()`);
+  assert(app.html.includes('data-k="sounds"'), "Settings has a Sounds switch");
+  await app.click("toggle-pref", { k: "sounds" }, BTN);
+  eq(app.ev(`getPrefs().sounds`), false);
+  tones();
+  await app.click("copy-code", {}, BTN);
+  eq(tones(), [], "off means off");
+  await app.click("toggle-pref", { k: "sounds" }, BTN);
+  eq(tones(), [880], "turning it back on plays one, so you hear what you chose");
 });
 check("the status bar follows the app's own light or dark choice, not just the phone's", async () => {
   const { app, calls } = nativeApp();
