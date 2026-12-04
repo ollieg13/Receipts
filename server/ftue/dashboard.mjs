@@ -64,13 +64,21 @@ h1{font-size:1.35rem;margin:0}h2{font-size:.95rem;margin:0 0 10px}h3{font-size:.
 .feed b{font:600 12.5px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}.feed p{margin:1px 0 0;color:var(--dim);font-size:.78rem;overflow-wrap:anywhere}
 .pairs{display:grid;grid-template-columns:150px minmax(0,1fr);gap:5px 10px;margin:0}.pairs dt{color:var(--dim)}.pairs dd{margin:0;overflow-wrap:anywhere}
 .none{color:var(--dim);margin:0}
+.note{margin:10px 0 0;padding:8px 12px;border:1px solid var(--warn);border-radius:8px;color:var(--warn);font-weight:600}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-size:.82rem}
+th:first-child,td:first-child{text-align:left;white-space:normal;padding-left:0}th{color:var(--dim);font-weight:500;white-space:normal;vertical-align:bottom}
+td b{font:600 12.5px ui-monospace,SFMono-Regular,Menlo,monospace;display:block}td small{color:var(--dim)}
+tr.phase td{font-weight:600;font-size:.9rem;padding-top:14px}tr.zero td{color:var(--dim)}tr.zero td b{font-weight:400}
+.meter{display:inline-block;width:44px;height:8px;margin-left:6px;background:var(--track);vertical-align:middle;text-align:left}.meter i{display:block;height:100%;background:var(--bar);border-radius:0 4px 4px 0}
 </style></head><body><main>
-<header><h1>First five minutes</h1><p class="sub">The metric server on this computer. Updates every 2 seconds.</p><div class="state" id="state" role="status"></div></header>
+<header><h1>First five minutes</h1><p class="sub">The metric server on this computer. Updates every 2 seconds.</p><div class="state" id="state" role="status"></div><p class="note" id="note" hidden></p></header>
 <section class="tiles" id="tiles"></section>
 <div class="cols">
   <section class="card"><h2>Events as they arrive</h2><ul class="feed" id="feed"></ul></section>
   <section class="card"><h2>Funnels</h2><div id="funnels"></div></section>
 </div>
+<section class="card" id="every"><h2>Every action on the list</h2><p class="sub">New devices that did each one at least once, by how they arrived, and the typical time on screen before they first did it. Demo-team activity is left out.</p><div class="scroll"><table id="actions"></table></div></section>
 <section class="card"><h2>Friction and choices</h2><dl class="pairs" id="pairs"></dl></section>
 </main>
 <script>
@@ -85,6 +93,7 @@ function draw(d) {
   const a = d.analysis, s = d.status;
   const state = $("state"); state.replaceChildren(el("span", "", "Server running"));
   state.append(el("span", s.posthog && !s.paused ? "" : "off", !s.posthog ? "PostHog not connected: events are kept here" : s.paused ? "PostHog refused the key: forwarding paused" : "Forwarding to PostHog: " + s.forwarded + " sent, " + s.waiting + " waiting"));
+  $("note").textContent = s.note || ""; $("note").hidden = !s.note;
   const tiles = [["New devices", a.newcomers], ["Made a first post", a.activated + (a.newcomers ? " · " + pct(a.activated, a.newcomers) : "")], ["Time to first post", secs(a.secondsToFirstPost)], ["Events received", d.total]];
   $("tiles").replaceChildren(...tiles.map(([k, v]) => { const t = el("div", "tile"); t.append(el("span", "", k), el("b", "", v)); return t; }));
   $("feed").replaceChildren(...(d.recent.length ? d.recent.map((e) => {
@@ -106,6 +115,21 @@ function draw(d) {
       row.append(el("div", "k", r.step), track, n); box.append(row);
     }
   }
+  const head = el("tr");
+  head.append(...["Action", "Found it alone (" + a.alone + ")", "Share", "Typical time", "Invited (" + a.invited + ")", "Share", "Typical time"].map((t) => el("th", "", t)));
+  const rows = [head]; let phase = "";
+  for (const x of a.actions) {
+    if (x.phase !== phase) { phase = x.phase; const tr = el("tr", "phase"), td = el("td", "", phase); td.colSpan = 7; tr.append(td); rows.push(tr); }
+    const tr = el("tr", x.alone.people || x.invited.people ? "" : "zero"), first = el("td");
+    first.append(el("b", "", x.name), el("small", "", x.when)); tr.append(first);
+    for (const [g, of] of [[x.alone, a.alone], [x.invited, a.invited]]) {
+      const share = el("td", "", pct(g.people, of)), meter = el("span", "meter"), fill = el("i");
+      fill.style.width = (of ? g.people / of * 100 : 0) + "%"; meter.append(fill); share.append(meter);
+      tr.append(el("td", "", g.people), share, el("td", "", secs(g.seconds)));
+    }
+    rows.push(tr);
+  }
+  $("actions").replaceChildren(...rows);
   const pairs = [["Not posted yet, on", list(a.stoppedOn)], ["Their last action", list(a.lastThing)], ["Blocked by", list(a.blocked)], ["Sign-in errors", list(a.signInTrouble)], ["Gave up a post at", list(a.abandoned)], ["Errors", list(a.errors)], ["Path chosen", list(a.paths)], ["Walkthrough", list(a.tour)], ["Came by", list(a.entry.map((x) => [x.value, x.people]))], ["System", list(a.os.map((x) => [x.value, x.people]))]];
   $("pairs").replaceChildren(...pairs.flatMap(([k, v]) => [el("dt", "", k), el("dd", "", v)]));
 }

@@ -11,6 +11,7 @@
 //   POSTHOG_HOST           https://us.i.posthog.com (default) or https://eu.i.posthog.com
 //   FTUE_DATA              folder for the event log (./ftue-data)
 //   FTUE_RETENTION_DAYS    90
+//   FTUE_VIEW_NOTE         a line shown at the top of the view page, e.g. "Test runs, not real users"
 //   FTUE_TRUST_PROXY       1 if it runs behind a proxy that sets x-forwarded-for (used only for rate limiting)
 import { createServer } from "node:http";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
@@ -51,7 +52,7 @@ export function createStore(dir, { forward = false, now = Date.now } = {}) {
   };
 }
 
-export async function startServer({ port = 8790, host = "0.0.0.0", dir = "ftue-data", origins = [], posthogKey = "", posthogHost = US_HOST, retentionDays = 90, trustProxy = false, view = false, flushEveryMs = 5000, pauseMs = 600000, limits = {}, posthogOptions = {}, log = (m) => console.log(new Date().toISOString() + "  " + m) } = {}) {
+export async function startServer({ port = 8790, host = "0.0.0.0", dir = "ftue-data", origins = [], posthogKey = "", posthogHost = US_HOST, retentionDays = 90, trustProxy = false, view = false, viewNote = "", flushEveryMs = 5000, pauseMs = 600000, limits = {}, posthogOptions = {}, log = (m) => console.log(new Date().toISOString() + "  " + m) } = {}) {
   const posthog = posthogKey ? createPostHog({ key: posthogKey, host: posthogHost, log, ...posthogOptions }) : null;
   const store = createStore(resolve(dir), { forward: true });
   let forwarding = null, pausedUntil = 0, soon = null, forwarded = 0;
@@ -70,7 +71,7 @@ export async function startServer({ port = 8790, host = "0.0.0.0", dir = "ftue-d
   }
   const flush = () => (forwarding ||= forwardOnce().catch((e) => log("forwarding failed: " + e.message)).finally(() => { forwarding = null; }));
 
-  const status = () => ({ posthog: !!posthog, paused: Date.now() < pausedUntil, waiting: posthog ? store.waiting().length : 0, forwarded });
+  const status = () => ({ ...(view && viewNote ? { note: viewNote } : {}), posthog: !!posthog, paused: Date.now() < pausedUntil, waiting: posthog ? store.waiting().length : 0, forwarded });
   const handle = createIngest({
     origins, log, limits, status,
     sink: async (events) => { store.append(events); if (posthog && !soon) soon = setTimeout(() => { soon = null; flush(); }, 200); return { retry: [] }; },
@@ -113,7 +114,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const origins = String(env.FTUE_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
   const view = process.argv.includes("--view");
   const s = await startServer({
-    view, port: +(env.PORT || 8790), dir: env.FTUE_DATA || "ftue-data", origins, posthogKey: env.POSTHOG_API_KEY || "", posthogHost: env.POSTHOG_HOST || US_HOST,
+    view, viewNote: env.FTUE_VIEW_NOTE || "", port: +(env.PORT || 8790), dir: env.FTUE_DATA || "ftue-data", origins, posthogKey: env.POSTHOG_API_KEY || "", posthogHost: env.POSTHOG_HOST || US_HOST,
     retentionDays: +(env.FTUE_RETENTION_DAYS || 90), trustProxy: env.FTUE_TRUST_PROXY === "1",
   });
   console.log(`FTUE server on http://localhost:${s.port}  (events kept in ${s.store.dir})`);

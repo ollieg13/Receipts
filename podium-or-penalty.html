@@ -4151,7 +4151,7 @@ function renderOnboardScreen() {
       ${inv ? `<div class="hero compact">${brandBlock(true)}<h1>You're invited</h1><p>Join ${esc(inv.name)}. Choose a name to get started.</p></div>${inviteBanner(inv.name, true)}` : HOSTED ? head("Join a party", "Enter the code your friend sent you.") : `${heroBlock()}${sampleBoard()}${toggle("join")}`}
       <div class="card">
         <label class="field"><span class="lbl">Invite code</span><input type="text" id="f-code" maxlength="5" placeholder="5 letters" class="code-in" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="next" data-next="#f-name" value="${esc(S.joinCode || "")}" /></label>
-        <label class="field"><span class="lbl">Your name</span><input type="text" id="f-name" maxlength="24" autocapitalize="words" autocomplete="nickname" enterkeyhint="go" data-enter="do-join" value="${esc(pref)}" placeholder="First name or handle" /></label>
+        <label class="field"><span class="lbl">Your name</span><input type="text" id="f-name" maxlength="24" autocapitalize="words" autocomplete="nickname" enterkeyhint="go" data-enter="do-join" value="${esc(S.onbDraft.yourName || pref)}" placeholder="First name or handle" /></label>
         ${avatarPickerBlock()}
         <button class="btn wide" data-act="do-join">Join the party</button>
       </div>
@@ -5859,6 +5859,14 @@ function renderLightbox() {
 }
 
 /* ============================ events ============================ */
+/* What is typed on the setup screens is kept as it's typed: picking an avatar redraws the form and must not empty it. */
+document.addEventListener("input", (e) => {
+  const t = e.target, id = t && t.id;
+  if (id === "f-party") S.onbDraft.partyName = t.value;
+  else if (id === "f-name") S.onbDraft.yourName = t.value;
+  else if (id === "f-theme") S.onbDraft.theme = t.value;
+  else if (id === "f-code") S.joinCode = t.value;
+});
 document.addEventListener("input", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;

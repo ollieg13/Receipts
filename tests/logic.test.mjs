@@ -791,6 +791,17 @@ check("after signing in with no party you pick start or join; each form has a wa
   h.ev(`S.authForm.mode = "signup"; render()`);
   assert(h.html.includes('autocomplete="new-password"'), "sign-up asks the phone for a new password");
 });
+check("what you've typed on the setup screens survives picking an avatar", async () => {
+  const h = createClient({ uid: "typed", fs: null, hosted: true, now: () => clock });
+  h.ev(`S.ready = true; S.loggedOut = false; S.pid = "typed"; S.party = null; S.members = {}; S.onbMode = "create"; S.onbStep = "basics"; S.invite = null; render()`);
+  await h.type("f-party", { value: "Study Group" }); await h.type("f-name", { value: "Sam" });
+  await h.click("av-color", { i: "2" });
+  assert(h.html.includes('value="Study Group"') && h.html.includes('value="Sam"'), "the party form was emptied");
+  await h.click("onb-mode", { mode: "join" });
+  await h.type("f-code", { value: "ABCDE" }); await h.type("f-name", { value: "Priya" });
+  await h.click("av-shuffle");
+  assert(h.html.includes('value="ABCDE"') && h.html.includes('value="Priya"'), "the join form was emptied");
+});
 check("the real iPhone shell has no registerPlugin: its plugins are found on Capacitor.Plugins, and starting up raises nothing", async () => {
   const calls = [], stray = [], note = (e) => stray.push(String(e && e.message || e));
   const stub = (name) => new Proxy({}, { get: (_, m) => () => { calls.push(name + "." + String(m)); return Promise.resolve(m === "checkBiometry" ? { isAvailable: false, deviceIsSecure: true } : undefined); } });

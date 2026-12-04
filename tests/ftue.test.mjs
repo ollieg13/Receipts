@@ -531,6 +531,22 @@ await check("it is off unless asked for, and answers only a browser on this comp
 });
 
 console.log("the report");
+await check("every action on the list is counted for new devices by how they arrived, and demo activity isn't counted as real", async () => {
+  let seq = 0;
+  const ev = (install, name, entry, extra = {}) => ({ id: "x" + ++seq, install, seq, t: seq, active: seq * 1000, name, props: {}, ctx: { entry }, ...extra });
+  const a = analyze([
+    ev("a", "app_opened", "direct"), ev("a", "signed_up", "direct"), ev("a", "demo_started", "direct", { demo: true }), ev("a", "party_entered", "direct", { demo: true }), ev("a", "post_succeeded", "direct", { demo: true }),
+    ev("b", "app_opened", "invite"), ev("b", "signed_up", "invite"), ev("b", "party_entered", "invite"), ev("b", "composer_opened", "invite"), ev("b", "post_submitted", "invite"), ev("b", "post_succeeded", "invite"),
+    ev("c", "app_opened", "direct"), ev("c", "logged_in", "direct"),
+  ]);
+  const row = (n) => a.actions.find((x) => x.name === n);
+  eq(a.actions.length, Object.keys(EVENTS).length - 1, "everything but logging in");
+  eq([a.alone, a.invited], [1, 1]);
+  eq([row("app_opened").alone.people, row("app_opened").invited.people, row("post_succeeded").alone.people, row("post_succeeded").invited.people, row("demo_started").alone.people], [1, 1, 0, 1, 1]);
+  const activation = a.funnels.find((f) => f.name === "Activation").rows;
+  eq(activation[activation.length - 1].people <= 1, true);
+  eq(a.funnels.find((f) => f.name === "First post: the photo").rows[0].people, 1, "a demo post is not in the funnels");
+});
 await check("the local report shows the funnels, where people stopped and what got in the way", async () => {
   for (const c of clients) { if (c.ev("!!(FTUE_URL && FTUE.st && FTUE.st.q.length)") && c.net && c.net.mode === "up") await flushAll(c); }
   const a = analyze(readEvents(dataDir));

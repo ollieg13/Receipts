@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { FUNNELS, catalogMarkdown } from "./catalog.mjs";
+import { EVENTS, FUNNELS, catalogMarkdown } from "./catalog.mjs";
 
 export function readEvents(dir, since = 0) {
   if (!existsSync(dir)) return [];
@@ -34,6 +34,11 @@ export function analyze(events) {
     if (!p.first.has(e.name)) p.first.set(e.name, e);
   }
   const all = [...people.values()];
+  // the first time each thing was done for real: what happens inside a demo team doesn't count, apart from the demo itself
+  for (const p of all) {
+    p.did = new Map();
+    for (const e of p.events) if ((!e.demo || e.name.startsWith("demo_")) && !p.did.has(e.name)) p.did.set(e.name, e);
+  }
   // someone who only signed in to an account they already had isn't a first-time user
   const newcomers = all.filter((p) => !p.first.has("logged_in"));
   const posted = (p) => p.events.find((e) => e.name === "post_succeeded" && !e.demo);
@@ -42,11 +47,17 @@ export function analyze(events) {
     let pool = name === "Arrived by invite link" ? newcomers.filter((p) => p.ctx.entry === "invite") : newcomers;
     const rows = [];
     for (const step of steps) {
-      pool = pool.filter((p) => p.first.has(step));
-      rows.push({ step, people: pool.length, seconds: median(pool.map((p) => p.first.get(step).active / 1000)) });
+      pool = pool.filter((p) => p.did.has(step));
+      rows.push({ step, people: pool.length, seconds: median(pool.map((p) => p.did.get(step).active / 1000)) });
     }
     return { name, rows };
   });
+
+  // every action on the list, in its order, for new devices, split by how they arrived
+  const invited = newcomers.filter((p) => p.ctx.entry === "invite"), alone = newcomers.filter((p) => p.ctx.entry !== "invite");
+  const count = (list, name) => { const who = list.filter((p) => p.did.has(name)); return { people: who.length, seconds: median(who.map((p) => p.did.get(name).active / 1000)) }; };
+  const actions = Object.entries(EVENTS).filter(([name]) => name !== "logged_in") // by definition not a new device
+    .map(([name, s]) => ({ name, phase: s.phase, when: s.when, alone: count(alone, name), invited: count(invited, name) }));
 
   const lost = newcomers.filter((p) => !p.first.has("post_succeeded"));
   const lastReal = (p) => [...p.events].reverse().find((e) => !["app_hidden", "app_returned", "ftue_ended"].includes(e.name)) || p.events[p.events.length - 1];
@@ -59,6 +70,7 @@ export function analyze(events) {
     activated: firstPosts.length, secondsToFirstPost: median(firstPosts.map((e) => e.active / 1000)),
     demoOnly: newcomers.filter((p) => !posted(p) && p.events.some((e) => e.name === "post_succeeded" && e.demo)).length,
     funnels,
+    alone: alone.length, invited: invited.length, actions,
     stoppedOn: tally(lost.map((p) => lastReal(p).screen || "?")),
     lastThing: tally(lost.map((p) => lastReal(p).name)),
     paths: tally(each("path_chosen").map((e) => e.props.path)),

@@ -162,9 +162,11 @@ To watch events arrive in a browser, start it with the view page instead and ope
 ```bash
 npm run ftue:view
 ```
-The page shows each event as it lands, the funnels and the friction. It is off without `--view`, and even then answers only a
-browser on the same computer (not the network, not through a proxy). It reads the server's own log, never PostHog, so there
-is no such page for the Cloudflare Worker.
+The page shows each event as it lands, the funnels, a table of every action on the list (how many new devices did each,
+found-it-alone and invited side by side) and the friction. Activity inside a demo team isn't counted as the real thing. It is
+off without `--view`, and even then answers only a browser on the same computer (not the network, not through a proxy). It
+reads the server's own log, never PostHog, so there is no such page for the Cloudflare Worker. To label a screenshot of test
+data, put `FTUE_VIEW_NOTE="Test runs, not real users"` in front of the command.
 
 The server keeps events in `ftue-data/` (not committed), one JSON line each, and deletes them after 90 days. Add
 `POSTHOG_API_KEY=phc_…` in front of `npm run ftue:server` to forward them too; anything collected before that is sent as
