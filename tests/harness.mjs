@@ -3,12 +3,19 @@
 // test can have several people use the same party at once.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { webcrypto } from "node:crypto";
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
 
-export const PAGE_HTML = readFileSync(process.env.RCPT_PAGE || new URL("../podium-or-penalty.html", import.meta.url), "utf8"); // RCPT_PAGE: test another copy of the page
-const SCRIPT = PAGE_HTML.slice(PAGE_HTML.indexOf("<script>") + "<script>".length, PAGE_HTML.lastIndexOf("</script>")).replace(/\nboot\(\);\s*$/, "\n");
+const PAGE_PATH = process.env.RCPT_PAGE ? resolve(process.env.RCPT_PAGE) : fileURLToPath(new URL("../podium-or-penalty.html", import.meta.url));
+export const PAGE_HTML = readFileSync(PAGE_PATH, "utf8"); // RCPT_PAGE: test another copy of the page
+// The app's script is run from a copy of the page in which everything but the script is blanked out (newlines kept), so
+// every offset and line number matches the real file. That lets a coverage tool (c8) report on podium-or-penalty.html itself.
+const blank = (t) => t.replace(/[^\n]/g, " ");
+const S0 = PAGE_HTML.indexOf("<script>") + "<script>".length, S1 = PAGE_HTML.lastIndexOf("</script>");
+const SCRIPT = blank(PAGE_HTML.slice(0, S0)) + PAGE_HTML.slice(S0, S1).replace(/\nboot\(\);\s*$/, blank) + blank(PAGE_HTML.slice(S1));
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function until(fn, what = "condition", ms = 8000) {
@@ -109,7 +116,7 @@ export function createClient({ uid, fs, config = {}, hosted = true, now, search 
   if (hosted) g.RCPT_FIREBASE = { apiKey: "demo", projectId: "demo-receipts", ai: false, diag: false, ...config }; // usage reports are off unless a test turns them on (config: { diag: true })
   const ctx = vm.createContext(g);
   ctx.window = ctx;
-  vm.runInContext(SCRIPT, ctx, { filename: "podium-or-penalty.html" });
+  vm.runInContext(SCRIPT, ctx, { filename: pathToFileURL(PAGE_PATH).href });
   const ev = (code) => vm.runInContext(code, ctx);
 
   const client = {

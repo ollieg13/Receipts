@@ -98,6 +98,29 @@ check("a member who hasn't posted is in last place once anyone has points", () =
   setup([["a", 30]]);
   assert(["b", "c", "d"].includes(ev(`lowScorer(THIS_WEEK).id`)));
 });
+check("when everyone is tied, nobody is called last place", () => {
+  const two = `S.members = { a: { name: "Ann" }, b: { name: "Bea" } }; _memo = {}`;
+  setup([["a", 10], ["b", 10]]); ev(two);
+  eq(ev(`lowScorer(THIS_WEEK).all`), true);
+  const board = ev(`leaderboardPanel(THIS_WEEK)`);
+  assert(!board.includes("Last place") && !board.includes("pen-line") && !board.includes("is tied for last"), "a level board has no last place or penalty line");
+  assert(board.includes("Everyone is tied at <b>10 pts</b> this week") && board.includes("drawn at random"), "the banner says everyone is level");
+  const card = ev(`boardCard()`);
+  assert(card.includes("Tied for first with <b>Bea</b>") && !card.includes("bc-line hot"), "Home reads as a tie for first, not a warning");
+  ev(`S.pid = "b"; _memo = {}`);
+  assert(!ev(`boardCard()`).includes("bc-line hot"), "the person the draw picked isn't warned either");
+  const pen = ev(`voteBox(THIS_WEEK)`);
+  assert(pen.includes("Picked at random") && pen.includes("everyone is tied at 10 pts") && !pen.includes("Last place"), "the penalty tab says it is a draw among equals");
+  // a tie for last among others is still a last place, and a plain last place is unchanged
+  setup([["a", 30], ["b", 20], ["c", 5], ["d", 5]]);
+  eq(ev(`lowScorer(THIS_WEEK).all`), false);
+  const part = ev(`leaderboardPanel(THIS_WEEK)`);
+  assert(part.includes("pen-line") && part.includes("is tied for last"), "a tie for last keeps its penalty line");
+  eq(part.split('class="zone-t"').length - 1, 2); // both people tied for last are marked
+  setup([["a", 30], ["b", 20], ["c", 10], ["d", 5]]);
+  eq(ev(`lowScorer(THIS_WEEK).all`), false);
+  assert(ev(`leaderboardPanel(THIS_WEEK)`).includes("Dee</") && ev(`leaderboardPanel(THIS_WEEK)`).includes("is last"), "a plain last place is still shown");
+});
 check("weeks won only counts finished weeks", () => {
   setup([["a", 30, "2026-W43"], ["b", 20, "2026-W43"], ["b", 10, "2026-W44"]]);
   eq(ev(`weeksWon("a")`), 1);
@@ -370,6 +393,19 @@ check("the results picture has a row for each person, marks last place, and show
     assert(ev("__images").every((u) => u.startsWith("data:image/svg+xml") && decodeURIComponent(u).includes('xmlns="http://www.w3.org/2000/svg"')), "avatars are standalone SVG pictures");
     const h = ev("__canvases[0].height"); assert(h >= 1080 && h <= 2400, "height " + h);
     eq(ev("__canvases[0].width"), 1080);
+  } finally { dropKit(); }
+});
+check("a level board is shared as a tie, not with someone marked last", async () => {
+  drawingKit();
+  try {
+    c.storage.clear(); c.storage.set("rcpt:welcomed:ABCDE", "1");
+    setup([["a", 10, "2026-W44"], ["b", 10, "2026-W44"]]);
+    ev(`S.members = { a: { name: "Ann" }, b: { name: "Bea" } }; _memo = {}`);
+    goTo(2026, 11, 2, 12);
+    eq(ev(`nudgeText("results", "2026-W44")`), "T · Week of Oct 26\n1. Ann 10\n1. Bea 10\n" + `Everyone is tied at 10 points. Picked at random: ${ev(`lowScorer("2026-W44").m.name`)}.`);
+    await ev(`resultsCard("2026-W44")`);
+    const words = drawn("fillText").map((d) => d[1]);
+    assert(!words.includes("LAST") && words.includes("Everyone is tied. Last place is picked at random."), JSON.stringify(words));
   } finally { dropKit(); }
 });
 check("a long list shows the top five and last place, a long penalty is cut to three lines, and nothing breaks without graphics support", async () => {

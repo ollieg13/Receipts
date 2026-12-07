@@ -1,0 +1,10 @@
+{
+  "all": true,
+  "src": ["."],
+  "include": ["podium-or-penalty.html", "build.mjs", "server/**", "scripts/**"],
+  "exclude": ["tests/**", "node_modules/**", "coverage/**", "ios/**", "mockups/**", "ftue-data/**"],
+  "extension": [".js", ".mjs", ".html"],
+  "reporter": ["text", "html", "lcov", "json-summary"],
+  "reports-dir": "coverage",
+  "clean": true
+}

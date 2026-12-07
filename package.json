@@ -11,10 +11,11 @@
     "deploy:fast": "node build.mjs && firebase deploy",
     "build:prompts": "node scripts/build-prompts.mjs",
     "deploy:ai": "node scripts/build-prompts.mjs && FIREBASE_CLI_EXPERIMENTS=ailogic firebase deploy --only ailogic --config firebase.ai.json",
-    "test": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/logic.test.mjs && node tests/artifact.test.mjs && node tests/rules.test.mjs && node tests/e2e.test.mjs && node tests/pictures.test.mjs && node tests/diag.test.mjs && node tests/admin.test.mjs && node tests/behavior.test.mjs && node tests/safety.test.mjs && node tests/ftue.test.mjs && node tests/build.test.mjs && node scripts/design-lint.mjs\"",
+    "test": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/logic.test.mjs && node tests/units.test.mjs && node tests/artifact.test.mjs && node tests/rules.test.mjs && node tests/e2e.test.mjs && node tests/pictures.test.mjs && node tests/diag.test.mjs && node tests/admin.test.mjs && node tests/behavior.test.mjs && node tests/safety.test.mjs && node tests/ftue.test.mjs && node tests/build.test.mjs && node scripts/design-lint.mjs\"",
     "test:e2e": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/e2e.test.mjs\"",
     "test:safety": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/safety.test.mjs\"",
     "test:logic": "node tests/logic.test.mjs",
+    "test:units": "node tests/units.test.mjs",
     "test:build": "node tests/build.test.mjs",
     "test:artifact": "node tests/artifact.test.mjs",
     "test:diag": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/diag.test.mjs\"",
@@ -25,11 +26,13 @@
     "ftue:server": "node server/ftue/node.mjs",
     "ftue:view": "node server/ftue/node.mjs --view",
     "ftue:report": "node server/ftue/report.mjs",
-    "test:ftue": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/ftue.test.mjs\""
+    "test:ftue": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/ftue.test.mjs\"",
+    "coverage": "c8 npm test"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
     "@firebase/rules-unit-testing": "^5.0.2",
+    "c8": "^12.0.0",
     "firebase": "^12.19.0",
     "firebase-tools": "^15.34.0"
   },

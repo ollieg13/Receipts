@@ -12,3 +12,4 @@ admin-dashboard.html
 
 # local emulator data dumps
 firebase-export-*/
+coverage/

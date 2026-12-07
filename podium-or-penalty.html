@@ -2390,10 +2390,11 @@ function lowScorer(period) {
   if (b.length < 2 || !b.some((r) => r.pts > 0)) return null;
   const min = Math.min(...b.map((r) => r.pts));
   const tied = b.filter((r) => r.pts === min).sort((x, y) => x.id.localeCompare(y.id));
-  if (tied.length === 1) return { ...tied[0], drawn: false };
-  // multi-way tie for last — deterministic "draw by lot", stable per period
+  if (tied.length === 1) return { ...tied[0], drawn: false, all: false };
+  // multi-way tie for last — deterministic "draw by lot", stable per period.
+  // `all` = everyone shares the score, so no one is behind anyone: screens must not call anybody "last place" then.
   const pick = tied[hashStr(period + ":" + tied.map((t) => t.id).join()) % tied.length];
-  return { ...pick, drawn: true, tiedWith: tied.filter((t) => t.id !== pick.id).map((t) => t.m.name) };
+  return { ...pick, drawn: true, all: tied.length === b.length, tiedWith: tied.filter((t) => t.id !== pick.id).map((t) => t.m.name) };
 }
 
 /* ---- game helpers: week clock, movement vs. yesterday, running totals ---- */
@@ -3188,7 +3189,8 @@ async function suggestTaskPoints(name, existingCategories) {
   const t0 = Date.now();
   try {
     const { data } = await aiJson(buildPointSuggestPrompt(name, existingCategories), () => localPointSuggestion(name, existingCategories), AI_TPL.points(name, existingCategories));
-    const raw = Math.round(Number(data && data.points));
+    const given = data && data.points; // a missing or blank answer must not turn into 0 (and so 1 point)
+    const raw = given == null || given === "" ? NaN : Math.round(Number(given));
     const points = clamp(Number.isFinite(raw) ? raw : 10, 1, 50);
     const category = String((data && data.category) || "").trim().slice(0, 28);
     dx("ai", { kind: "points", ok: true, ms: Date.now() - t0 });
@@ -4583,7 +4585,7 @@ function nudgeText(kind, period) {
   if (kind === "results") {
     const rows = weekBoard(period), low = lowScorer(period), v = S.punishments[period];
     const lines = rows.slice(0, 5).map((r) => `${r.rank}. ${r.m.name} ${r.pts}`);
-    const tail = low ? `Last place: ${low.m.name}, ${low.pts} points.${v && v.phase === "final" && v.winner ? " Penalty: " + v.winner.text : ""}` : "";
+    const tail = low ? `${low.all ? `Everyone is tied at ${low.pts} points. Picked at random: ${low.m.name}.` : `Last place: ${low.m.name}, ${low.pts} points.`}${v && v.phase === "final" && v.winner ? " Penalty: " + v.winner.text : ""}` : "";
     return [`${p} · ${periodName(period)}`, ...lines, tail].filter(Boolean).join("\n");
   }
   const lead = weekBoard(THIS_WEEK)[0];
@@ -4625,7 +4627,7 @@ async function doNudge(n) {
 async function resultsCard(period) {
   const rows = weekBoard(period);
   if (!rows.length) throw new Error("no standings to draw");
-  const low = lowScorer(period), lastRow = low ? rows.find((r) => r.id === low.id) : null;
+  const low = lowScorer(period), level = !!low && low.all, lastRow = low && !level ? rows.find((r) => r.id === low.id) : null;
   const v = S.punishments[period], pen = v && v.phase === "final" && v.winner ? v : null;
   const anyPts = rows.some((r) => r.pts > 0), max = Math.max(1, ...rows.map((r) => r.pts));
   const shown = rows.length <= 6 ? rows.slice() : rows.slice(0, 5);
@@ -4664,7 +4666,7 @@ async function resultsCard(period) {
   const imgs = await Promise.all(shown.map((r) => avatar(r.m)));
   const penFont = F(700, 36), penLines = pen ? wrap(pen.winner.text, penFont, 856, 3) : [];
   const listH = shown.length * (ROW + GAP) + (cut ? 24 : 0), penH = pen ? 104 + penLines.length * 46 : 0;
-  const H = Math.max(1080, Y0 + listH + (pen ? 12 + penH : lastRow ? 64 : 0) + 130);
+  const H = Math.max(1080, Y0 + listH + (pen ? 12 + penH : lastRow || level ? 64 : 0) + 130);
   cv.height = H; // resizing clears the drawing, so this comes before any of it
   g.fillStyle = BG; g.fillRect(0, 0, W, H);
   // header: the receipt mark, the party, and which standings these are
@@ -4703,6 +4705,7 @@ async function resultsCard(period) {
     text("PENALTY FOR " + String(pen.targetName || "").toUpperCase(), X + 40, yPen + 56, F(800, 28), HOT);
     penLines.forEach((l, i) => text(l, X + 40, yPen + 108 + i * 46, penFont, INK));
   } else if (lastRow) text("Last place does a penalty the group votes on.", X, yPen + 40, F(500, 30), DIM);
+  else if (level) text("Everyone is tied. Last place is picked at random.", X, yPen + 40, F(500, 30), DIM);
   text(HOSTED ? location.host : "Receipts", X, H - 56, F(700, 30), DIM);
   const dataUrl = cv.toDataURL("image/png"), bin = atob(dataUrl.split(",")[1]), bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -4756,7 +4759,7 @@ function boardCard() {
   const lead = board[0], anyPts = board.some((r) => r.pts > 0);
   const low = lowScorer(THIS_WEEK);
   const isLead = anyPts && meRow.rank === 1;
-  const hot = !!low && low.id === S.pid;
+  const hot = !!low && !low.all && low.id === S.pid;
   const moves = rankMoves(THIS_WEEK);
   const first = (r) => esc(firstName(r.m.name));
   let line;
@@ -4956,22 +4959,24 @@ function banner(icon, html, cta, tab, tone) {
   return attnRow({ icon, text: html, cta, tab, warn: tone === "hot" }, true);
 }
 function stakesBanner(sel, low, v) {
+  const when = sel === "overall" ? "all time" : "this week";
   if (v && v.phase === "final") return banner("gavel", `<b>${esc(v.targetName)}</b>'s penalty: ${esc(v.winner ? v.winner.text : "")}`, "Details", "vote", "");
   if (v && (v.phase === "nominate" || v.phase === "vote")) {
     const inCount = v.phase === "nominate" ? Object.keys(v.nominations || {}).length : Object.keys(v.ballots || {}).length;
     return banner("gavel", `${v.phase === "nominate" ? "Nominations open" : "Voting open"} for <b>${esc(v.targetName)}</b> · ${inCount}/${memberCount()} in`, voteNeedsMe() ? (v.phase === "nominate" ? "Nominate" : "Vote") : "View", "vote", "hot");
   }
-  if (low) return banner("alert", `<b>${esc(low.m.name)}</b> ${low.drawn ? "is tied for last" : "is last"} ${sel === "overall" ? "all time" : "this week"} · ${low.pts} pts`, "Start vote", "vote", "");
+  if (low && low.all) return banner("alert", `Everyone is tied at <b>${low.pts} pts</b> ${when} · last place is drawn at random`, "Start vote", "vote", "");
+  if (low) return banner("alert", `<b>${esc(low.m.name)}</b> ${low.drawn ? "is tied for last" : "is last"} ${when} · ${low.pts} pts`, "Start vote", "vote", "");
   return "";
 }
 function leaderboardPanel(sel) {
-  const board = weekBoard(sel);
+  const board = weekBoard(sel), low = lowScorer(sel);
   const anyPts = board.some((r) => r.pts > 0);
   const maxRank = board.length ? board[board.length - 1].rank : 0;
   const moves = rankMoves(sel);
   let lineDrawn = false;
   const rows = board.map((r) => {
-    const zone = board.length > 1 && anyPts && r.rank === maxRank;
+    const zone = board.length > 1 && anyPts && r.rank === maxRank && !(low && low.all);
     const up = zone ? board.filter((x) => x.pts > r.pts).pop() : null;
     const line = zone && !lineDrawn ? (lineDrawn = true, '<div class="pen-line">Penalty line</div>') : "";
     const bits = [`${r.count} post${r.count === 1 ? "" : "s"}`, r.streak >= 3 ? `${r.streak}-day streak` : ""].filter(Boolean).join(" · ");
@@ -4983,7 +4988,7 @@ function leaderboardPanel(sel) {
       <span class="lb-pts">${moveTag(moves[r.id])}<b class="num num-m">${r.pts}</b></span>
     </button>`;
   }).join("");
-  return `<div class="pad">${stakesBanner(sel, lowScorer(sel), S.punishments[sel])}</div>
+  return `<div class="pad">${stakesBanner(sel, low, S.punishments[sel])}</div>
     <div class="lb">
       ${rows || '<div class="empty-state"><b>No standings yet</b><span>Post a task to get started.</span></div>'}
     </div>
@@ -5106,7 +5111,7 @@ function voteBox(period) {
   let body;
   if (!v) {
     if (!low) body = `<div class="empty-state"><b>${mc < 2 ? "You need at least two members" : "Nobody has points yet"}</b><span>${mc < 2 ? "Invite a friend to join." : "Once someone has points, the person in last place does the penalty."}</span></div>`;
-    else body = `<div class="hotseat">${av(low.m, 56)}<div><span class="lbl hot">Last place</span><b>${esc(low.m.name)}</b><small>${low.drawn ? "tied for last with " + esc(low.tiedWith.join(", ")) + ", picked at random" : "lowest " + (period === "overall" ? "all-time" : "weekly") + " score"} · ${low.pts} pts</small></div></div>
+    else body = `<div class="hotseat">${av(low.m, 56)}<div><span class="lbl hot">${low.all ? "Picked at random" : "Last place"}</span><b>${esc(low.m.name)}</b><small>${low.all ? "everyone is tied at " + low.pts + " pts" : (low.drawn ? "tied for last with " + esc(low.tiedWith.join(", ")) + ", picked at random" : "lowest " + (period === "overall" ? "all-time" : "weekly") + " score") + " · " + low.pts + " pts"}</small></div></div>
       <button class="btn wide" data-act="open-vote" data-period="${esc(period)}">Start the penalty vote</button>`;
   } else if (v.phase === "nominate") {
     const opts = voteOptions(v);
