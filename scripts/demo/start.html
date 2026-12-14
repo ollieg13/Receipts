@@ -1,0 +1,134 @@
+<!doctype html>
+<!--
+  Demo sign-in helper, served by scripts/demo/run.mjs at /__start?as=<member> (default: the party owner).
+  1. Signs in to the local Auth emulator as that family member (email + the shared demo password).
+  2. Resets this browser's demo state for the party: story rings, Home nudges, drafts, the Home dot; the tutorial is
+     marked as seen, the party is opened straight away and the bell only counts the last few hours of activity.
+  3. Opens the app.
+  The server replaces the placeholder in the JSON block below. Not part of the app and never deployed; no CSP applies
+  here (the app's CSP is a <meta> tag in index.html only), so the inline script is fine.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Receipts demo</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f1f4f9; --fg: #161b26; --mute: #5c6678; --err: #b3261e; --line: #d9dee8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #080b10; --fg: #e8ecf3; --mute: #93a0b4; --err: #ff8a80; --line: #222a36; } }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  main { max-width: 420px; margin: 0 auto; padding: 48px 22px; }
+  h1 { margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+  #status { margin: 0; font-size: 17px; }
+  #error { margin: 14px 0 0; color: var(--err); white-space: pre-wrap; }
+  button { margin-top: 16px; padding: 8px 14px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  ul { margin: 22px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  li a { display: block; padding: 9px 0; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); }
+  li a span { margin-left: 8px; font-size: 13px; color: var(--mute); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Receipts demo</h1>
+  <p id="status" role="status" aria-live="polite">Starting…</p>
+  <p id="error" hidden></p>
+  <button id="retry" type="button" hidden>Try again</button>
+  <ul id="people" hidden></ul>
+</main>
+<script id="demo-config" type="application/json">__DEMO_CONFIG_JSON__</script>
+<script src="/firebasejs/firebase-app-compat.js"></script>
+<script src="/firebasejs/firebase-auth-compat.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var status = function (text) { $("status").textContent = text; };
+  var demo = null;
+
+  function showPeople() {
+    if (!demo || !demo.members) return;
+    var ul = $("people");
+    ul.textContent = "";
+    demo.members.forEach(function (m) {
+      var li = document.createElement("li"), a = document.createElement("a"), s = document.createElement("span");
+      a.href = "/__start?as=" + encodeURIComponent(m.key);
+      a.textContent = m.name;
+      s.textContent = m.email;
+      a.appendChild(s); li.appendChild(a); ul.appendChild(li);
+    });
+    ul.hidden = false;
+  }
+  function showError(headline, detail, canRetry) {
+    status(headline);
+    $("error").textContent = detail || "";
+    $("error").hidden = !detail;
+    $("retry").hidden = canRetry === false;
+    showPeople();
+  }
+  $("retry").addEventListener("click", function () { location.reload(); });
+
+  /* What a failed sign-in means here, in words that say what to do about it. */
+  function explain(e, member) {
+    var code = (e && e.code) || "";
+    if (code === "auth/network-request-failed")
+      return "Can't reach the Auth emulator at 127.0.0.1:" + authPort() + ". Is npm run demo still running in the terminal?";
+    if (/auth\/(invalid-credential|invalid-login-credentials|user-not-found|wrong-password|invalid-email|user-disabled)/.test(code))
+      return "The account " + member.email + " isn't in the Auth emulator (or has another password). Reseed with: npm run demo:reset";
+    if (code === "auth/too-many-requests") return "Too many attempts. Wait a few seconds and try again.";
+    return (e && e.message) || String(e);
+  }
+  function authPort() { return (demo && demo.firebase && demo.firebase.emulator && demo.firebase.emulator.auth) || 9099; }
+
+  /* This origin's demo UI state for the party, as the app keeps it in localStorage (podium-or-penalty.html):
+     rcpt:storyseen:<code> (story rings), rcpt:nudge:<code>:<key> (Home nudges), rcpt:draft:<uid>:<code>[:photo] (composer
+     drafts), rcpt:seen:<code> (Home tab dot), rcpt:welcomed:<code> = "1" (tutorial seen), rcpt:lastParty:<uid> = code
+     (which party opens), rcpt:actseen:<code> = String(ms) (the bell counts what is newer). A pending invite would take
+     over the sign-in, so it goes too. */
+  function resetLocalState(uid) {
+    var code = demo.code, drop = [], i, k;
+    for (i = 0; i < localStorage.length; i++) {
+      k = localStorage.key(i) || "";
+      if (k === "rcpt:storyseen:" + code || k === "rcpt:seen:" + code || k.indexOf("rcpt:nudge:" + code + ":") === 0 ||
+          k.indexOf("rcpt:draft:") === 0 || k === "rcpt:invite" || k === "rcpt:invite-from") drop.push(k);
+    }
+    drop.forEach(function (key) { localStorage.removeItem(key); });
+    localStorage.setItem("rcpt:welcomed:" + code, "1");
+    localStorage.setItem("rcpt:lastParty:" + uid, code);
+    localStorage.setItem("rcpt:lastParty", code);
+    localStorage.setItem("rcpt:actseen:" + code, String(Date.now() + (demo.clockOffset || 0) - (demo.actseenHours || 4) * 3600000));
+  }
+
+  async function run() {
+    try { demo = JSON.parse($("demo-config").textContent); }
+    catch (e) { return showError("This page only works through the demo server.", "Run npm run demo, then open http://127.0.0.1:5055/__start"); }
+    if (typeof firebase === "undefined" || !firebase.auth)
+      return showError("Couldn't load the Firebase SDK.", "/firebasejs/firebase-app-compat.js and firebase-auth-compat.js didn't load. Is npm run demo still running?");
+
+    var key = (new URLSearchParams(location.search).get("as") || demo.defaultMember || "").trim().toLowerCase();
+    var member = demo.members.filter(function (m) { return m.key === key; })[0];
+    if (!member) return showError("No family member called \"" + key + "\". Pick someone:", "", false);
+
+    status("Signing in as " + member.name + "…");
+    try {
+      // the same app and emulator settings as the app itself, so the session it finds is this one
+      var app = firebase.apps.length ? firebase.app() : firebase.initializeApp(demo.firebase);
+      var auth = app.auth();
+      auth.useEmulator("http://127.0.0.1:" + authPort(), { disableWarnings: true });
+      var current = await new Promise(function (resolve) { var stop = auth.onAuthStateChanged(function (u) { stop(); resolve(u); }); });
+      if (current && current.uid !== member.uid) await auth.signOut();
+      var cred = await auth.signInWithEmailAndPassword(member.email, demo.password);
+      if (!cred.user || cred.user.uid !== member.uid)
+        return showError("Signed in, but as the wrong account.", "Expected uid " + member.uid + ", got " + (cred.user && cred.user.uid) + ". Reseed with: npm run demo:reset");
+      resetLocalState(member.uid);
+    } catch (e) {
+      return showError("Couldn't sign in as " + member.name + ".", explain(e, member));
+    }
+    status("Signed in as " + member.name + ". Opening Receipts…");
+    location.replace("/");
+  }
+  run();
+})();
+</script>
+</body>
+</html>

@@ -11,8 +11,9 @@
     "deploy:fast": "node build.mjs && firebase deploy",
     "build:prompts": "node scripts/build-prompts.mjs",
     "deploy:ai": "node scripts/build-prompts.mjs && FIREBASE_CLI_EXPERIMENTS=ailogic firebase deploy --only ailogic --config firebase.ai.json",
-    "test": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/logic.test.mjs && node tests/units.test.mjs && node tests/artifact.test.mjs && node tests/rules.test.mjs && node tests/e2e.test.mjs && node tests/pictures.test.mjs && node tests/diag.test.mjs && node tests/admin.test.mjs && node tests/behavior.test.mjs && node tests/safety.test.mjs && node tests/ftue.test.mjs && node tests/build.test.mjs && node scripts/design-lint.mjs\"",
+    "test": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/logic.test.mjs && node tests/units.test.mjs && node tests/artifact.test.mjs && node tests/rules.test.mjs && node tests/e2e.test.mjs && node tests/demo.test.mjs && node tests/pictures.test.mjs && node tests/diag.test.mjs && node tests/admin.test.mjs && node tests/behavior.test.mjs && node tests/safety.test.mjs && node tests/ftue.test.mjs && node tests/build.test.mjs && node scripts/design-lint.mjs\"",
     "test:e2e": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/e2e.test.mjs\"",
+    "test:demo": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/demo.test.mjs\"",
     "test:safety": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/safety.test.mjs\"",
     "test:logic": "node tests/logic.test.mjs",
     "test:units": "node tests/units.test.mjs",
@@ -27,7 +28,12 @@
     "ftue:view": "node server/ftue/node.mjs --view",
     "ftue:report": "node server/ftue/report.mjs",
     "test:ftue": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/ftue.test.mjs\"",
-    "coverage": "c8 npm test"
+    "coverage": "c8 npm test",
+    "demo": "node scripts/demo/run.mjs",
+    "demo:photos": "python3 scripts/demo/photos.py",
+    "demo:seed": "node scripts/demo/seed.mjs",
+    "demo:reset": "node scripts/demo/run.mjs --reset",
+    "demo:rehearse": "node scripts/demo/run.mjs --rehearse"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
