@@ -64,6 +64,9 @@ async function say(words, act = async () => {}) {
   if (left > 0) await sleep(left);
 }
 const doing = (m) => log(`         ${dim("→ " + m)}`);
+/* The doc's timings (Title 0:00, Day 1 0:25, Five weeks later 1:40, Coming next 4:05, end 4:40): a step that is ready early
+   waits for its time, so the run takes as long as the real thing. --fast skips this. */
+async function at(sec) { if (FAST) return; const wait = T0.at + sec * 1000 - Date.now(); if (wait > 0) await sleep(wait); }
 
 /* ------------------------------------------------------------------ a tiny DevTools protocol client */
 class Cdp {
@@ -228,6 +231,7 @@ async function show() {
   await key("1");
   await say("This is Receipts, a weekly game for the things you keep meaning to do: work out, read, help around the house. When you do something, you post a photo as proof and get points. Everyone sees the standings, they reset every Monday, and whoever finishes last does a penalty the group votes on. It's for families and friend groups who want to keep each other honest. Plans fade by Wednesday; a scoreboard and an audience keep them going.");
 
+  await at(25);
   scene("2 · Day 1");
   await next("Day 1");
   const D = PHONE.day1, M = PHONE.mom;
@@ -238,6 +242,7 @@ async function show() {
     await tap(D, "Day 1", "Create account (the button)", '[data-act="fb-email-submit"]');
     await waitIn(D, "the new account to land on Let's get started", 20000, "has", '[data-act="onb-mode"][data-mode="create"]');
   });
+  await at(40);
   await next("Start a party");
   await say("I start a party, name it, and describe the group. It suggests tasks with points. The AI version runs on the hosted site; offline like this it uses the built-in list.", async () => {
     await tap(D, "Day 1", "Start a party", '[data-act="onb-mode"][data-mode="create"]');
@@ -251,26 +256,31 @@ async function show() {
     await tap(D, "Day 1", "Create party", '[data-act="onb-confirm-review"]');
     await tap(D, "Day 1", "Skip (the tour)", '[data-act="tut-skip"]');
   });
+  await at(65);
   await say("One link brings everyone in.", async () => {
     await tap(D, "Day 1", "Invite", '[data-act="share-invite"]');
     await next("Invite");
   });
+  await at(75);
   await next("Mom joins: the link goes to Mom's phone");
   await say("Mom opens the link, and she's in.", async () => {
     await tap(M, "Mom", "Join the party", '[data-act="do-join"]');
     await inPage(D, "click", '[data-act="close-modal"]');
   });
+  await at(85);
   await next("Everyone's in");
   await say("Within minutes the whole family is in, and of course Grandma posts first.", async () => {
     doing("the family joins; waiting for Grandma's first post");
     await until(() => inPage(D, "text").then((t) => t && t.includes((day1.firstPost && day1.firstPost.caption || "First one in").slice(0, 12))), 40000, "Grandma's first post").catch(() => doing("(no first post yet: moving on)"));
   });
 
+  await at(100);
   scene("3 · Five weeks later");
   await next("Five weeks later");
   const O = PHONE.ollie;
   await waitIn(O, "Ollie's phone to load", 40000, "has", '[data-act="open-create"]');
   await say("Five weeks later. Three phones: my mom, me and my grandma. It's Monday morning, and I'm third, five points behind my cousin Matthew. Pinned at the top is last week's penalty: Nick had to wash Grandma's car, and that's his video proof.");
+  await at(115);
   await next("Post");
   await say("I worked out this morning. Photo, post, plus 15: I'm first. Look at Mom's and Grandma's phones: they changed the moment I posted.", async () => {
     await tap(O, "Ollie", "+ (post)", '[data-act="open-create"]');
@@ -290,6 +300,7 @@ async function show() {
     await until(() => inPage(O, "has", ".badge-n"), 30000, "the bell").catch(() => doing("(no bell yet: moving on)"));
     await sleep(FAST ? 1000 : 4000);
   });
+  await at(150);
   await next("Void");
   await say("Matthew says he ran 26 miles before breakfast. The photo is a couch. As the party owner I can void it, and his 15 points are gone.", async () => {
     await tap(O, "Ollie", "Standings", '[data-act="tab"][data-tab="standings"]');
@@ -297,6 +308,7 @@ async function show() {
     await tap(O, "Ollie", "Void (under Matthew's post)", `[data-act="toggle-void"][data-id="${FAKE}"]`);
     await sleep(FAST ? 1500 : 4000);
   });
+  await at(180);
   await next("Vote");
   await say("Joe is in last place. Everyone suggested a penalty and voted privately, and mine is the last ballot. The family picked raking the leaves at Grandma's, and Joe has to post a video of it.", async () => {
     await tap(O, "Ollie", "Penalty", '[data-act="tab"][data-tab="vote"]');
@@ -305,6 +317,7 @@ async function show() {
     await tap(O, "Ollie", "Submit ballot", '[data-act="submit-ballot"]');
     await sleep(FAST ? 1500 : 5000);
   });
+  await at(210);
   await next("Standings");
   await say("Over time it keeps score: weeks won, streaks, badges and seasons.", async () => {
     await tap(O, "Ollie", "Standings", '[data-act="tab"][data-tab="standings"]');
@@ -313,6 +326,7 @@ async function show() {
     await tap(O, "Ollie", "Profile", '[data-act="tab"][data-tab="you"]');
   });
 
+  await at(245);
   scene("4 · Coming next");
   await next("Coming next");
   await say("Next: an iPhone app on the App Store with push notifications, joining by scanning a QR code, Sign in with Apple, home-screen widgets with your rank, AI suggestions on the hosted site, and letting the whole group vote to void a post. Thank you.");

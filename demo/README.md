@@ -118,6 +118,14 @@ This seeds for next Monday 09:30 and runs the app's own clock from there (the Fi
 - **A second copy next to a running demo:** `npm run demo -- --ports 2 --rehearse`. It uses ports 22055… and its own `demo/.site-2` and `demo/.logs/set-2`.
 - **The show's automated tests:** `npm run test:demo-show`. It runs the intake, stage, show, live-bot, Day-1 and reset tests under their own emulators on port set 8, in about 5-6 minutes (`-- --full` adds a real run of the whole demo and takes about 8). `DEMO_PORT_SET=9 npm run test:demo-show` uses set 9. It never touches a running demo on set 0, so it is safe to run during a rehearsal. It is not part of `npm test`.
 
+## Watch it play by itself
+
+```bash
+npm run demo:autoplay
+```
+
+With the demo running, this resets it and plays the whole show in the stage window, timed like the real thing (about 4 min 40 s). The terminal shows what to say at each step, like a teleprompter. Add `-- --fast` for a quick check (about a minute). It reopens the stage window so a script can drive it. Afterwards, run `npm run demo:reset` and press 1 to do it yourself.
+
 ## On your own phone
 
 ```bash
