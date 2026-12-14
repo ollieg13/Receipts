@@ -109,6 +109,9 @@ const HELP = `Usage: node scripts/demo/run.mjs [options]   (npm run demo -- [opt
   --also <member>     also open a phone-sized Chrome window signed in as this family member (e.g. mollie)
   --no-open           don't open Chrome
   --no-live           don't start the live family bot (run it yourself: npm run demo:live)
+  --phone             also open the party on your own phone, on the same Wi-Fi: prints a QR code (home network only;
+                      only a phone that opened that link gets in)
+  --phone-ip <addr>   the Mac's address the phone should use (default: the Wi-Fi address)
   --ports <0-9>       port set (default 0): 1-9 run a second copy on other ports, e.g. next to a running demo
   --port <n>          port for Ollie's phone / the app (default 5055)
   --now <ISO time>    seed as if it were this time (default: now)
@@ -116,7 +119,7 @@ const HELP = `Usage: node scripts/demo/run.mjs [options]   (npm run demo -- [opt
   -h, --help          this text`;
 
 export function parseArgs(argv) {
-  const o = { sdk: "local", also: null, open: true, classic: false, live: true, port: null, ports: portSetIndex(), reset: false, now: null, rehearse: false, dryServe: false, help: false, keepRehearsal: false, portGiven: false };
+  const o = { sdk: "local", also: null, open: true, classic: false, live: true, port: null, ports: portSetIndex(), reset: false, now: null, rehearse: false, dryServe: false, help: false, keepRehearsal: false, portGiven: false, phone: false, phoneIp: null };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i], v = null;
     const eq = a.indexOf("=");
@@ -132,6 +135,8 @@ export function parseArgs(argv) {
     else if (a === "--no-open") o.open = false;
     else if (a === "--classic") o.classic = true; // the old single Ollie window instead of the stage
     else if (a === "--no-live") o.live = false;
+    else if (a === "--phone") o.phone = true; // 7d: your own phone on the same Wi-Fi
+    else if (a === "--phone-ip") { o.phone = true; o.phoneIp = value(); }
     else if (a === "--open") o.open = true;
     else if (a === "--port") { o.port = Number(value()); o.portGiven = true; }
     else if (a === "--keep-rehearsal") o.keepRehearsal = true;
@@ -588,15 +593,19 @@ export function localHost(host) {
   const h = String(host || "").toLowerCase().replace(/:\d+$/, "");
   return h === "127.0.0.1" || h === "localhost" || h === "[::1]";
 }
-export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, firestorePort = null, control = null, startOverrides = null } = {}) {
+/* hosts: more Host header values to answer (the --phone gateway's address:port). authPort: like firestorePort, for Auth.
+   rewrite(text, pathname): the --phone gateway's change to every HTML and JavaScript answer except the Firebase SDK. */
+export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, firestorePort = null, authPort = null, control = null, startOverrides = null, hosts = [], rewrite = null } = {}) {
   siteDir = path.resolve(siteDir);
+  const extraHosts = new Set(hosts.map((h) => String(h).toLowerCase()));
   const send = (req, res, status, type, body) => {
+    if (rewrite && /^text\/(html|javascript)/.test(type) && !String(req.url || "").startsWith("/firebasejs/")) body = rewrite(Buffer.isBuffer(body) ? body.toString("utf8") : String(body), String(req.url || "/").split("?")[0]);
     res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Length": Buffer.byteLength(body) });
     res.end(req.method === "HEAD" ? undefined : body);
   };
   const handle = (req, res) => {
     // only this Mac's own names: a page on another host name that resolves here (DNS rebinding) can't read /__start
-    if (!localHost(req.headers.host)) return send(req, res, 421, "text/plain; charset=utf-8", "This demo server only answers 127.0.0.1, localhost or [::1]\n");
+    if (!localHost(req.headers.host) && !extraHosts.has(String(req.headers.host || "").toLowerCase())) return send(req, res, 421, "text/plain; charset=utf-8", "This demo server only answers 127.0.0.1, localhost or [::1]\n");
     if (!control || !(req.url || "").startsWith("/__")) return serveFile(req, res);
     let url, p;
     try { url = new URL(req.url || "/", "http://localhost"); p = url.pathname; } catch { return serveFile(req, res); }
@@ -618,9 +627,9 @@ export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.fami
       try { p = decodeURIComponent(url.pathname); } catch { return send(req, res, 400, "text/plain; charset=utf-8", "Bad address\n"); }
       if (p.includes("\0")) return send(req, res, 400, "text/plain; charset=utf-8", "Bad address\n");
       if (p === "/__health") return send(req, res, 200, MIME[".json"], JSON.stringify({ app: "receipts-demo", ok: true, clockOffset, ...(seededFor ? { seededFor } : {}), ...(rehearsalFor ? { rehearsalFor } : {}) }) + "\n");
-      if (firestorePort && p === "/firebase-config.js") { // 7b: this phone's own way to the Firestore emulator
+      if ((firestorePort || authPort) && p === "/firebase-config.js") { // 7b/7d: this phone's own way to the emulators
         const cfg = siteFirebaseConfig(siteDir);
-        cfg.emulator = { ...(cfg.emulator || {}), firestore: firestorePort };
+        cfg.emulator = { ...(cfg.emulator || {}), ...(firestorePort ? { firestore: firestorePort } : {}), ...(authPort ? { auth: authPort } : {}) };
         return send(req, res, 200, MIME[".js"], "window.RCPT_FIREBASE = " + JSON.stringify(cfg, null, 2) + ";\n");
       }
       if (p === "/__start" || p === "/__start/") {
@@ -678,9 +687,10 @@ export const stageUrl = () => `http://${HOST}:${PORTS.stage}/`;
    reaches the Firestore emulator through a port of its own: a plain TCP pass-through (bytes in, bytes out) on its phone
    port + 10 (set 0: 5066, 5067, 5068), named in that origin's firebase-config.js (createDemoServer firestorePort). */
 export const phoneFirestorePort = (phonePort) => phonePort + 10;
-export function createTcpProxy(targetPort, host = HOST) {
+export function createTcpProxy(targetPort, host = HOST, allow = null) {
   const open = new Set();
   const s = net.createServer((client) => {
+    if (allow && !allow(client)) { client.destroy(); return; } // 7d: a device that never opened the phone link
     const up = net.connect({ host, port: targetPort });
     client.setNoDelay(true); up.setNoDelay(true);
     open.add(client); open.add(up);
@@ -734,6 +744,149 @@ function closeStageServers() {
   return Promise.all(stageServers.splice(0).map((s) => new Promise((r) => {
     s.close(() => r()); if (s.closeAllConnections) s.closeAllConnections(); setTimeout(r, 1000);
   })));
+}
+
+/* ------------------------------------------------------------------ 7d. --phone: your own phone, on the same Wi-Fi
+   Everything above answers this Mac only. --phone also opens three ports on the Mac's Wi-Fi address (set 0: 5080 the app,
+   5081 Firestore, 5082 Auth; the last two are plain pass-throughs to the same emulators), and only to a device that opened
+   the link printed with the QR code (?t=<token>). That device's address is let in; any other device on the network gets
+   a "scan the code" page on the app port and is dropped on the other two. The phone also keeps the token as a cookie, and
+   the token is kept in demo/.logs/phone.json, so after a restart the same QR code still works.
+   The app is the same build. The gateway only tells it where the emulators are (on a phone, 127.0.0.1 is the phone
+   itself): firebase-config.js names the gateway's ports, and in the app's CSP (index.html), app.js and the sign-in helper
+   "127.0.0.1" becomes the Mac's address, on the way out. Nothing on disk changes. Over plain http on a Wi-Fi address the
+   phone's browser has no clipboard or share sheet, so Invite shows the code instead; the rest works, the camera too. */
+export const PHONE_COOKIE = "receipts_demo_phone";
+const ipOf = (sock) => String((sock && sock.remoteAddress) || "").replace(/^::ffff:/, "");
+const PHONE_APP_SWAPS = [['auth.useEmulator("http://127.0.0.1:"', (a) => `auth.useEmulator("http://${a}:"`], ['fs.useEmulator("127.0.0.1",', (a) => `fs.useEmulator("${a}",`]];
+/* The text the gateway changes in app.js must be there exactly once, or the phone would quietly talk to itself. */
+export function phoneRewriteProblems(appJs) {
+  return PHONE_APP_SWAPS.map(([from]) => [from, appJs.split(from).length - 1]).filter(([, n]) => n !== 1).map(([from, n]) => `app.js has ${n} × ${from}`);
+}
+export function phoneRewriter(address) {
+  return (text, p) => {
+    if (p === "/app.js") { for (const [from, to] of PHONE_APP_SWAPS) text = text.split(from).join(to(address)); return text; }
+    // HTML (index.html, the address-without-extension fallback, the sign-in helper): the CSP and the helper's Auth emulator
+    return text.split("http://127.0.0.1:* ").join(`http://127.0.0.1:* http://${address}:* `).split('useEmulator("http://127.0.0.1:"').join(`useEmulator("http://${address}:"`);
+  };
+}
+const escHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function phonePage(title, inner) {
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>${escHtml(title)}</title>
+<style>body{font:17px/1.45 -apple-system,system-ui,sans-serif;background:#0b0e13;color:#f4f6f9;margin:0;padding:28px 20px 40px}main{max-width:480px;margin:auto}h1{font-size:24px;margin:0 0 6px}p{color:#aab3c0;margin:0 0 18px}
+ul{list-style:none;padding:0;margin:0 0 22px}li{margin:0 0 8px}a{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:#171c25;color:#f4f6f9;text-decoration:none;font-weight:600}a span{font-weight:400;color:#8b95a3;font-size:14px}a.me{background:#2f6df6}a.me span{color:#dbe6ff}h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#8b95a3;margin:26px 0 10px}</style>
+<main>${inner}</main></html>`;
+}
+/* The phone's first page: who to be. */
+export function phoneChooser(fam) {
+  const owner = memberByKey(fam, fam.party.owner) || fam.members[0];
+  const others = fam.members.filter((m) => m.key !== owner.key);
+  const link = (m, cls = "") => `<li><a${cls ? ` class="${cls}"` : ""} href="/__start?as=${encodeURIComponent(m.key)}">${escHtml(m.name)}<span>${m.key === owner.key ? "you, the party owner" : "sign in as"}</span></a></li>`;
+  const join = `/?join=${encodeURIComponent(fam.party.code)}&from=${encodeURIComponent(owner.name)}`;
+  return phonePage(`${fam.party.name} on your phone`, `<h1>${escHtml(fam.party.name)}</h1><p>The demo party, live from the Mac. Pick who you are on this phone; you can come back here any time.</p>
+<ul>${link(owner, "me")}</ul><h2>Or as someone in the family</h2><ul>${others.map((m) => link(m)).join("")}</ul>
+<h2>Or as someone new</h2><ul><li><a href="/__start?fresh=1&amp;next=${encodeURIComponent(join)}">Join with the invite link<span>adds a person; npm run demo:reset undoes it</span></a></li></ul>`);
+}
+/* startPhoneGateway: the three listeners. address: what the phone dials (the Mac's Wi-Fi address); bind: where to listen
+   (default the same; the tests use 127.0.0.1). ports {app, firestore, auth}; targets {firestore, auth}: the emulators. */
+export async function startPhoneGateway({ address, bind = address, ports, targets, token, fam = null, siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, startOverrides = null, maxDevices = 6, onLetIn = () => {} }) {
+  if (!token || token.length < 16) throw new Error("the phone gateway needs a token");
+  const allowed = new Set();
+  const allow = (sock) => allowed.has(ipOf(sock));
+  const letIn = (ip) => {
+    if (allowed.has(ip)) return true;
+    if (allowed.size >= maxDevices) return false;
+    allowed.add(ip); onLetIn(ip); return true;
+  };
+  const tokenOk = (t) => typeof t === "string" && t.length === token.length && timingSafeEqual(Buffer.from(t), Buffer.from(token));
+  const cookieOf = (req) => {
+    for (const part of String(req.headers.cookie || "").split(";")) {
+      const i = part.indexOf("=");
+      if (i > 0 && part.slice(0, i).trim() === PHONE_COOKIE) { try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return null; } }
+    }
+    return null;
+  };
+  const cfg = siteFirebaseConfig(siteDir);
+  const firebase = { ...cfg, emulator: { ...(cfg.emulator || {}), firestore: ports.firestore, auth: ports.auth } };
+  const hostHeader = `${address}:${ports.app}`.toLowerCase();
+  const inner = createDemoServer({ siteDir, familyFile, startFile, firebaseDir, firestorePort: ports.firestore, authPort: ports.auth, startOverrides: { ...(startOverrides || {}), firebase }, hosts: [hostHeader], rewrite: phoneRewriter(address) });
+  const handle = inner.listeners("request")[0];
+  const reply = (res, status, body, headers = {}) => {
+    res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Length": Buffer.byteLength(body), ...headers });
+    res.end(body);
+  };
+  const scan = (h) => phonePage("Receipts demo", `<h1>${h}</h1><p>Scan the QR code that <b>npm run demo -- --phone</b> printed in the terminal on the Mac, with this phone's camera. The phone has to be on the same Wi-Fi as the Mac.</p>`);
+  const app = createServer((req, res) => {
+    // only the literal address: a page on some other host name that resolves here (DNS rebinding) gets nothing
+    if (String(req.headers.host || "").toLowerCase() !== hostHeader) return reply(res, 421, "Wrong address\n", { "Content-Type": "text/plain; charset=utf-8" });
+    let url;
+    try { url = new URL(req.url || "/", "http://phone"); } catch { return reply(res, 400, "Bad address\n", { "Content-Type": "text/plain; charset=utf-8" }); }
+    const ip = ipOf(req.socket), t = url.searchParams.get("t");
+    if (t !== null) {
+      if (!tokenOk(t)) return reply(res, 401, scan("That link is out of date"));
+      if (!letIn(ip)) return reply(res, 403, scan("Too many phones already"));
+      return reply(res, 302, "", { Location: "/__phone", "Set-Cookie": `${PHONE_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800` });
+    }
+    if (!allowed.has(ip) && !(tokenOk(cookieOf(req)) && letIn(ip))) return reply(res, 401, scan("Open the demo from the QR code"));
+    if (url.pathname === "/__phone" || url.pathname === "/__phone/") {
+      if (req.method !== "GET" && req.method !== "HEAD") return reply(res, 405, "Method not allowed\n", { "Content-Type": "text/plain; charset=utf-8", Allow: "GET, HEAD" });
+      return reply(res, 200, phoneChooser(fam || readFamily(familyFile)));
+    }
+    if (url.pathname.startsWith("/__") && url.pathname !== "/__start" && url.pathname !== "/__start/" && url.pathname !== "/__health") return reply(res, 404, "Not found\n", { "Content-Type": "text/plain; charset=utf-8" });
+    handle(req, res);
+  });
+  const firestore = createTcpProxy(targets.firestore, HOST, allow);
+  const auth = createTcpProxy(targets.auth, HOST, allow);
+  const servers = [];
+  try {
+    for (const [s, port, what] of [[app, ports.app, "the phone's app"], [firestore, ports.firestore, "the phone's Firestore"], [auth, ports.auth, "the phone's Auth"]]) {
+      await new Promise((resolve, reject) => {
+        s.once("error", (e) => reject(e.code === "EADDRINUSE" ? new DemoError(`Port ${port} (${what}) is already in use.`) : e.code === "EADDRNOTAVAIL" ? new DemoError(`This Mac has no address ${bind} (${what}); check the Wi-Fi, or name one with --phone-ip.`) : e));
+        s.listen(port, bind, () => { s.on("error", (e) => say(red(`Server error (${what}): ${e.message}`))); resolve(); });
+      });
+      servers.push(s);
+    }
+  } catch (e) {
+    for (const s of servers) { try { s.close(); } catch {} }
+    throw e;
+  }
+  return {
+    servers, allowed, address,
+    url: `http://${address}:${ports.app}/?t=${token}`,
+    close: () => Promise.all(servers.map((s) => new Promise((r) => { s.close(() => r()); if (s.closeAllConnections) s.closeAllConnections(); setTimeout(r, 1000); }))),
+  };
+}
+/* The token stays the same from run to run (demo/.logs/phone.json, readable by you only), so one QR code keeps working. */
+function phoneToken() {
+  const f = path.join(PATHS.logs, "phone.json");
+  try { const j = JSON.parse(readFileSync(f, "utf8")); if (typeof j.token === "string" && /^[A-Za-z0-9_-]{20,}$/.test(j.token)) return j.token; } catch {}
+  const token = randomBytes(18).toString("base64url");
+  mkdirSync(PATHS.logs, { recursive: true });
+  writeFileSync(f, JSON.stringify({ token }) + "\n", { mode: 0o600 });
+  return token;
+}
+let phone = null; // { url, address, qr } once the gateway is up
+async function phoneAddress(o) {
+  if (o.phoneIp) return o.phoneIp;
+  const { lanAddresses } = await import("./intake.mjs");
+  const a = lanAddresses()[0];
+  if (!a) fail("--phone: this Mac isn't on a network right now (no Wi-Fi address). Join the Wi-Fi your phone is on, or leave out --phone.");
+  return a;
+}
+async function servePhone(o, fam, address, { startOverrides = null } = {}) {
+  const problems = phoneRewriteProblems(safeRead(path.join(PATHS.site, "app.js")));
+  if (problems.length) fail(`--phone: the app changed where it connects to the emulators (${problems.join("; ")}). Update PHONE_APP_SWAPS in scripts/demo/run.mjs.`);
+  const { qrTerminal, qrSvg } = await import("./intake.mjs");
+  const gw = await startPhoneGateway({
+    address, ports: { app: PORTS.mobile, firestore: PORTS.mobileFirestore, auth: PORTS.mobileAuth },
+    targets: { firestore: EMU_PORTS.firestore, auth: EMU_PORTS.auth }, token: phoneToken(), fam, startOverrides,
+    onLetIn: (ip) => { if (phase === "running") say(dim(`phone: ${ip} opened the phone link and is let in`)); },
+  });
+  stageServers.push(...gw.servers); // closed with the stage (shutdown)
+  try { writeFileSync(path.join(PATHS.logs, "phone-qr.svg"), qrSvg(gw.url)); } catch {}
+  phone = { url: gw.url, address, qr: (() => { try { return qrTerminal(gw.url); } catch { return null; } })() };
+  ok(`Phone gateway on ${address}:${PORTS.mobile} (Firestore ${PORTS.mobileFirestore}, Auth ${PORTS.mobileAuth}), only for a phone that opens the link`);
+  return phone;
 }
 
 /* ------------------------------------------------------------------ 7c. Day 1, the family bot, the photo page, reset routes
@@ -1157,6 +1310,11 @@ function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = fa
     if (day1 === null && !reset) say(yellow("             (the Day-1 account wasn't cleared; see the Day 1 line above)"));
   }
   say(`  Sign in    ${cyan(startUrl(o.port, owner.key))}` + dim(`  ${emailOf(fam, owner)}; ?as=<member> for anyone else`));
+  if (phone && stage) {
+    say(`  Your phone ${cyan(phone.url)}`);
+    say(dim(`             same Wi-Fi as this Mac: scan the QR code below with the camera, then pick who you are (${owner.name} is you).`));
+    say(dim(`             If macOS asks whether "node" may accept incoming network connections, click Allow. After a reset, scan again.`));
+  }
   if (photos) say(`  Photos     ${cyan(`http://${HOST}:${PORTS.upload}/`)}` + dim("  upload page; \"Use in the running demo\" reseeds (wipes a rehearsal)"));
   if (opened.length) say(`  Windows    ${opened.join(", ")} (Chrome app window${opened.length > 1 ? "s" : ""}, own profile under ~/.receipts-demo)`);
   if (livePhoto) say(`  Live photo ${home(livePhoto)}` + (livePhotoIsStandIn ? yellow("  STAND-IN picture (no demo/gullick/live/workout.jpg yet)") : dim("  (the Workout you post on stage)")));
@@ -1182,6 +1340,7 @@ function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = fa
   else if (reset) say(dim("  Close the old demo window (Cmd-W); the fresh one is signed in with clean state."));
   else say(bold("  Ctrl-C stops everything") + " (stage, phones, photo page, family bot, emulators, caffeinate).");
   say(green(line));
+  if (phone && stage && phone.qr && !reset) say("\n  " + bold("Your phone: scan this") + dim(`  (also saved as ${rel(path.join(PATHS.logs, "phone-qr.svg"))})`) + "\n" + phone.qr.split("\n").map((l) => "  " + l).join("\n") + "\n");
 }
 
 /* ------------------------------------------------------------------ the three modes */
@@ -1189,7 +1348,8 @@ async function fullRun(o, fam) {
   installStopHandlers();
   say(bold(`Receipts live demo: ${fam.party.name}`) + dim(`  (sdk ${o.sdk}, port ${o.port}${PORTS.set ? `, port set ${PORTS.set}: firestore ${PORTS.firestore}, auth ${PORTS.auth}, files in ${rel(PATHS.site)} and ${rel(PATHS.logs)}` : ""})`));
   step("Preflight");
-  await preflight(o, { emulators: true, ports: [EMU_PORTS.firestore, EMU_PORTS.auth, ...OTHER_EMU_PORTS, o.port, ...stagePorts(o)] });
+  const phoneAt = o.phone ? await phoneAddress(o) : null; // 7d
+  await preflight(o, { emulators: true, ports: [EMU_PORTS.firestore, EMU_PORTS.auth, ...OTHER_EMU_PORTS, o.port, ...stagePorts(o), ...(o.phone ? [PORTS.mobile, PORTS.mobileFirestore, PORTS.mobileAuth] : [])] });
   const uploadFree = await uploadPortFree();
   step("Photos");
   await makePhotos();
@@ -1215,6 +1375,7 @@ async function fullRun(o, fam) {
   writeControlFile(o);
   await serve(o, { control: controlRoutes(o), startOverrides });
   await serveStage(o, { startOverrides }); // 7b: the phone servers and the stage
+  if (o.phone) await servePhone(o, fam, phoneAt, { startOverrides }); // 7d: your own phone over Wi-Fi
   const photos = await servePhotoPage(uploadFree);
   step("Live family");
   liveBot.enabled = o.live;

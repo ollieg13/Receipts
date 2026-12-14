@@ -118,6 +118,20 @@ This seeds for next Monday 09:30 and runs the app's own clock from there (the Fi
 - **A second copy next to a running demo:** `npm run demo -- --ports 2 --rehearse`. It uses ports 22055… and its own `demo/.site-2` and `demo/.logs/set-2`.
 - **The show's automated tests:** `npm run test:demo-show`. It runs the intake, stage, show, live-bot, Day-1 and reset tests under their own emulators on port set 8, in about 5-6 minutes (`-- --full` adds a real run of the whole demo and takes about 8). `DEMO_PORT_SET=9 npm run test:demo-show` uses set 9. It never touches a running demo on set 0, so it is safe to run during a rehearsal. It is not part of `npm test`.
 
+## On your own phone
+
+```bash
+npm run demo:rehearse -- --phone
+```
+
+(or `npm run demo -- --phone`). The phone has to be on the same Wi-Fi as the Mac. Under READY the terminal prints a link and a QR code (also saved as `demo/.logs/phone-qr.svg`). Scan it with the iPhone camera, then pick who you are: Ollie (you), anyone else in the family, or someone new who joins with the invite link. The phone is the real app on the same emulators as the stage, so a post from the phone appears on the stage right away and the family bot reacts to it. The phone's camera works for photos.
+
+- **Who gets in.** Only a device that opened that link (it carries a secret token). Every other device on the network is turned away. The token stays the same between runs, so the same QR code keeps working. Ports (set 0): 5080 for the app, 5081 for Firestore, 5082 for Auth, all on the Mac's Wi-Fi address.
+- **The first time,** macOS asks whether "node" may accept incoming network connections. Click Allow, or the phone can't connect.
+- **After `npm run demo:reset`,** scan the code again.
+- **Invite shows the code** instead of a share sheet, because a phone browser only shares from https pages.
+- **Home network only.** School and café Wi-Fi often block devices from reaching each other. An iPhone hotspot works: join the Mac to it.
+
 ## Other options
 
 - `--classic` opens the old single phone-sized window signed in as Ollie instead of the stage.

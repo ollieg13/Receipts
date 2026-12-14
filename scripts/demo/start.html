@@ -9,7 +9,8 @@
   the app keeps in this browser for it (localStorage, sessionStorage, the Firebase IndexedDB databases, any service
   worker and its cache), then opens the app signed out, exactly like a phone that has never seen Receipts. Keys that
   start with "demo:" are kept (they belong to the demo tooling, not the app). /__start?fresh=1&as=<member> wipes first,
-  then signs in as above.
+  then signs in as above. /__start?fresh=1&next=/?join=<code>&from=<name> opens that invite link instead of the app
+  (run.mjs --phone: "Join with the invite link").
   The server replaces the placeholder in the JSON block below. Not part of the app and never deployed; no CSP applies
   here (the app's CSP is a <meta> tag in index.html only), so the inline script is fine.
 -->
@@ -153,7 +154,9 @@
       status("Starting fresh…");
       var dropped = await wipeOrigin();
       window.__demoFresh = { dropped: dropped, at: Date.now() }; // for the stage and the tests
-      if (!params.get("as")) { status("Fresh browser. Opening Receipts…"); location.replace("/"); return; }
+      // next: only an invite link of this origin (the --phone chooser's "Join with the invite link")
+      var next = params.get("next") || "";
+      if (!params.get("as")) { status("Fresh browser. Opening Receipts…"); location.replace(/^\/\?join=[A-Za-z0-9]{3,12}(&from=[^&#<>"]{0,60})?$/.test(next) ? next : "/"); return; }
     }
 
     var key = (params.get("as") || demo.defaultMember || "").trim().toLowerCase();

@@ -15,6 +15,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const BASE = {
   firestore: 8088, auth: 9099, hub: 4400, logging: 4500, websocket: 9150, // emulators (firebase.json has firestore + auth)
   app: 5055, phones: [5056, 5057, 5058], stage: 5059, upload: 5070, //       demo servers
+  mobile: 5080, mobileFirestore: 5081, mobileAuth: 5082, // --phone: your own phone over Wi-Fi (run.mjs 7d), off otherwise
 };
 
 export function portSetIndex(v = process.env.DEMO_PORT_SET) {

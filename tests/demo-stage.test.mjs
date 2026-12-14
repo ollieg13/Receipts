@@ -36,7 +36,7 @@ function throws(fn, re, msg) {
 const note = (s) => console.log("       " + s);
 const readJson = (f) => JSON.parse(readFileSync(f, "utf8"));
 const family = readJson(STAGE_FILES.family), stageJson = readJson(STAGE_FILES.stage), day1 = readJson(STAGE_FILES.day1);
-const SET0 = new Set([...portSet(0).emulatorPorts, portSet(0).app, ...portSet(0).phones, ...portSet(0).phones.map((p) => p + 10), portSet(0).stage, portSet(0).upload]);
+const SET0 = new Set([...portSet(0).emulatorPorts, portSet(0).app, ...portSet(0).phones, ...portSet(0).phones.map((p) => p + 10), portSet(0).stage, portSet(0).upload, portSet(0).mobile, portSet(0).mobileFirestore, portSet(0).mobileAuth]);
 
 const TMP = mkdtempSync(path.join(ROOT, "demo", ".logs", "stage-test-"));
 const cleanup = () => rmSync(TMP, { recursive: true, force: true });
@@ -70,7 +70,7 @@ const close = (s) => new Promise((r) => { s.close(() => r()); if (s.closeAllConn
 console.log(`\nport sets (this run: set ${K})`);
 await check("every set is the same layout moved by 20000 + 1000k; no set reuses a set-0 port; each has its own folders", () => {
   for (let k = 1; k <= 9; k++) {
-    const p = portSet(k), all = [...p.emulatorPorts, p.app, ...p.phones, ...p.phones.map((x) => x + 10), p.stage, p.upload];
+    const p = portSet(k), all = [...p.emulatorPorts, p.app, ...p.phones, ...p.phones.map((x) => x + 10), p.stage, p.upload, p.mobile, p.mobileFirestore, p.mobileAuth];
     eq(new Set(all).size, all.length, `set ${k} ports are distinct`);
     for (const x of all) { assert(!SET0.has(x), `set ${k} uses set-0 port ${x}`); assert(x >= 20000 + 1000 * k && x < 21000 + 1000 * k, `set ${k} port ${x} out of its range`); }
     eq(setPaths(k).site, path.join(ROOT, "demo", ".site-" + k)); eq(setPaths(k).logs, path.join(ROOT, "demo", ".logs", "set-" + k));
@@ -89,7 +89,7 @@ await check("no port of any set (0-9) is one browsers refuse to open (the Fetch 
   try { const { createRequire } = await import("node:module"); bad = createRequire(import.meta.url)("undici/lib/web/fetch/constants.js").badPortsSet; } catch {}
   if (!bad || !bad.has || !bad.has("5060")) bad = new Set(["1", "7", "9", "11", "13", "15", "17", "19", "20", "21", "22", "23", "25", "37", "42", "43", "53", "69", "77", "79", "87", "95", "101", "102", "103", "104", "109", "110", "111", "113", "115", "117", "119", "123", "135", "137", "139", "143", "161", "179", "389", "427", "465", "512", "513", "514", "515", "526", "530", "531", "532", "540", "548", "554", "556", "563", "587", "601", "636", "989", "990", "993", "995", "1719", "1720", "1723", "2049", "3659", "4045", "4190", "5060", "5061", "6000", "6566", "6665", "6666", "6667", "6668", "6669", "6679", "6697", "10080"]);
   for (let k = 0; k <= 9; k++) {
-    const p = portSet(k), all = [...p.emulatorPorts, p.app, ...p.phones, ...p.phones.map((x) => x + 10), p.stage, p.upload];
+    const p = portSet(k), all = [...p.emulatorPorts, p.app, ...p.phones, ...p.phones.map((x) => x + 10), p.stage, p.upload, p.mobile, p.mobileFirestore, p.mobileAuth];
     for (const x of all) assert(!bad.has(String(x)), `set ${k}: port ${x} is on the browsers' bad-port list`);
   }
   eq(portSet(0).stage, 5059, "the stage of set 0");

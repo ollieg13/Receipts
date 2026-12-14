@@ -3,6 +3,7 @@
 //
 //   tests/demo-intake.test.mjs   the photo upload page (no emulators)
 //   tests/demo-stage.test.mjs    the stage server, run.mjs's options and helpers, photos.py --slots / --list (no emulators)
+//   tests/demo-phone.test.mjs    run.mjs --phone: the gateway to your own phone (who gets in, what it rewrites; no emulators)
 //   tests/demo.test.mjs          the five-weeks-later beats on the real page script, rules enforced
 //   tests/demo-live.test.mjs     the live family bot answering the presenter (and Day 1)
 //   tests/demo-day1.test.mjs     Day 1: sign-up, party, invite, Mom joins, prepareDay1 / day1Status, start.html
@@ -14,7 +15,7 @@
 // The last three run inside `firebase emulators:exec --only auth,firestore` started with a generated firebase.json for
 // the port set (scripts/demo/ports.mjs emulatorConfig), from demo/.logs/set-<k>/ so the emulator logs land there.
 // Port set: DEMO_PORT_SET, default 8 (never 0: those tests wipe the emulators, and set 0 is the real demo's).
-//   options: --only intake,stage,show,live,day1,reset   run some of them;  --full  also tests/demo-full.test.mjs
+//   options: --only intake,stage,phone,show,live,day1,reset   run some of them;  --full  also tests/demo-full.test.mjs
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import net from "node:net";
@@ -25,6 +26,7 @@ import { ROOT, portSet, portSetIndex, setPaths, emulatorConfig } from "./ports.m
 const TESTS = {
   intake: { file: "tests/demo-intake.test.mjs", emulators: false },
   stage: { file: "tests/demo-stage.test.mjs", emulators: false },
+  phone: { file: "tests/demo-phone.test.mjs", emulators: false },
   show: { file: "tests/demo.test.mjs", emulators: true },
   live: { file: "tests/demo-live.test.mjs", emulators: true },
   day1: { file: "tests/demo-day1.test.mjs", emulators: true },
@@ -69,7 +71,7 @@ async function main(argv) {
     else if (argv[i].startsWith("--only=")) only = argv[i].slice(7).split(",").map((s) => s.trim()).filter(Boolean);
     else if (argv[i] === "--inner") innerMode = true;
     else if (argv[i] === "--full") only = [...only.filter((n) => n !== "full"), "full"];
-    else if (argv[i] === "-h" || argv[i] === "--help") { console.log("node scripts/demo/test-show.mjs [--only intake,stage,show,live,day1,reset,full] [--full]   (DEMO_PORT_SET, default 8)"); return 0; }
+    else if (argv[i] === "-h" || argv[i] === "--help") { console.log("node scripts/demo/test-show.mjs [--only intake,stage,phone,show,live,day1,reset,full] [--full]   (DEMO_PORT_SET, default 8)"); return 0; }
     else { console.error(`Unknown option ${argv[i]}`); return 2; }
   }
   const bad = only.filter((n) => !TESTS[n]);
