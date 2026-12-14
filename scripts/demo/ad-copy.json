@@ -1,0 +1,195 @@
+{
+  "_": "The ad's voiceover and on-screen taglines, one entry per step of the stage show (scripts/demo/stage-player.js). npm run demo:ad renders the voice (macOS say) and the music into demo/.ad/; the stage plays them (scripts/demo/stage-ad.js). vo: what the voice says when the step starts ('...' = a short pause). cue (the post step): said at the Post tap. extra: more lines, at seconds after the step starts or at \\\"tap:<label start>\\\" (when the player taps it). supers: big taglines, at = seconds after the step starts (or \"cue\"), *word* = accent colour. Keep stage-player.js's SAY lines the same words, since the show's timing follows them.",
+  "voice": {
+    "name": "Samantha",
+    "rate": 182
+  },
+  "steps": {
+    "title": {
+      "delay": 1.2,
+      "vo": "Every family makes plans. Work out more. Read more. Help around the house. And by Wednesday... they're gone. ... Meet Receipts: the weekly game for families and friend groups. Do the thing, post a photo as proof, and score points. Finish last... and you do the penalty everyone votes on.",
+      "supers": [
+        {
+          "at": 1.5,
+          "text": "Plans fade by *Wednesday.*",
+          "hold": 6.5
+        },
+        {
+          "at": 11,
+          "text": "Do it. *Prove it.* Score it.",
+          "hold": 7
+        }
+      ]
+    },
+    "signup": {
+      "vo": "It starts with a brand-new phone. An email, a password... and you're in.",
+      "supers": [
+        {
+          "at": 0.6,
+          "text": "Sign up in *seconds.*",
+          "hold": 6
+        }
+      ]
+    },
+    "create": {
+      "vo": "Start a party for your crew. Name it, describe it in one sentence, and Receipts suggests the tasks, each one worth points. Workouts, reading, chores... you choose.",
+      "supers": [
+        {
+          "at": 6,
+          "text": "Tasks worth *points.*",
+          "hold": 8
+        }
+      ]
+    },
+    "invite": {
+      "vo": "Then share one link. That's the whole invite.",
+      "supers": [
+        {
+          "at": 0.6,
+          "text": "One link. *Whole family.*",
+          "hold": 6
+        }
+      ]
+    },
+    "join": {
+      "vo": "Mom taps it... and she's in.",
+      "supers": []
+    },
+    "family": {
+      "vo": "Soon the whole family's playing. Thirteen players. One scoreboard. And of course... Grandma posts first.",
+      "supers": [
+        {
+          "at": 0.8,
+          "text": "13 players. *1 scoreboard.*",
+          "hold": 6.5
+        }
+      ]
+    },
+    "home": {
+      "vo": "Five weeks later. Monday morning. Ollie's in third place, five points behind his cousin Matthew.",
+      "supers": [
+        {
+          "at": 1,
+          "text": "Monday morning: *3rd place.*",
+          "hold": 7
+        }
+      ]
+    },
+    "post": {
+      "vo": "So Ollie does his workout. Tap plus. Pick the task. Add the photo.",
+      "cue": "Post. Plus fifteen points... and he's in first.",
+      "supers": [
+        {
+          "at": "cue",
+          "text": "+15. *First place.*",
+          "hold": 5.5,
+          "sfx": "ding"
+        }
+      ]
+    },
+    "reacts": {
+      "vo": "And everyone sees it, instantly. Grandma loves it. Mom's on fire. And Matthew? Not thrilled. ... When the whole family's watching... you actually do the thing.",
+      "supers": [
+        {
+          "at": 0.8,
+          "text": "Everyone *sees it.*",
+          "hold": 7
+        },
+        {
+          "at": 13,
+          "text": "So you *actually do it.*",
+          "hold": 7
+        }
+      ]
+    },
+    "void": {
+      "vo": "Now... Matthew.",
+      "supers": [
+        {
+          "at": "tap:Void",
+          "text": "Fake post? *Void.* −15",
+          "hold": 7,
+          "sfx": "thud"
+        },
+        {
+          "at": 13.5,
+          "text": "Nice try, *Matthew.*",
+          "hold": 7
+        }
+      ],
+      "extra": [
+        {
+          "at": "tap:Void",
+          "vo": "Void! Matthew claimed he ran twenty-six miles before breakfast... but the photo is a couch. Minus fifteen points: he drops from twenty-one to six. ... Nice try, Matthew."
+        }
+      ]
+    },
+    "vote": {
+      "vo": "Joe's in last place... so Joe does a penalty.",
+      "supers": [
+        {
+          "at": 0.8,
+          "text": "Last place? *Penalty.*",
+          "hold": 4
+        },
+        {
+          "at": "tap:Submit ballot",
+          "text": "The family *decides.*",
+          "hold": 9,
+          "sfx": "gavel"
+        },
+        {
+          "at": 17,
+          "text": "Voted in *secret.*",
+          "hold": 7
+        }
+      ],
+      "extra": [
+        {
+          "at": "tap:Submit ballot",
+          "vo": "Ollie casts the final ballot... and the verdict is in. Joe rakes the leaves at Grandma's. And yes... he'll need receipts."
+        },
+        {
+          "at": 17,
+          "vo": "Every week, the family suggests the penalty... and everyone votes in secret."
+        }
+      ]
+    },
+    "standings": {
+      "vo": "Every Monday, the standings reset. Win weeks. Build streaks. Earn badges. And keep every photo. ... Last place this week... could be first place next week.",
+      "supers": [
+        {
+          "at": 1,
+          "text": "Weeks won. *Streaks.* Badges.",
+          "hold": 9
+        },
+        {
+          "at": 13,
+          "text": "New week. *New chance.*",
+          "hold": 8
+        }
+      ]
+    },
+    "next": {
+      "vo": "Coming soon: the iPhone app, with push notifications. Invites by QR code. Sign in with Apple. Home-screen widgets with your rank. And a family jury for suspicious posts.",
+      "supers": [
+        {
+          "at": 0.8,
+          "text": "Coming *soon.*",
+          "hold": 6
+        },
+        {
+          "at": 26.3,
+          "text": "Do the thing. *Post the proof.*",
+          "hold": 12
+        }
+      ],
+      "extra": [
+        {
+          "at": 26.3,
+          "vo": "Receipts. ... Do the thing. ... Post the proof."
+        }
+      ]
+    }
+  }
+}

@@ -46,6 +46,8 @@
 //   GET  /__stage/player.js    scripts/demo/stage-player.js  (these three: read on every request, no-store, 404 until the
 //   GET  /__stage/fx.js        scripts/demo/stage-fx.js       file exists)
 //   GET  /__stage/fx.css       scripts/demo/stage-fx.css
+//   GET  /__stage/ad.js        scripts/demo/stage-ad.js (the ad layer: music, voiceover, taglines; read on every request)
+//   GET  /__stage/ad/<file>    demo/.ad/<file>: ad.json and the .m4a audio npm run demo:ad rendered; 404 until then
 //   POST /__stage/reload  bumps the generation (run.mjs --reset calls it): every phone on the stage restarts
 //   POST /__stage/beat    the page says which beat is showing ({scene, beat}); handed to onBeat() if one was given
 //   POST /__stage/day1-reset  Shift+R in a scene with the Day-1 phone: onDay1Reset() frees the Day-1 email (run.mjs)
@@ -85,13 +87,17 @@ export const STAGE_FILES = {
   player: path.join(HERE, "stage-player.js"),
   fx: path.join(HERE, "stage-fx.js"),
   fxCss: path.join(HERE, "stage-fx.css"),
+  ad: path.join(HERE, "stage-ad.js"),           // the ad layer: music, voiceover, taglines (npm run demo:ad renders its audio)
+  adDir: path.join(ROOT, "demo", ".ad"),        // what npm run demo:ad wrote: ad.json and the .m4a files
 };
 /* GET /__stage/<name> -> [file key, Content-Type] */
 const STATIC = {
   "/__stage/player.js": ["player", "text/javascript; charset=utf-8"],
   "/__stage/fx.js": ["fx", "text/javascript; charset=utf-8"],
   "/__stage/fx.css": ["fxCss", "text/css; charset=utf-8"],
+  "/__stage/ad.js": ["ad", "text/javascript; charset=utf-8"],
 };
+const AD_TYPES = { ".m4a": "audio/mp4", ".json": "application/json; charset=utf-8" };
 const PHOTO_TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".heic": "image/heic", ".heif": "image/heif" };
 const PHOTO_MAX = 30 * 1024 * 1024;
 export const EVENT_KINDS = ["join", "post", "react", "comment", "void", "vote", "party", "other"];
@@ -398,6 +404,14 @@ export function createStageServer({
         const [key, type] = STATIC[p];
         let body;
         try { body = readFileSync(fileOf(key)); } catch { return notFound(req, res); }
+        return send(req, res, 200, type, body);
+      }
+      if (p.startsWith("/__stage/ad/")) { // the ad's audio and ad.json (demo/.ad, npm run demo:ad); 404 until rendered
+        const name = p.slice("/__stage/ad/".length);
+        const type = /^[a-z0-9-]+\.(m4a|json)$/.test(name) ? AD_TYPES[path.extname(name)] : null;
+        if (!type) return notFound(req, res);
+        let body;
+        try { body = readFileSync(path.join(fileOf("adDir"), name)); } catch { return notFound(req, res); }
         return send(req, res, 200, type, body);
       }
       if (p === "/__stage/qr.svg") {

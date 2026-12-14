@@ -1695,7 +1695,7 @@ async function openStage() {
   const q = quietChromeProfile(profile);
   if (q.startsWith("failed")) warn(`Couldn't turn off Chrome's password prompts for the stage profile (${q}). Turn off "Offer to save passwords" in that window's settings.`);
   const r = spawnSync("open", ["-na", "Google Chrome", "--args", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
-    "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", `--app=${stageUrl()}`, "--window-position=0,0", "--window-size=1920,1080", "--start-maximized"], { stdio: "ignore" });
+    "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--autoplay-policy=no-user-gesture-required", `--app=${stageUrl()}`, "--window-position=0,0", "--window-size=1920,1080", "--start-maximized"], { stdio: "ignore" });
   if (r.status !== 0) { warn(`Couldn't open Chrome for the stage. Open ${stageUrl()} yourself.`); return false; }
   ok(`Chrome window for the stage (profile ${home(profile)}${q === "set" ? "; password and autofill prompts off" : ""}); press F on it for fullscreen, ? for the keys`);
   return true;

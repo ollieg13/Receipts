@@ -503,9 +503,9 @@ try {
       assert(sc && sc.beats.includes(s.beat), `step ${s.id}: ${s.scene}/${s.beat} is on the stage`);
       assert(s.say && s.say.length > 10, `step ${s.id} has its words`);
     }
-    assert(r.script[0].say.startsWith("This is Receipts, a weekly game") && r.script[12].say.endsWith("Thank you."), "the first and last words");
-    // the post waits for its moment: "I worked out this morning." fills the wait, the rest comes with the tap on Post
-    eq(r.script.filter((s) => "cue" in s).map((s) => [s.id, s.say.split(/\s+/).slice(0, s.cue).join(" "), s.say.split(/\s+/)[s.cue]]), [["post", "I worked out this morning.", "Photo,"]], "the post's cue");
+    assert(r.script[0].say.startsWith("Every family makes plans.") && r.script[12].say.endsWith("Post the proof."), "the first and last words (the ad's voiceover, scripts/demo/ad-copy.json)");
+    // the post waits for its moment: "So Ollie does his workout..." fills the wait, "Post. Plus fifteen..." comes with the tap on Post
+    eq(r.script.filter((s) => "cue" in s).map((s) => [s.id, s.say.split(/\s+/).slice(0, s.cue).join(" "), s.say.split(/\s+/)[s.cue]]), [["post", "So Ollie does his workout. Tap plus. Pick the task. Add the photo.", "Post."]], "the post's cue");
     const src = readFileSync(path.join(ROOT, "scripts", "demo", "stage-player.js"), "utf8");
     assert(/tap\("ollie", "Post", act\("confirm-log"\), \{.*cue: true \}\)/.test(src), "the Post tap carries the cue");
     assert(/id: "reacts"[^\n]*\n\s*\{ do: "reveal", member: "ollie", phones: \["ollie", "mom", "grandma"\][^\n]*optional: true/.test(src), "the reactions beat first scrolls the phones to Ollie's post (optional)");

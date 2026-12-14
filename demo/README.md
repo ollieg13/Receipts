@@ -58,6 +58,7 @@ Effects play in both modes, because they follow what really happens in the app (
 | T | restart the timer |
 | ? | the keys and the server status |
 | P | play the show by itself: once in the lobby, twice (within 3 s) anywhere else; while it plays, P pauses and resumes; when the autoplay is stuck, P (or →) carries on |
+| M | the ad's music and voice off/on (remembered; the taglines stay) |
 | Esc | close help, zoom back, then stop the autoplay, then hide the lobby |
 | L | the lobby on and off |
 | S | the autoplay's subtitles on and off |
@@ -100,6 +101,22 @@ In a phone scene, letters, digits and Space act after half a second, and typing 
 4. **Coming next.** Talk.
 
 The timings from the integration runs are in `demo/.logs/v2/integrate.md`.
+
+## The ad: music, voiceover, taglines
+
+When the show plays by itself (▶ Play) it plays like a video ad: an AI voiceover (the Mac's Samantha voice), a music
+bed that ducks under the voice and switches to an outro at "Coming next" (it ends on a hit as the show ends), big
+taglines across the bottom, and sound effects (a whoosh between scenes, a ding at +15, a thud at the void, a gavel at
+the verdict). The presenter's script for it is `demo/SCRIPT.md`.
+
+- The words and taglines: `scripts/demo/ad-copy.json`. The stage player's `SAY` lines (scripts/demo/stage-player.js)
+  hold the same words, because the show's timing follows them.
+- `npm run demo:ad` renders the audio into `demo/.ad/` (gitignored): the voice with `say`, the music synthesised note
+  by note (no samples, no downloads). About 1.5 min. `--only voice` re-renders just the voice after a copy change.
+- `scripts/demo/stage-ad.js` plays it, following the player's events: P pauses it too, Esc / ↺ Restart / a new Play
+  stop it, and a fast run (`demo:autoplay --fast`) stays silent. Without `demo/.ad/` the show plays silently.
+- The browser plays sound only after a click on the page, so start it with the mouse (▶ Play). The stage window
+  `npm run demo` opens also allows it without a click.
 
 ## Photos and the upload page
 

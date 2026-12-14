@@ -36,6 +36,7 @@
     "demo:rehearse": "node scripts/demo/run.mjs --rehearse",
     "demo:photos-page": "node scripts/demo/intake.mjs",
     "demo:autoplay": "node scripts/demo/autoplay.mjs",
+    "demo:ad": "node scripts/demo/ad-render.mjs",
     "demo:live": "node scripts/demo/live.mjs",
     "demo:day1-reset": "node scripts/demo/day1.mjs --reset",
     "test:demo-show": "node scripts/demo/test-show.mjs"

@@ -79,20 +79,21 @@
     description: "Family workouts, runs and walks", firstPost: "First one in! Morning walk 🌤️",
     fakePostId: "w0_matthew_fake", liveTask: "t_workout", note: "Morning workout 💪", penalty: "Rake the leaves",
   };
+  /* what the ad's voiceover says (scripts/demo/ad-copy.json, npm run demo:ad): the show's timing follows these words */
   const SAY = {
-    title: "This is Receipts, a weekly game for the things you keep meaning to do: work out, read, help around the house. When you do something, you post a photo as proof and get points. Everyone sees the standings, they reset every Monday, and whoever finishes last does a penalty the group votes on. It's for families and friend groups who want to keep each other honest. Plans fade by Wednesday; a scoreboard and an audience keep them going.",
-    signup: "This is a brand-new phone.",
-    create: "I start a party, name it, and describe the group. It suggests tasks with points. The AI version runs on the hosted site; offline like this it uses the built-in list.",
-    invite: "One link brings everyone in.",
-    join: "Mom opens the link, and she's in.",
-    family: "Within minutes the whole family is in, and of course Grandma posts first.",
-    home: "Five weeks later. Three phones: my mom, me and my grandma. It's Monday morning, and I'm third, five points behind my cousin Matthew. Pinned at the top is last week's penalty: Nick had to wash Grandma's car, and that's his video proof.",
-    post: "I worked out this morning. Photo, post, plus 15: I'm first. Look at Mom's and Grandma's phones: they changed the moment I posted.",
-    reacts: "And the family reacts. Grandma's heart, Mom's fire, and Matthew isn't happy.",
-    void: "Matthew says he ran 26 miles before breakfast. The photo is a couch. As the party owner I can void it, and his 15 points are gone.",
-    vote: "Joe is in last place. Everyone suggested a penalty and voted privately, and mine is the last ballot. The family picked raking the leaves at Grandma's, and Joe has to post a video of it.",
-    standings: "Over time it keeps score: weeks won, streaks, badges and seasons.",
-    next: "Next: an iPhone app on the App Store with push notifications, joining by scanning a QR code, Sign in with Apple, home-screen widgets with your rank, AI suggestions on the hosted site, and letting the whole group vote to void a post. Thank you.",
+    title: "Every family makes plans. Work out more. Read more. Help around the house. And by Wednesday they're gone. Meet Receipts: the weekly game for families and friend groups. Do the thing, post a photo as proof, and score points. Finish last and you do the penalty everyone votes on.",
+    signup: "It starts with a brand-new phone. An email, a password and you're in.",
+    create: "Start a party for your crew. Name it, describe it in one sentence, and Receipts suggests the tasks, each one worth points. Workouts, reading, chores you choose.",
+    invite: "Then share one link. That's the whole invite.",
+    join: "Mom taps it and she's in.",
+    family: "Soon the whole family's playing. Thirteen players. One scoreboard. And of course Grandma posts first.",
+    home: "Five weeks later. Monday morning. Ollie's in third place, five points behind his cousin Matthew.",
+    post: "So Ollie does his workout. Tap plus. Pick the task. Add the photo. Post. Plus fifteen points and he's in first.",
+    reacts: "And everyone sees it, instantly. Grandma loves it. Mom's on fire. And Matthew? Not thrilled. When the whole family's watching you actually do the thing.",
+    void: "Now Matthew. Void! Matthew claimed he ran twenty-six miles before breakfast but the photo is a couch. Minus fifteen points: he drops from twenty-one to six. Nice try, Matthew.",
+    vote: "Joe's in last place so Joe does a penalty. Ollie casts the final ballot and the verdict is in. Joe rakes the leaves at Grandma's. And yes he'll need receipts. Every week, the family suggests the penalty and everyone votes in secret.",
+    standings: "Every Monday, the standings reset. Win weeks. Build streaks. Earn badges. And keep every photo. Last place this week could be first place next week.",
+    next: "Coming soon: the iPhone app, with push notifications. Invites by QR code. Sign in with Apple. Home-screen widgets with your rank. And a family jury for suspicious posts. Receipts. Do the thing. Post the proof.",
   };
 
   /* Conditions (what a phone shows): "selector" | {sel, text?, enabled?} | {any: [...]} | {all: [...]} | {not: c}.
@@ -155,7 +156,7 @@
         { do: "photo", phone: "ollie", target: act("pick-photo"), after: { sel: act("confirm-log"), enabled: true } },
         { do: "type", phone: "ollie", sel: "#log-note", text: o.note },
         tap("ollie", "Post", act("confirm-log"), { after: { not: act("confirm-log") }, afterMs: 10000, afterLabel: "the post", cue: true }),
-      ], cue: { word: wordAt(SAY.post, "Photo,") } }, // "I worked out this morning." fills the wait; the rest comes with the Post tap
+      ], cue: { word: wordAt(SAY.post, "Post.") } }, // "So Ollie does his workout..." fills the wait; "Post. Plus fifteen..." comes with the Post tap
       { id: "reacts", at: 126, scene: "later", beat: "post", label: "Reactions", say: SAY.reacts, acts: [
         { do: "reveal", member: "ollie", phones: ["ollie", "mom", "grandma"], ms: 6000, optional: true, label: "the phones scroll to Ollie's post" },
         { do: "wait", phone: "ollie", cond: ".badge-n", ms: 30000, optional: true, label: "waiting for the family's reactions (about 15 s)" },
@@ -715,6 +716,7 @@
     page: PAGE,
     get error() { return P.error; },
     get step() { return P.run ? P.run.index : -1; },
+    get fast() { return !!(P.run && P.run.fast); },
     get elapsedMs() { return P.run ? Math.round(elapsed(P.run)) : 0; },
     script, totalMs: END_S * 1000, defaults: Object.assign({}, DEFAULTS),
     setShow(steps) { P.show = Array.isArray(steps) ? steps : null; },
