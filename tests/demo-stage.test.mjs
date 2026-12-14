@@ -1,5 +1,6 @@
 // The stage show's plumbing, without emulators: scripts/demo/stage.mjs (stageConfig and the stage server's routes, the
-// reset generation), the helpers of scripts/demo/run.mjs (parseArgs and its flags, the port sets, the build post-processing,
+// reset generation; the lobby's audience link and QR code, the live event feed, fresh, Play and the player's report, the
+// live photo, the player/fx files, POST /__stage/reset), the helpers of scripts/demo/run.mjs (parseArgs and its flags, the port sets, the build post-processing,
 // the phone servers and their TCP pass-through, the rehearsal clock, the sign-in helper's data) and the contract of
 // scripts/demo/photos.py --slots / --list (what the photo upload page and the shooting list read).
 //
@@ -14,7 +15,7 @@ import vm from "node:vm";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, statSync, symlinkSync } from "node:fs";
 import { ROOT, portSet, portSetIndex, setPaths, emulatorConfig } from "../scripts/demo/ports.mjs";
-import { stageConfig, createStageServer, resolvePort, invitePath, freshSupported, STAGE_FILES, BRIDGE_SOURCE } from "../scripts/demo/stage.mjs";
+import { stageConfig, createStageServer, resolvePort, invitePath, freshSupported, STAGE_FILES, BRIDGE_SOURCE, createEventFeed, normalizeEvent, playerReport, keepReport, EVENT_KINDS, localHostName, STAGE_PAGE_VERSION } from "../scripts/demo/stage.mjs";
 
 const K = process.env.DEMO_PORT_SET ? portSetIndex() : 8;
 if (K === 0) { console.error("tests/demo-stage.test.mjs binds the stage's ports, so it never runs on port set 0 (the real demo). Use DEMO_PORT_SET=1..9."); process.exit(1); }
@@ -202,11 +203,12 @@ await check("GET /__stage.json: the config above plus stageOrigin, as JSON, neve
   const keys = Object.keys(r.json).sort();
   eq(keys, ["bridge", "comingNext", "device", "freshSupported", "invite", "party", "phones", "pollMs", "scenes", "stageOrigin", "statusBar", "title", "version"]);
 });
-await check("GET /__stage/state: generation, boot, day1, clockOffset, beat (the page polls it every second)", async () => {
+await check("GET /__stage/state: generation, boot, day1, clockOffset, beat, phone, events, fresh, play, player (the page polls it every second)", async () => {
   const r = await request(SP, "GET", "/__stage/state");
   eq(r.status, 200);
-  eq(Object.keys(r.json).sort(), ["beat", "boot", "clockOffset", "day1", "generation"]);
+  eq(Object.keys(r.json).sort(), ["beat", "boot", "clockOffset", "day1", "events", "fresh", "generation", "phone", "play", "player"]);
   eq([r.json.generation, r.json.day1, r.json.clockOffset, r.json.beat], [0, null, 0, null]);
+  eq([r.json.phone, r.json.events, r.json.fresh, r.json.play, r.json.player], [{ audienceUrl: null, audience: 0 }, [], false, { requested: 0, fast: false, reset: null }, null], "without run.mjs's hooks: no phone, no events, not fresh");
   assert(Number.isInteger(r.json.boot) && Math.abs(r.json.boot - Date.now()) < 60000, "boot is when this server started");
 });
 let boot0 = null;
@@ -276,9 +278,12 @@ await check("only the stage page or the demo itself may POST: another page (any 
   const g0 = await gen(), beat0 = JSON.stringify((await request(SP, "GET", "/__stage/state")).json.beat);
   for (const h of [{ Origin: "http://evil.example" }, { Origin: "null" }, { "Sec-Fetch-Site": "cross-site" }, { "Sec-Fetch-Site": "same-site", Origin: `http://127.0.0.1:${P.app}` },
     { Origin: `http://127.0.0.1:${P.phones[0]}` }, { Host: `evil.example:${SP}` }, { Host: `evil.example:${SP}`, Origin: `http://evil.example:${SP}` }, { Host: `127.0.0.1:${SP + 1}` }]) {
-    eq((await request(SP, "POST", "/__stage/reload", { headers: h })).status, 403, "reload " + JSON.stringify(h));
-    eq((await request(SP, "POST", "/__stage/beat", { headers: h, body: JSON.stringify({ scene: "x", beat: "y" }) })).status, 403, "beat " + JSON.stringify(h));
+    const want = /^evil/.test(h.Host || "") ? 421 : 403; // a rebound host name never reaches a route at all
+    for (const route of ["/__stage/reload", "/__stage/beat", "/__stage/play", "/__stage/player", "/__stage/reset"])
+      eq((await request(SP, "POST", route, { headers: h, body: JSON.stringify({ scene: "x", beat: "y", state: "playing" }) })).status, want, route + " " + JSON.stringify(h));
   }
+  eq((await request(SP, "GET", "/__stage/state")).json.play.requested, 0, "no foreign POST asked for Play");
+  eq((await request(SP, "GET", "/__stage/state")).json.player, null, "no foreign POST reported a player");
   eq(await gen(), g0, "nothing restarted the phones");
   eq(JSON.stringify((await request(SP, "GET", "/__stage/state")).json.beat), beat0, "the beat is unchanged");
   // the stage page itself (Chrome: Origin + Sec-Fetch-Site same-origin), also as localhost, and run.mjs (Node's fetch)
@@ -294,17 +299,33 @@ await check("the stage server notes when a page last polled /__stage/state (run.
   stage.lastPollAt = 0;
   await request(SP, "GET", "/__stage.json"); await request(SP, "GET", "/");
   eq(stage.lastPollAt, 0, "only /__stage/state counts as an open page");
-  await request(SP, "GET", "/__stage/state");
+  stage.lastCurrentPollAt = 0;
+  await request(SP, "GET", "/__stage/state"); // an older stage page: no ?page=
   assert(stage.lastPollAt >= t, "lastPollAt " + stage.lastPollAt);
-  eq(await run.stagePageOpen(stage, t - run.STAGE_SEEN_WAIT_MS), true, "a page asked since the server started");
+  eq(stage.lastCurrentPollAt, 0, "a poll without ?page= is an older page");
+  eq(await run.stagePageOpen(stage, t - run.STAGE_SEEN_WAIT_MS), "old", "only an older page (no lobby, no Play) asked: run.mjs opens a new window");
+  await request(SP, "GET", "/__stage/state?page=" + (STAGE_PAGE_VERSION - 1));
+  eq(stage.lastCurrentPollAt, 0, "an older version");
+  await request(SP, "GET", "/__stage/state?page=" + STAGE_PAGE_VERSION);
+  assert(stage.lastCurrentPollAt >= t, "lastCurrentPollAt " + stage.lastCurrentPollAt);
+  eq(await run.stagePageOpen(stage, t - run.STAGE_SEEN_WAIT_MS), true, "a page of this version asked since the server started");
   eq(await run.stagePageOpen(stage, Date.now() + 1), false, "no page asked since then");
   eq(await run.stagePageOpen(null, 0), false);
+});
+await check("stage.html sends its PAGE_VERSION (= stage.mjs STAGE_PAGE_VERSION) with every poll, and reloads itself onto the lobby on a new demo run (boot)", async () => {
+  const html = readFileSync(STAGE_FILES.html, "utf8");
+  const m = /const PAGE_VERSION = (\d+);/.exec(html);
+  assert(m, "PAGE_VERSION in stage.html");
+  eq(Number(m[1]), STAGE_PAGE_VERSION, "the page and the server agree");
+  assert(html.includes('fetch("/__stage/state?page=" + PAGE_VERSION'), "the poll carries ?page=");
+  assert(/if \(st\.boot !== null && boot !== st\.boot\) \{[\s\S]{0,400}location\.reload\(\)/.test(html), "a new boot reloads the page");
+  assert(/sessionStorage\.setItem\(SS_KEY, JSON\.stringify\(\{ captions: st\.captions \}\)\)/.test(html), "the reload forgets the scene, so the lobby shows (stage-fx.js wantLobbyAtStart)");
 });
 await check("POST /__stage/day1-reset (Shift+R in Day 1): 501 without a hook here; foreign pages get 403", async () => {
   const r = await request(SP, "POST", "/__stage/day1-reset", { headers: { Origin: `http://127.0.0.1:${SP}`, "Sec-Fetch-Site": "same-origin" } });
   eq([r.status, r.json.ok], [501, false]);
   for (const h of [{ Origin: "http://evil.example" }, { "Sec-Fetch-Site": "cross-site" }, { Host: `evil.example:${SP}` }])
-    eq((await request(SP, "POST", "/__stage/day1-reset", { headers: h })).status, 403, JSON.stringify(h));
+    eq((await request(SP, "POST", "/__stage/day1-reset", { headers: h })).status, h.Host ? 421 : 403, JSON.stringify(h));
   eq((await request(SP, "GET", "/__stage/day1-reset")).status, 404, "a GET does nothing");
 });
 await close(stage);
@@ -343,6 +364,186 @@ await check("a broken or missing stage.json shows its error as JSON (500), the p
   throws(() => createStageServer({}), /needs the port set/);
 });
 
+/* ================================================================================================ 3b. the lobby, the live feed, Play */
+console.log(`\nthe stage server: lobby, live feed, Play (port ${P.stage})`);
+await check("the event feed: ids only grow, the last 60 are kept, clear() keeps counting, every event has the schema's fields", () => {
+  const f = createEventFeed(60);
+  for (let i = 0; i < 70; i++) f.push({ kind: "react", member: "grandma", who: "Grandma", emoji: "❤️", text: "Grandma ❤️ Ollie's Workout", party: "GLKFM", target: "p" + i, scene: "later" });
+  const l = f.list();
+  eq([l.length, l[0].id, l[59].id, f.lastId], [60, 11, 70, 70]);
+  assert(l.every((e, i) => i === 0 || e.id === l[i - 1].id + 1), "ascending ids");
+  eq(Object.keys(l[0]).sort(), ["at", "emoji", "id", "kind", "member", "party", "scene", "target", "text", "who"]);
+  f.clear((e) => e.id % 2 === 0);
+  assert(f.list().every((e) => e.id % 2 === 1), "clear(drop) drops only those");
+  f.clear(); eq(f.list(), []);
+  eq(f.push({ kind: "post" }).id, 71, "a cleared feed keeps counting (the page has seen the old ids)");
+  const n = normalizeEvent({ kind: "boom", scene: "elsewhere", member: "", text: "x".repeat(400), quote: "hi there", at: 5, extra: 1 }, 9, 1000);
+  eq([n.kind, n.scene, n.member, n.text.length, n.quote, n.at, n.id, "extra" in n], ["other", null, null, 300, "hi there", 5, 9, false]);
+  eq(normalizeEvent(null, 1, 77), { id: 1, at: 77, kind: "other", member: null, who: null, emoji: null, text: "", party: null, target: null, scene: null });
+  eq(EVENT_KINDS, ["join", "post", "react", "comment", "void", "vote", "party", "other"]);
+});
+await check("the player's report: only the known fields, of the right types and sizes; an unknown state is idle", () => {
+  const r = playerReport({ state: "playing", step: 3.4, total: "40", scene: "later", beat: "post", say: "x".repeat(2000), label: "Tap +", elapsedMs: 61000, error: null, junk: { a: 1 } }, 123);
+  eq(r, { state: "playing", step: 3, total: 40, scene: "later", beat: "post", say: "x".repeat(1200), label: "Tap +", elapsedMs: 61000, error: null, page: null, at: 123 });
+  eq(playerReport({ state: "dancing", step: -5 }, 1).state, "idle"); eq(playerReport({ step: -5 }, 1).step, 0);
+  eq(playerReport("nope", 1).state, "idle");
+  eq([playerReport({ page: "lx2k9-ab12cd" }).page, playerReport({ page: "<script>" }).page, playerReport({ page: "x".repeat(41) }).page, playerReport({ page: 5 }).page], ["lx2k9-ab12cd", null, null, null], "page: an id or null");
+});
+await check("keepReport: the terminal follows the page that plays; another page with nothing on doesn't hide its run (for 15 s)", () => {
+  const rep = (page, state, at) => ({ page, state, at });
+  const a = rep("a", "playing", 1000);
+  eq(keepReport(a, rep("b", "idle", 2000), 2000), a, "an idle page doesn't replace a playing one");
+  eq(keepReport(a, rep("b", "done", 2000), 2000), a, "nor a finished one");
+  eq(keepReport(a, rep("b", "idle", 17000), 17000).page, "b", "after 15 s without a report the playing page is gone");
+  eq(keepReport(a, rep("a", "idle", 2000), 2000).state, "idle", "the same page: always the newest (Esc stopped it)");
+  eq(keepReport(a, rep("b", "resetting", 2000), 2000).page, "b", "another page that starts a run: the newest");
+  eq(keepReport(rep("a", "idle", 1000), rep("b", "idle", 2000), 2000).page, "b", "nothing on anywhere: the newest");
+  eq(keepReport(null, rep("b", "idle", 2000), 2000).page, "b");
+  eq(keepReport(rep(null, "playing", 1000), rep("b", "idle", 2000), 2000).page, "b", "an older page without an id: the newest");
+});
+await check("localHostName: 127.0.0.1, localhost and [::1] on any port; nothing else", () => {
+  for (const h of ["127.0.0.1", "127.0.0.1:25059", "localhost:1", "LOCALHOST", "[::1]:5059"]) eq(localHostName(h), true, h);
+  for (const h of ["evil.example", "127.0.0.1.evil.example:80", "", undefined, "10.0.0.2:5059", "localhost.evil"]) eq(localHostName(h), false, String(h));
+});
+{
+  const F = path.join(TMP, "fx"); mkdirSync(F, { recursive: true });
+  const files = { player: path.join(F, "stage-player.js"), fx: path.join(F, "stage-fx.js"), fxCss: path.join(F, "stage-fx.css") };
+  const PHOTO = path.join(TMP, "workout.jpg"), PNG = path.join(TMP, "workout.png");
+  writeFileSync(PHOTO, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9])); writeFileSync(PNG, Buffer.from([0x89, 0x50, 0x4e, 0x47, 9, 9]));
+  const hooks = { phone: null, events: [], fresh: false, photo: null, reset: null, resets: 0, throwIt: false };
+  let releaseReset = null;
+  const s = await listen(createStageServer({
+    ports: P, getState, files,
+    getPhone: () => { if (hooks.throwIt) throw new Error("gateway broke"); return hooks.phone; },
+    getEvents: async () => hooks.events, getFresh: () => (hooks.throwIt ? Promise.reject(new Error("no")) : hooks.fresh), livePhoto: () => hooks.photo,
+    onReset: async () => { hooks.resets++; if (hooks.reset === "hold") await new Promise((r) => (releaseReset = r)); if (hooks.reset === "throw") throw new Error("seed failed"); if (hooks.reset === "fail") return { ok: false, error: "stale rehearsal" }; state.generation++; return { ok: true }; },
+  }), P.stage);
+  const page = { Origin: `http://127.0.0.1:${P.stage}`, "Sec-Fetch-Site": "same-origin" };
+  const st = async () => (await request(P.stage, "GET", "/__stage/state")).json;
+  try {
+    await check("GET /__stage/player.js, fx.js, fx.css: 404 until the file exists, then the file (right type, no-store), read on every request", async () => {
+      eq(path.basename(STAGE_FILES.player), "stage-player.js"); eq(path.basename(STAGE_FILES.fx), "stage-fx.js"); eq(path.basename(STAGE_FILES.fxCss), "stage-fx.css");
+      eq(path.dirname(STAGE_FILES.player), path.dirname(STAGE_FILES.html), "next to stage.html");
+      for (const r of ["/__stage/player.js", "/__stage/fx.js", "/__stage/fx.css"]) eq((await request(P.stage, "GET", r)).status, 404, r + " before it exists");
+      writeFileSync(files.player, "window.StagePlayer = 1;\n"); writeFileSync(files.fx, "/* fx */\n"); writeFileSync(files.fxCss, ".fx{opacity:0}\n");
+      const a = await request(P.stage, "GET", "/__stage/player.js");
+      eq([a.status, a.text, a.headers["content-type"], a.headers["cache-control"], a.headers["x-content-type-options"]], [200, "window.StagePlayer = 1;\n", "text/javascript; charset=utf-8", "no-store", "nosniff"]);
+      eq((await request(P.stage, "GET", "/__stage/fx.js")).headers["content-type"], "text/javascript; charset=utf-8");
+      const c = await request(P.stage, "GET", "/__stage/fx.css");
+      eq([c.status, c.headers["content-type"], c.text], [200, "text/css; charset=utf-8", ".fx{opacity:0}\n"]);
+      writeFileSync(files.player, "window.StagePlayer = 2;\n");
+      eq((await request(P.stage, "GET", "/__stage/player.js")).text, "window.StagePlayer = 2;\n", "an edit shows at once");
+      eq((await request(P.stage, "HEAD", "/__stage/fx.js")).text, "");
+      eq((await request(P.stage, "GET", "/__stage/other.js")).status, 404, "nothing else of the folder");
+      const csp = (await request(P.stage, "GET", "/")).headers["content-security-policy"];
+      assert(/script-src 'self'/.test(csp) && /img-src 'self' data: blob:/.test(csp), "the page may load them, the QR code and a photo blob: " + csp);
+    });
+    await check("phone.audienceUrl and GET /__stage/qr.svg: null and 404 without the gateway; the audience link's QR code with it", async () => {
+      eq((await st()).phone, { audienceUrl: null, audience: 0 });
+      eq((await request(P.stage, "GET", "/__stage/qr.svg")).status, 404);
+      const url = "http://10.77.0.5:25080/?a=audience-token-0123456789abcdef";
+      hooks.phone = { audienceUrl: url, audience: 3 };
+      eq((await st()).phone, { audienceUrl: url, audience: 3 });
+      const q = await request(P.stage, "GET", "/__stage/qr.svg");
+      eq([q.status, q.headers["content-type"], q.headers["cache-control"]], [200, "image/svg+xml; charset=utf-8", "no-store"]);
+      const { qrSvg } = await import("../scripts/demo/intake.mjs");
+      eq(q.text, qrSvg(url), "the QR code of exactly that link");
+      hooks.phone = { audienceUrl: url.replace("abcdef", "ghijkl") };
+      assert((await request(P.stage, "GET", "/__stage/qr.svg")).text !== q.text, "a new link, a new code");
+      hooks.phone = { audienceUrl: "javascript:alert(1)", audience: -2 };
+      eq((await st()).phone, { audienceUrl: null, audience: 0 }, "only an http(s) link");
+      hooks.throwIt = true;
+      const t = await st();
+      eq([t.phone, t.fresh], [{ audienceUrl: null, audience: 0 }, false], "a failing hook never breaks the state");
+      hooks.throwIt = false; hooks.phone = null;
+    });
+    await check("events: what run.mjs's feed holds, at most 60; fresh: only a real true (null: can't tell)", async () => {
+      const f = createEventFeed(60);
+      for (let i = 0; i < 65; i++) f.push({ kind: i % 2 ? "react" : "comment", member: "mom", who: "Mom", text: "x" + i, party: "GLKFM", scene: "later" });
+      hooks.events = f.list();
+      const e = (await st()).events;
+      eq([e.length, e[0].id, e[59].id], [60, 6, 65]);
+      hooks.events = "junk"; eq((await st()).events, []);
+      hooks.events = [];
+      for (const [v, want] of [[true, true], [false, false], ["yes", false], [1, false], [null, null]]) { hooks.fresh = v; eq((await st()).fresh, want, JSON.stringify(v)); }
+    });
+    await check("GET /__stage/live-photo: the file with its type (no-store); 404 without one, for a missing file or a type a browser can't show", async () => {
+      eq((await request(P.stage, "GET", "/__stage/live-photo")).status, 404, "none");
+      hooks.photo = PHOTO;
+      const r = await request(P.stage, "GET", "/__stage/live-photo");
+      eq([r.status, r.headers["content-type"], r.headers["cache-control"], Number(r.headers["content-length"])], [200, "image/jpeg", "no-store", 10]);
+      eq(r.headers["x-photo-name"], "workout.jpg");
+      hooks.photo = PNG; eq((await request(P.stage, "GET", "/__stage/live-photo")).headers["content-type"], "image/png");
+      for (const bad of [path.join(TMP, "missing.jpg"), path.join(TMP, "notes.txt"), path.join(TMP, "fx")]) { hooks.photo = bad; eq((await request(P.stage, "GET", "/__stage/live-photo")).status, 404, bad); }
+      hooks.photo = null;
+    });
+    await check("GETs answer only this Mac's names: a rebound host name gets 421 (the state carries the audience link)", async () => {
+      for (const r of ["/", "/__stage/state", "/__stage/qr.svg", "/__stage/live-photo", "/__stage/player.js", "/__stage.json"]) eq((await request(P.stage, "GET", r, { headers: { Host: `rebind.example:${P.stage}` } })).status, 421, r);
+      eq((await request(P.stage, "GET", "/__stage/state", { headers: { Host: `localhost:${P.stage}` } })).status, 200);
+    });
+    await check("POST /__stage/play bumps play.requested (npm run demo:autoplay asks the open stage page to play), with its --fast / --no-reset", async () => {
+      const a = await request(P.stage, "POST", "/__stage/play", { headers: page });
+      eq([a.status, a.json], [200, { ok: true, play: { requested: 1, fast: false, reset: null } }]);
+      const b = await fetch(`http://127.0.0.1:${P.stage}/__stage/play`, { method: "POST", body: JSON.stringify({ fast: true, reset: false }), signal: AbortSignal.timeout(2000) }); // the autoplay script
+      eq((await b.json()).play, { requested: 2, fast: true, reset: false });
+      eq((await st()).play, { requested: 2, fast: true, reset: false });
+      eq((await request(P.stage, "POST", "/__stage/play", { headers: page, body: "{not json" })).json.play, { requested: 3, fast: false, reset: null }, "junk: the defaults");
+      eq((await request(P.stage, "POST", "/__stage/play", { headers: page, body: JSON.stringify({ fast: "yes", reset: 1 }) })).json.play, { requested: 4, fast: false, reset: null }, "only real booleans");
+      eq((await request(P.stage, "GET", "/__stage/play")).status, 404, "a GET never starts the show");
+    });
+    await check("POST /__stage/player: the page's report is kept and comes back as state.player; junk is refused", async () => {
+      const rep = { state: "playing", step: 7, total: 31, scene: "later", beat: "post", say: "This is the Workout.", label: "Tap +", elapsedMs: 115000 };
+      eq((await request(P.stage, "POST", "/__stage/player", { headers: page, body: JSON.stringify(rep) })).status, 200);
+      const p1 = (await st()).player;
+      eq({ ...p1, at: 0 }, { ...rep, error: null, page: null, at: 0 }); assert(Math.abs(p1.at - Date.now()) < 10000, "at: when the server got it");
+      for (const bad of ["{not json", "[1,2]", "42", ""]) eq((await request(P.stage, "POST", "/__stage/player", { headers: page, body: bad })).status, 400, bad);
+      await request(P.stage, "POST", "/__stage/player", { headers: page, body: JSON.stringify({ state: "done", say: "x".repeat(20000) }) }).catch(() => null);
+      eq((await st()).player.state, "playing", "a body over 8 KB is dropped");
+      eq((await request(P.stage, "POST", "/__stage/player", { headers: page, body: JSON.stringify({ state: "error", error: "timed out waiting for Skip" }) })).status, 200);
+      eq([(await st()).player.state, (await st()).player.error], ["error", "timed out waiting for Skip"]);
+      // two pages: the one that plays is the one state.player shows; the other's idle reports don't hide it
+      const send = (b) => request(P.stage, "POST", "/__stage/player", { headers: page, body: JSON.stringify(b) });
+      await send({ state: "playing", step: 2, page: "pageA" });
+      await send({ state: "idle", page: "pageB" });
+      eq([(await st()).player.page, (await st()).player.state], ["pageA", "playing"], "an idle second page doesn't hide the show");
+      await send({ state: "idle", page: "pageA" });
+      eq([(await st()).player.page, (await st()).player.state], ["pageA", "idle"], "Esc on the playing page: idle");
+    });
+    await check("POST /__stage/reset: onReset once per reset (a second press waits for the same one), then {ok, generation, ms}; not fresh meanwhile", async () => {
+      hooks.fresh = true; hooks.reset = "hold";
+      const g0 = (await st()).generation;
+      const a = request(P.stage, "POST", "/__stage/reset", { headers: page });
+      await new Promise((r) => setTimeout(r, 150));
+      const b = fetch(`http://127.0.0.1:${P.stage}/__stage/reset`, { method: "POST", signal: AbortSignal.timeout(4000) }).then((x) => x.json());
+      await new Promise((r) => setTimeout(r, 150));
+      eq((await st()).fresh, false, "not fresh while the reset runs");
+      eq(hooks.resets, 1, "one reset for two presses");
+      releaseReset();
+      const [ra, rb] = await Promise.all([a, b]);
+      eq([ra.status, ra.json.ok, ra.json.generation, rb.ok, rb.generation], [200, true, g0 + 1, true, g0 + 1]);
+      assert(Number.isInteger(ra.json.ms) && ra.json.ms >= 250, "ms: " + ra.json.ms);
+      eq((await st()).fresh, true);
+      hooks.reset = "fail";
+      const c = await request(P.stage, "POST", "/__stage/reset", { headers: page });
+      eq([c.status, c.json.ok, c.json.error], [500, false, "stale rehearsal"]);
+      hooks.reset = "throw";
+      const d = await request(P.stage, "POST", "/__stage/reset", { headers: page });
+      eq([d.status, d.json.ok, d.json.error], [500, false, "seed failed"]);
+      eq(hooks.resets, 3);
+      await request(P.stage, "POST", "/__stage/reset", { headers: { Origin: "http://evil.example" } });
+      eq(hooks.resets, 3, "a foreign POST never reaches it");
+      hooks.reset = null; state.generation = 0;
+    });
+  } finally { await close(s); }
+}
+await check("POST /__stage/reset without run.mjs's hook: 501 (run npm run demo:reset)", async () => {
+  const s = await listen(createStageServer({ ports: P }), P.stage);
+  try {
+    const r = await request(P.stage, "POST", "/__stage/reset", { headers: { Origin: `http://127.0.0.1:${P.stage}`, "Sec-Fetch-Site": "same-origin" } });
+    eq([r.status, r.json.ok], [501, false]); assert(/demo:reset/.test(r.json.error), r.json.error);
+  } finally { await close(s); }
+});
+
 /* ================================================================================================ 4. run.mjs: arguments */
 console.log("\nscripts/demo/run.mjs: options");
 const ahead = run.nextMondayMorning().getTime() - Date.now();
@@ -350,6 +551,26 @@ const soon = new Date(Date.now() + 2 * 3600000).toISOString();
 await check("defaults: stage show, live bot on, Chrome opens, local SDK, this port set (DEMO_PORT_SET) and its app port", () => {
   const o = run.parseArgs([]);
   eq([o.open, o.live, o.classic, o.reset, o.rehearse, o.sdk, o.ports, o.port, o.now, o.also, o.help], [true, true, false, false, false, "local", K, P.app, null, null, false]);
+});
+await check("the phone gateway is on by default with the stage (not fatal without Wi-Fi); --no-phone turns it off; --phone / --phone-ip insist", () => {
+  const d = run.parseArgs([]);
+  eq([d.phone, d.phoneExplicit], [true, false], "default: on, but the demo goes on without it");
+  eq([run.parseArgs(["--no-phone"]).phone, run.parseArgs(["--classic"]).phone], [false, false], "--no-phone; --classic has no lobby");
+  eq([run.parseArgs(["--phone"]).phoneExplicit, run.parseArgs(["--classic", "--phone"]).phone], [true, true]);
+  eq([run.parseArgs(["--phone", "--no-phone"]).phone, run.parseArgs(["--no-phone", "--phone"]).phone], [false, true], "the last one wins");
+});
+await check("the live photo for Play (GET /__stage/live-photo): demo/gullick/live/workout.* first, else the Desktop copy; null without one", () => {
+  const live0 = run.PATHS.live, desk0 = process.env.DEMO_DESKTOP;
+  const L = path.join(TMP, "lp-live"), D = path.join(TMP, "lp-desk");
+  mkdirSync(L, { recursive: true }); mkdirSync(D, { recursive: true });
+  run.PATHS.live = L; process.env.DEMO_DESKTOP = D;
+  try {
+    eq(run.livePhotoFile(), null);
+    writeFileSync(path.join(D, "receipts-workout.jpg"), "x"); eq(run.livePhotoFile(), path.join(D, "receipts-workout.jpg"), "the stand-in on the Desktop");
+    writeFileSync(path.join(L, "workout.heic"), "x"); eq(run.livePhotoFile(), path.join(D, "receipts-workout.jpg"), "a HEIC: its JPEG copy on the Desktop");
+    writeFileSync(path.join(L, "Workout.PNG"), "x"); eq(run.livePhotoFile(), path.join(L, "Workout.PNG"), "the real photo wins");
+  } finally { run.PATHS.live = live0; if (desk0 === undefined) delete process.env.DEMO_DESKTOP; else process.env.DEMO_DESKTOP = desk0; }
+  eq(typeof run.liveFeed.push, "function", "run.mjs keeps the feed");
 });
 await check("--no-live, --no-open, --classic, --reset, --also (lower-cased), --sdk cdn, -h", () => {
   eq(run.parseArgs(["--no-live"]).live, false);

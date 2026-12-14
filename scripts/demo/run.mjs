@@ -9,6 +9,7 @@
 //   npm run demo -- --also mollie       plus a phone-sized window signed in as another family member
 //   npm run demo -- --ports 3           a second copy on port set 3 (scripts/demo/ports.mjs), next to a running demo
 //   npm run demo -- --no-open           don't open Chrome;  --no-live  no family bot (run npm run demo:live yourself)
+//   npm run demo -- --no-phone          no phone gateway (it is on by default: your own phone and the audience's, over Wi-Fi)
 //   npm run demo:reset                  (another terminal) reseed the demo that is ALREADY running, clear the Day-1 account,
 //                                       then the stage restarts every phone and the family bot starts over
 //
@@ -29,7 +30,7 @@ import {
 } from "node:fs";
 
 import { portSet, setPaths, emulatorConfig, portSetIndex } from "./ports.mjs";
-import { createStageServer } from "./stage.mjs"; // the stage: live phones side by side (see "7b. the stage" below)
+import { createStageServer, createEventFeed } from "./stage.mjs"; // the stage: live phones side by side (see "7b. the stage" below)
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const PATHS = {
@@ -109,9 +110,12 @@ const HELP = `Usage: node scripts/demo/run.mjs [options]   (npm run demo -- [opt
   --also <member>     also open a phone-sized Chrome window signed in as this family member (e.g. mollie)
   --no-open           don't open Chrome
   --no-live           don't start the live family bot (run it yourself: npm run demo:live)
-  --phone             also open the party on your own phone, on the same Wi-Fi: prints a QR code (home network only;
-                      only a phone that opened that link gets in)
-  --phone-ip <addr>   the Mac's address the phone should use (default: the Wi-Fi address)
+  --phone             the phone gateway (on by default with the stage): your own phone on the same Wi-Fi via the QR
+                      code printed under READY, and the audience's phones via the QR code on the stage's lobby (home
+                      network only; only a phone that opened one of those links gets in). With --phone, no Wi-Fi is fatal;
+                      without it the demo just warns and runs without the gateway
+  --no-phone          no phone gateway
+  --phone-ip <addr>   the Mac's address the phones should use (default: the Wi-Fi address)
   --ports <0-9>       port set (default 0): 1-9 run a second copy on other ports, e.g. next to a running demo
   --port <n>          port for Ollie's phone / the app (default 5055)
   --now <ISO time>    seed as if it were this time (default: now)
@@ -119,7 +123,7 @@ const HELP = `Usage: node scripts/demo/run.mjs [options]   (npm run demo -- [opt
   -h, --help          this text`;
 
 export function parseArgs(argv) {
-  const o = { sdk: "local", also: null, open: true, classic: false, live: true, port: null, ports: portSetIndex(), reset: false, now: null, rehearse: false, dryServe: false, help: false, keepRehearsal: false, portGiven: false, phone: false, phoneIp: null };
+  const o = { sdk: "local", also: null, open: true, classic: false, live: true, port: null, ports: portSetIndex(), reset: false, now: null, rehearse: false, dryServe: false, help: false, keepRehearsal: false, portGiven: false, phone: null, phoneExplicit: false, phoneIp: null };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i], v = null;
     const eq = a.indexOf("=");
@@ -135,8 +139,9 @@ export function parseArgs(argv) {
     else if (a === "--no-open") o.open = false;
     else if (a === "--classic") o.classic = true; // the old single Ollie window instead of the stage
     else if (a === "--no-live") o.live = false;
-    else if (a === "--phone") o.phone = true; // 7d: your own phone on the same Wi-Fi
-    else if (a === "--phone-ip") { o.phone = true; o.phoneIp = value(); }
+    else if (a === "--phone") { o.phone = true; o.phoneExplicit = true; } // 7d: phones on the same Wi-Fi (on by default)
+    else if (a === "--phone-ip") { o.phone = true; o.phoneExplicit = true; o.phoneIp = value(); }
+    else if (a === "--no-phone") { o.phone = false; o.phoneExplicit = false; }
     else if (a === "--open") o.open = true;
     else if (a === "--port") { o.port = Number(value()); o.portGiven = true; }
     else if (a === "--keep-rehearsal") o.keepRehearsal = true;
@@ -153,6 +158,7 @@ export function parseArgs(argv) {
     else fail(`Unknown option ${a}\n\n${HELP}`);
   }
   if (o.sdk !== "local" && o.sdk !== "cdn") fail(`--sdk must be local or cdn, not ${JSON.stringify(o.sdk)}`);
+  if (o.phone === null) o.phone = !o.classic; // the stage show has the gateway (the lobby's audience QR); --classic doesn't
   if (o.port === null) o.port = portSet(o.ports).app;
   if (!Number.isInteger(o.port) || o.port < 1024 || o.port > 65535) fail("--port must be a whole number from 1024 to 65535");
   if (o.rehearse) {
@@ -243,6 +249,7 @@ function killEverythingNow() {
   for (const p of procs.emuTree) if (alive(p)) try { process.kill(p, "SIGKILL"); } catch {}
   procs.emuTree.clear();
   if (procs.caffeinate && running(procs.caffeinate)) try { procs.caffeinate.kill("SIGKILL"); } catch {}
+  if (stageReset.child && running(stageReset.child)) try { stageReset.child.kill("SIGKILL"); } catch {}
 }
 async function shutdown(code, why) {
   if (stopping) return;
@@ -727,6 +734,9 @@ async function serveStage(o, { startOverrides = null } = {}) {
     ports: { ...PORTS, app: o.port }, familyFile: PATHS.family, stageFile: PATHS.stage, day1File: PATHS.day1,
     getState: () => (stageGetState || stageStateStub)(),
     onBeat: onStageBeat, onDay1Reset: day1ResetFromStage,
+    // the lobby, the live event feed, Play (7e)
+    getPhone: () => ({ audienceUrl: phone ? phone.audienceUrl : null, audience: phone && phone.gw ? phone.gw.audience.size : 0 }),
+    getEvents: () => liveFeed.list(), getFresh: stageFresh, livePhoto: livePhotoFile, onReset: () => resetFromStage(o),
   });
   await listenOn(s, PORTS.stage, "stage");
   stageServers.push(s);
@@ -746,17 +756,36 @@ function closeStageServers() {
   })));
 }
 
-/* ------------------------------------------------------------------ 7d. --phone: your own phone, on the same Wi-Fi
-   Everything above answers this Mac only. --phone also opens three ports on the Mac's Wi-Fi address (set 0: 5080 the app,
-   5081 Firestore, 5082 Auth; the last two are plain pass-throughs to the same emulators), and only to a device that opened
-   the link printed with the QR code (?t=<token>). That device's address is let in; any other device on the network gets
-   a "scan the code" page on the app port and is dropped on the other two. The phone also keeps the token as a cookie, and
-   the token is kept in demo/.logs/phone.json, so after a restart the same QR code still works.
+/* ------------------------------------------------------------------ 7d. the phone gateway: phones on the same Wi-Fi
+   Everything above answers this Mac only. The phone gateway (on by default with the stage; --no-phone turns it off) also
+   opens three ports on the Mac's Wi-Fi address (set 0: 5080 the app, 5081 Firestore, 5082 Auth; the last two reach the
+   same emulators), and only to a device that opened one of its two links:
+     PRESENTER  http://<mac>:5080/?t=<token>     printed with a QR code under READY only with --phone / --phone-ip (the
+                terminal may be on the projector: the default run prints how to get it instead). Up to 6 devices. Its
+                chooser offers everyone: Ollie (you), any family member, or someone new who joins with the invite link.
+                It keeps the token as the cookie receipts_demo_phone. Exactly what --phone always was.
+     AUDIENCE   http://<mac>:5080/?a=<audience>  the QR code on the stage's lobby ("Scan to follow along live"; the stage
+                gets it as GET /__stage/state phone.audienceUrl and /__stage/qr.svg). Up to 20 devices. Its chooser
+                ("Follow along live") lists the family EXCEPT the owner (Ollie), with no "someone new" option, and the
+                gateway refuses (403) everything that would let it become Ollie or join a party, because the show's vote
+                count and points depend on that: /__start?as=<owner> or without ?as=, any /__start?fresh=..., any page with
+                ?join=. Its sign-in helper only knows the people it may be. Its Auth traffic is checked request by request
+                (sign-in only with the email of a family member other than the owner; no sign-up, custom tokens, other
+                sign-in methods, account changes or emulator admin routes), and so is its Firestore traffic (no emulator
+                admin routes, no "owner" token, no ID token of the owner or of anyone outside the family). Cookie
+                receipts_demo_audience. The audience filters are an allow-list, judged on the path as the emulators
+                decode it (see "the audience's filters" below): only the app's own addresses and requests pass.
+   A device's address is let in when it opens a link; any other device on the network gets a "scan the code" page on the
+   app port and is dropped on the other two. A device with the presenter's address or cookie keeps the presenter's rights
+   (opening the audience link too doesn't take them away). Both tokens are kept in demo/.logs/phone.json ({token,
+   audience}, readable by you only), so after a restart the same QR codes still work.
    The app is the same build. The gateway only tells it where the emulators are (on a phone, 127.0.0.1 is the phone
    itself): firebase-config.js names the gateway's ports, and in the app's CSP (index.html), app.js and the sign-in helper
    "127.0.0.1" becomes the Mac's address, on the way out. Nothing on disk changes. Over plain http on a Wi-Fi address the
    phone's browser has no clipboard or share sheet, so Invite shows the code instead; the rest works, the camera too. */
-export const PHONE_COOKIE = "receipts_demo_phone";
+export const PHONE_COOKIE = "receipts_demo_phone"; //       the presenter's devices
+export const AUDIENCE_COOKIE = "receipts_demo_audience"; // the audience's
+export const GATEWAY_LIMITS = { presenter: 6, audience: 20 }; // a family room; every audience phone holds Firestore streams
 const ipOf = (sock) => String((sock && sock.remoteAddress) || "").replace(/^::ffff:/, "");
 const PHONE_APP_SWAPS = [['auth.useEmulator("http://127.0.0.1:"', (a) => `auth.useEmulator("http://${a}:"`], ['fs.useEmulator("127.0.0.1",', (a) => `fs.useEmulator("${a}",`]];
 /* The text the gateway changes in app.js must be there exactly once, or the phone would quietly talk to itself. */
@@ -777,7 +806,7 @@ function phonePage(title, inner) {
 ul{list-style:none;padding:0;margin:0 0 22px}li{margin:0 0 8px}a{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:#171c25;color:#f4f6f9;text-decoration:none;font-weight:600}a span{font-weight:400;color:#8b95a3;font-size:14px}a.me{background:#2f6df6}a.me span{color:#dbe6ff}h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#8b95a3;margin:26px 0 10px}</style>
 <main>${inner}</main></html>`;
 }
-/* The phone's first page: who to be. */
+/* The presenter's first page: who to be. */
 export function phoneChooser(fam) {
   const owner = memberByKey(fam, fam.party.owner) || fam.members[0];
   const others = fam.members.filter((m) => m.key !== owner.key);
@@ -787,59 +816,388 @@ export function phoneChooser(fam) {
 <ul>${link(owner, "me")}</ul><h2>Or as someone in the family</h2><ul>${others.map((m) => link(m)).join("")}</ul>
 <h2>Or as someone new</h2><ul><li><a href="/__start?fresh=1&amp;next=${encodeURIComponent(join)}">Join with the invite link<span>adds a person; npm run demo:reset undoes it</span></a></li></ul>`);
 }
-/* startPhoneGateway: the three listeners. address: what the phone dials (the Mac's Wi-Fi address); bind: where to listen
-   (default the same; the tests use 127.0.0.1). ports {app, firestore, auth}; targets {firestore, auth}: the emulators. */
-export async function startPhoneGateway({ address, bind = address, ports, targets, token, fam = null, siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, startOverrides = null, maxDevices = 6, onLetIn = () => {} }) {
-  if (!token || token.length < 16) throw new Error("the phone gateway needs a token");
-  const allowed = new Set();
-  const allow = (sock) => allowed.has(ipOf(sock));
-  const letIn = (ip) => {
-    if (allowed.has(ip)) return true;
-    if (allowed.size >= maxDevices) return false;
-    allowed.add(ip); onLetIn(ip); return true;
+/* The audience's first page: follow along as one of the family (never the owner, never someone new). */
+export function audienceChooser(fam) {
+  const owner = memberByKey(fam, fam.party.owner) || fam.members[0];
+  const others = fam.members.filter((m) => m.key !== owner.key);
+  const link = (m) => `<li><a href="/__start?as=${encodeURIComponent(m.key)}">${escHtml(m.name)}<span>follow as</span></a></li>`;
+  return phonePage(`Follow ${fam.party.name} live`, `<h1>Follow along live</h1><p>${escHtml(fam.party.name)}, live from the stage. Pick someone in the family to follow along as: the same posts, reactions and standings as on the screen, as they happen. ${escHtml(owner.name)} is the one on stage.</p>
+<ul>${others.map(link).join("")}</ul><p>You can come back here any time to pick someone else.</p>`);
+}
+/* Why an audience device may not open this page (a sentence), or null. */
+export function audiencePageRefusal(url, fam) {
+  const owner = fam.party.owner;
+  if (url.searchParams.has("join")) return "Joining a party isn't part of following along.";
+  const p = (emulatorPath(url.pathname) || "/__start").replace(/\/+$/, ""); // decoded, as the phone server reads it
+  if (p !== "/__start") return null;
+  if (url.searchParams.has("fresh") || url.searchParams.has("next")) return "Starting as someone new isn't part of following along.";
+  const as = String(url.searchParams.get("as") || "").trim().toLowerCase();
+  if (!as || as === owner) return `${(memberByKey(fam, owner) || { name: "The owner" }).name} is the one on stage. Pick someone else in the family.`;
+  if (!memberByKey(fam, as)) return "Pick someone in the family.";
+  return null;
+}
+/* ---- the audience's filters (an allow-list: what the app itself sends, judged the way the emulators read it)
+   - The path is decoded once, as the emulators decode it ("/%65mulator/..." IS "/emulator/..."), and only exact app
+     addresses pass: Firestore's WebChannel (Listen and Write), REST reads, CORS preflights; Auth's sign-in, lookup and
+     token refresh, plain GETs. Anything odd (a bad or double escape, dot or empty segments, an absolute request target,
+     a method override, an encoded body) is refused.
+   - Tokens are read wherever the SDK puts them: the Authorization header, the WebChannel's $httpHeaders query parameter
+     and, with encodeInitMessageHeaders (what the SDK really does), the headers= field of the channel's first POST body.
+     Every token found must be an ID token of a family member other than the owner (all of its uid claims).
+   - A WebChannel body is parsed, not pattern-matched: only count, ofs, headers and req<N>___data__ (JSON) may be in it,
+     each once. On the Write stream every write is read from that JSON (an escaped "projects\/..." is the same name), and
+     the body that goes on to the emulator is built again from what was checked (so a repeated JSON key can't say one
+     thing here and another to the emulator). */
+/* The path an emulator acts on (decoded once), or null when it is odd. */
+export function emulatorPath(url) {
+  const raw = String(url == null ? "/" : url).split("?")[0];
+  if (!raw.startsWith("/")) return null; // absolute-form ("http://x/emulator/...") or "*"
+  let p;
+  try { p = decodeURIComponent(raw); } catch { return null; }
+  if (/%[0-9a-f]{2}/i.test(p) || /[\\\x00-\x1f\x7f]/.test(p) || /\/\/|\/\.\.?(?:\/|$)/.test(p)) return null;
+  return p;
+}
+const queryOf = (req) => { const u = String(req.url || ""), i = u.indexOf("?"); return new URLSearchParams(i < 0 ? "" : u.slice(i + 1)); };
+/* "Name:Value\r\n" lines (WebChannel's $httpHeaders and headers=) -> the Authorization values */
+function authorizationLines(text) {
+  return String(text || "").split(/\r\n|\r|\n/).flatMap((l) => { const i = l.indexOf(":"); return i > 0 && l.slice(0, i).trim().toLowerCase() === "authorization" ? [l.slice(i + 1)] : []; });
+}
+const tokenOf = (v) => { const s = String(v == null ? "" : v).trim(); if (!s) return null; const m = /^bearer\s+(\S+)$/i.exec(s); return m ? m[1] : s; };
+/* Every token in a request: the Authorization header, $httpHeaders in the query, and the headers= field of a WebChannel
+   body (form: channelForm(body)). A value that isn't "Bearer <token>" counts as a token as it is (and fails the checks). */
+function bearerTokens(req, form = null) {
+  const vals = [];
+  if (req.headers && req.headers.authorization != null) vals.push(req.headers.authorization);
+  for (const [k, v] of queryOf(req)) if (k.toLowerCase() === "$httpheaders") vals.push(...authorizationLines(v));
+  if (form) for (const h of form.headers) vals.push(...authorizationLines(h));
+  return vals.map(tokenOf).filter((t) => t !== null);
+}
+const jwtClaims = (token) => {
+  const parts = String(token || "").split(".");
+  if (parts.length < 2) return null;
+  try { const j = JSON.parse(Buffer.from(parts[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")); return j && typeof j === "object" ? j : null; } catch { return null; }
+};
+/* Whose ID token this is (the emulators don't sign theirs; a token that isn't a JWT is null). */
+export function tokenUid(token) {
+  const j = jwtClaims(token);
+  return j ? String(j.user_id || j.sub || "") || null : null;
+}
+/* A family member's own token: at least one uid claim, and every uid claim (user_id, sub) one of uids. */
+export function tokenIsFamily(token, uids) {
+  const j = jwtClaims(token);
+  if (!j) return false;
+  const ids = ["user_id", "sub"].filter((k) => j[k] != null).map((k) => String(j[k]));
+  return ids.length > 0 && ids.every((id) => uids.has(id));
+}
+/* An audience device's request to the Auth emulator: why it is refused, or null. `email` is the sign-in's email (only for
+   accounts:signInWithPassword). Only what following along needs: signing in as a family member other than the owner
+   (start.html), looking the account up, refreshing the token. */
+export function audienceAuthRefusal(req, { emails, email = null }) {
+  const method = String(req.method || "GET").toUpperCase(), p = emulatorPath(req.url);
+  if (p === null) return "an address the app never uses";
+  if (method === "OPTIONS") return null; // CORS preflight
+  if (/^\/emulator(\/|$)/i.test(p)) return "emulator admin routes";
+  if (bearerTokens(req).some((t) => /^owner$/i.test(t))) return "the admin token";
+  if (/\/v1\/projects(\/|$)/i.test(p)) return "admin routes";
+  if (["x-http-method-override", "x-http-method", "x-method-override"].some((h) => req.headers && h in req.headers)) return "a method override";
+  if (method === "GET" || method === "HEAD") return null;
+  if (method !== "POST") return "this account operation";
+  if (/^\/identitytoolkit\.googleapis\.com\/v1\/accounts:signInWithPassword$/.test(p)) return email && emails.has(String(email).trim().toLowerCase()) ? null : "signing in as someone other than a family member (the owner is on stage)";
+  if (["/identitytoolkit.googleapis.com/v1/accounts:lookup", "/identitytoolkit.googleapis.com/v1/accounts:createAuthUri", "/securetoken.googleapis.com/v1/token"].includes(p)) return null;
+  return "this account operation";
+}
+/* Is this Firestore request a write? (The WebChannel Write stream, a REST commit/batchWrite, or a REST change to a document.)
+   "body": the written documents are in the body; "url": in the address. (The audience may write only on the stream.) */
+export function firestoreWriteKind(req) {
+  const method = String(req.method || "GET").toUpperCase(), p = emulatorPath(req.url) || "";
+  if (method === "POST" && /^\/google\.firestore\.v1\.Firestore\/Write\/channel$/.test(p)) return "body";
+  if (method === "POST" && /\/documents(\/[^:]*)?:(commit|batchWrite)$/.test(p)) return "body";
+  const m = /^\/v1\/projects\/[^/]+\/databases\/[^/]+\/documents\/(.+)$/.exec(p);
+  if (m && (method === "PATCH" || method === "DELETE" || (method === "POST" && !m[1].includes(":")))) return "url";
+  return null;
+}
+/* A WebChannel POST body, parsed: {parts: [{raw} | {key, msg, raw}], headers: [text], data: [{key, msg, raw}]}, or null when
+   it has anything the SDK never sends (another key, a repeated key, a bad escape, data that isn't a JSON object). */
+export function channelForm(body) {
+  const text = Buffer.isBuffer(body) ? body.toString("utf8") : String(body == null ? "" : body);
+  const out = { parts: [], headers: [], data: [] };
+  const seen = new Set();
+  for (const raw of text.split("&")) {
+    if (!raw) continue;
+    const eq = raw.indexOf("=");
+    if (eq < 0) return null;
+    let key, value;
+    try { key = decodeURIComponent(raw.slice(0, eq).replace(/\+/g, " ")); value = decodeURIComponent(raw.slice(eq + 1).replace(/\+/g, " ")); } catch { return null; }
+    if (seen.has(key)) return null;
+    seen.add(key);
+    if (key === "count" || key === "ofs") { if (!/^\d{1,9}$/.test(value)) return null; out.parts.push({ raw }); continue; }
+    if (key === "headers") { out.headers.push(value); out.parts.push({ raw }); continue; }
+    if (!/^req\d{1,9}___data__$/.test(key)) return null;
+    let msg;
+    try { msg = JSON.parse(value); } catch { return null; }
+    if (!msg || typeof msg !== "object" || Array.isArray(msg)) return null;
+    const d = { key, msg, raw };
+    out.data.push(d); out.parts.push(d);
+  }
+  return out;
+}
+/* One write of a WriteRequest: {op, name} (update.name, delete, verify or transform.document), or null when it isn't one
+   the SDK would send (no operation, two of them, an unknown key, a name that isn't a string). */
+const WRITE_OPS = ["update", "delete", "verify", "transform"];
+const WRITE_KEYS = new Set([...WRITE_OPS, "updateMask", "updateTransforms", "currentDocument"]);
+function writeTarget(w) {
+  if (!w || typeof w !== "object" || Array.isArray(w) || Object.keys(w).some((k) => !WRITE_KEYS.has(k))) return null;
+  const ops = WRITE_OPS.filter((k) => w[k] !== undefined);
+  if (ops.length !== 1) return null;
+  const op = ops[0];
+  const name = op === "update" ? w.update && w.update.name : op === "transform" ? w.transform && w.transform.document : w[op];
+  return typeof name === "string" ? { op, name } : null;
+}
+const DOC_NAME = /^(projects\/[^/]+\/databases\/[^/]+\/documents\/)(.+)$/;
+/* The documents a write names (paths below documents/), from its body (the WebChannel's req<N>___data__, or REST JSON) or
+   its address. A write that names nothing readable is listed as "?". */
+export function firestoreWrittenDocs(req, body) {
+  const kind = firestoreWriteKind(req);
+  if (kind === "url") { const d = /\/documents\/(.+)$/.exec(emulatorPath(req.url))[1]; return [String(req.method).toUpperCase() === "POST" ? d + "/(new)" : d]; }
+  let msgs = [];
+  if (isWriteChannel(req)) { const f = channelForm(body); if (!f) return ["?"]; msgs = f.data.map((d) => d.msg); }
+  else { try { msgs = [JSON.parse(body ? body.toString("utf8") : "{}")]; } catch { return ["?"]; } }
+  const out = [];
+  for (const m of msgs) {
+    if (!m || m.writes === undefined) continue;
+    if (!Array.isArray(m.writes)) { out.push("?"); continue; }
+    for (const w of m.writes) { const t = writeTarget(w), d = t && DOC_NAME.exec(t.name); out.push(d ? d[2] : "?"); }
+  }
+  return out;
+}
+/* What an audience phone may write: reactions and comments (the fun part), its own party list, blocks, reports and the app's
+   own diagnostics. Never a post or a photo, a ballot or a vote, a void, a member or the party itself: the show's points and
+   vote (the script's) depend on those. */
+export function audienceMayWrite(doc, uids) {
+  const d = String(doc || "");
+  if (/^parties\/[^/]+\/(reactions|comments)\/[^/]+$/.test(d) || /^(reports|telemetry)\/[^/]+$/.test(d)) return true;
+  const own = /^users\/([^/]+)\/parties\/[^/]+$/.exec(d) || /^(?:blocks|telemetry_state)\/([^/]+)$/.exec(d);
+  return !!own && uids.has(own[1]);
+}
+const isWriteChannel = (req) => String(req.method || "").toUpperCase() === "POST" && emulatorPath(req.url) === "/google.firestore.v1.Firestore/Write/channel";
+const REFUSED = "audience-refused"; // no rule matches it: the emulator's own rules answer PERMISSION_DENIED
+/* The WebChannel Write stream carries every write of a phone, in order: a 403 on it would jam that phone's later writes (the
+   SDK retries the refused one for ever, its reactions queue behind it). So a write the audience may not make goes on to the
+   emulator aimed at audience-refused/<its path> instead: the emulator's rules refuse it (PERMISSION_DENIED), the SDK drops it
+   (the app undoes it and says it couldn't save) and the stream goes on. Every data field is written again from the JSON
+   that was checked. Returns the new body, or null when it comes out the same as it went in. */
+export function audienceWriteRewrite(req, body, { uids, project = PROJECT }) {
+  if (!isWriteChannel(req) || !body || !body.length) return null;
+  const form = channelForm(body);
+  if (!form) return null; // audienceFirestoreRefusal refuses it first
+  const fix = (w) => {
+    const t = writeTarget(w), m = t && DOC_NAME.exec(t.name);
+    if (m && audienceMayWrite(m[2], uids)) return w;
+    const name = (m ? m[1] : `projects/${project}/databases/(default)/documents/`) + REFUSED + "/" + (m ? m[2] : "write").replace(/\//g, "~").slice(0, 900);
+    if (!t) return { update: { name, fields: {} } };
+    if (t.op === "update") return { ...w, update: { ...w.update, name } };
+    if (t.op === "transform") return { ...w, transform: { ...w.transform, document: name } };
+    return { ...w, [t.op]: name };
   };
-  const tokenOk = (t) => typeof t === "string" && t.length === token.length && timingSafeEqual(Buffer.from(t), Buffer.from(token));
-  const cookieOf = (req) => {
+  const out = form.parts.map((part) => {
+    if (!part.msg) return part.raw;
+    const msg = Array.isArray(part.msg.writes) ? { ...part.msg, writes: part.msg.writes.map(fix) } : part.msg;
+    return part.key + "=" + encodeURIComponent(JSON.stringify(msg));
+  }).join("&");
+  return out === body.toString("utf8") ? null : Buffer.from(out);
+}
+/* Which audience Firestore requests the filter reads the body of: every WebChannel POST (its tokens and its writes). */
+export const firestoreNeedsBody = (req) => String(req.method || "").toUpperCase() === "POST" && FS_CHANNEL.test(emulatorPath(req.url) || "");
+/* An audience device's request to the Firestore emulator: why it is refused, or null. body: a WebChannel POST's (needBody). */
+const FS_CHANNEL = /^\/google\.firestore\.v1\.Firestore\/(Listen|Write)\/channel$/;
+const FS_REST = /^\/v1\/projects\/[^/]+\/databases\/[^/]+\/documents(?:\/[^:]+)?(?::([A-Za-z]+))?$/;
+const FS_REST_READS = ["runQuery", "runAggregationQuery", "batchGet", "listCollectionIds"];
+export function audienceFirestoreRefusal(req, { uids, body = null }) {
+  const method = String(req.method || "GET").toUpperCase(), p = emulatorPath(req.url);
+  const never = "a request the app never makes";
+  if (p === null) return "an address the app never uses";
+  if (/^\/emulator(\/|$)/i.test(p)) return "emulator admin routes";
+  for (const k of queryOf(req).keys()) if ((k.startsWith("$") && k.toLowerCase() !== "$httpheaders") || /^req\d*_/i.test(k)) return never;
+  const h = req.headers || {};
+  if (["x-http-method-override", "x-http-method", "x-method-override"].some((x) => x in h)) return "a method override";
+  if (h["content-encoding"] && !/^\s*identity\s*$/i.test(h["content-encoding"])) return "an encoded body";
+  const channel = FS_CHANNEL.exec(p), rest = channel ? null : FS_REST.exec(p);
+  if (!channel && !rest) return "an address the app never uses";
+  if (method === "OPTIONS") return null; // CORS preflight: no token, nothing written
+  let form = null;
+  if (channel) {
+    if (method === "POST") { form = channelForm(body); if (!form) return never; }
+    else if (method !== "GET" && method !== "HEAD") return never;
+  } else {
+    const read = ((method === "GET" || method === "HEAD") && !rest[1]) || (method === "POST" && FS_REST_READS.includes(rest[1]));
+    if (!read) return "writing over REST (posts, votes and voids are the show's; reactions and comments go through the app)";
+  }
+  for (const t of bearerTokens(req, form)) {
+    if (/^owner$/i.test(t)) return "the admin token";
+    if (!tokenIsFamily(t, uids)) return "a sign-in that isn't one of the family's (the owner is on stage)";
+  }
+  if (form && channel[1] === "Write") for (const d of form.data) if (d.msg.writes !== undefined && !Array.isArray(d.msg.writes)) return never;
+  return null;
+}
+/* One gateway port to an emulator. A presenter's connection is a plain TCP pass-through (bytes in, bytes out, as --phone
+   always was); an audience device's goes through a small HTTP proxy that asks refusal(req, body) about every request
+   first (body: the request body, only when needBody(req) says so; at most maxBody bytes, 64 KB by default), then rewrite(req,
+   body) (a new body, or null: as it was). Anyone else is dropped. */
+export function createGatewayProxy(targetPort, { roleOf, refusal = null, rewrite = null, needBody = () => false, maxBody = 65536, host = HOST }) {
+  const open = new Set();
+  const track = (x) => { open.add(x); x.on("close", () => open.delete(x)); };
+  const hop = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authenticate", "proxy-authorization"]);
+  const clean = (h) => Object.fromEntries(Object.entries(h).filter(([k]) => !hop.has(k.toLowerCase())));
+  const filter = createServer((req, res) => {
+    const deny = (why) => {
+      const body = JSON.stringify({ error: { code: 403, message: "OPERATION_NOT_ALLOWED", status: "PERMISSION_DENIED", details: `Audience phones can't do this (${why}).` } });
+      res.writeHead(403, { "Content-Type": "application/json; charset=utf-8", "Content-Length": Buffer.byteLength(body), "Access-Control-Allow-Origin": req.headers.origin || "*", Vary: "Origin" });
+      res.end(body);
+    };
+    const forward = (body) => {
+      const headers = clean(req.headers);
+      if (body) headers["content-length"] = String(body.length);
+      const up = httpRequest({ host, port: targetPort, method: req.method, path: req.url, headers, agent: false }, (ur) => {
+        res.writeHead(ur.statusCode || 502, clean(ur.headers));
+        ur.pipe(res);
+      });
+      up.on("error", () => { if (!res.headersSent) { res.writeHead(502, { "Content-Type": "text/plain" }); res.end("The emulator isn't answering\n"); } else res.destroy(); });
+      res.on("close", () => { if (!res.writableFinished) up.destroy(); }); // the phone went away (a long poll): let go upstream
+      if (body) up.end(body); else req.pipe(up);
+    };
+    let why;
+    // a filter that throws refuses (never forwards what it couldn't judge)
+    const judge = (body) => { try { return refusal(req, body); } catch { return "a request the gateway couldn't read"; } };
+    if (!needBody(req)) { why = judge(null); return why ? (req.resume(), deny(why)) : forward(null); }
+    const parts = []; let n = 0;
+    req.on("data", (c) => { n += c.length; if (n > maxBody) { req.destroy(); return; } parts.push(c); });
+    req.on("end", () => {
+      const body = Buffer.concat(parts);
+      if ((why = judge(body))) return deny(why);
+      let out = body;
+      if (rewrite) { try { out = rewrite(req, body) || body; } catch { return deny("a write the gateway couldn't read"); } }
+      return forward(out);
+    });
+    req.on("error", () => res.destroy());
+  });
+  filter.requestTimeout = 0; filter.timeout = 0; filter.keepAliveTimeout = 65000; // Firestore holds its long polls open
+  const s = net.createServer((client) => {
+    const role = roleOf(client);
+    if (!role) { client.destroy(); return; } // a device that never opened a link
+    track(client);
+    if (role === "presenter" || !refusal) {
+      const up = net.connect({ host, port: targetPort });
+      client.setNoDelay(true); up.setNoDelay(true);
+      track(up);
+      const done = () => { client.destroy(); up.destroy(); };
+      for (const x of [client, up]) { x.on("error", done); x.on("close", done); }
+      client.pipe(up); up.pipe(client);
+      return;
+    }
+    client.on("error", () => client.destroy());
+    filter.emit("connection", client);
+  });
+  s.closeAllConnections = () => { for (const x of open) x.destroy(); open.clear(); };
+  return s;
+}
+/* startPhoneGateway: the three listeners. address: what the phones dial (the Mac's Wi-Fi address); bind: where to listen
+   (default the same; the tests use 127.0.0.1). ports {app, firestore, auth}; targets {firestore, auth}: the emulators.
+   token: the presenter's; audienceToken: the audience's (none = no audience link). */
+export async function startPhoneGateway({ address, bind = address, ports, targets, token, audienceToken = null, fam = null, siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, startOverrides = null, maxDevices = GATEWAY_LIMITS.presenter, maxAudience = GATEWAY_LIMITS.audience, onLetIn = () => {} }) {
+  if (!token || token.length < 16) throw new Error("the phone gateway needs a token");
+  if (audienceToken !== null && (audienceToken.length < 16 || audienceToken === token)) throw new Error("the audience needs a token of its own");
+  fam = fam || readFamily(familyFile);
+  const allowed = new Set(), audience = new Set(); // the presenter's addresses, the audience's
+  const roleOfIp = (ip) => (allowed.has(ip) ? "presenter" : audience.has(ip) ? "audience" : null);
+  const letIn = (ip, role) => {
+    if (role === "presenter") {
+      if (allowed.has(ip)) return true;
+      if (allowed.size >= maxDevices) return false;
+      allowed.add(ip); audience.delete(ip); onLetIn(ip, role); return true;
+    }
+    if (allowed.has(ip) || audience.has(ip)) return true;
+    if (audience.size >= maxAudience) return false;
+    audience.add(ip); onLetIn(ip, role); return true;
+  };
+  const same = (t, want) => typeof t === "string" && !!want && t.length === want.length && timingSafeEqual(Buffer.from(t), Buffer.from(want));
+  const cookieOf = (req, name) => {
     for (const part of String(req.headers.cookie || "").split(";")) {
       const i = part.indexOf("=");
-      if (i > 0 && part.slice(0, i).trim() === PHONE_COOKIE) { try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return null; } }
+      if (i > 0 && part.slice(0, i).trim() === name) { try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return null; } }
     }
     return null;
   };
   const cfg = siteFirebaseConfig(siteDir);
   const firebase = { ...cfg, emulator: { ...(cfg.emulator || {}), firestore: ports.firestore, auth: ports.auth } };
   const hostHeader = `${address}:${ports.app}`.toLowerCase();
-  const inner = createDemoServer({ siteDir, familyFile, startFile, firebaseDir, firestorePort: ports.firestore, authPort: ports.auth, startOverrides: { ...(startOverrides || {}), firebase }, hosts: [hostHeader], rewrite: phoneRewriter(address) });
-  const handle = inner.listeners("request")[0];
+  const serverOpts = { siteDir, familyFile, startFile, firebaseDir, firestorePort: ports.firestore, authPort: ports.auth, hosts: [hostHeader], rewrite: phoneRewriter(address) };
+  const inner = createDemoServer({ ...serverOpts, startOverrides: { ...(startOverrides || {}), firebase } });
+  // the audience's sign-in helper only knows the people an audience phone may be (not the owner: not even the email)
+  const ownerKey = fam.party.owner;
+  const crowd = fam.members.filter((m) => m.key !== ownerKey);
+  const innerAudience = createDemoServer({ ...serverOpts, startOverrides: { ...(startOverrides || {}), firebase, defaultMember: "", members: crowd.map((m) => ({ key: m.key, uid: m.uid, email: emailOf(fam, m), name: m.name })) } });
+  const handle = inner.listeners("request")[0], handleAudience = innerAudience.listeners("request")[0];
+  const crowdEmails = new Set(crowd.map((m) => emailOf(fam, m).toLowerCase())), crowdUids = new Set(crowd.map((m) => m.uid));
   const reply = (res, status, body, headers = {}) => {
     res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Length": Buffer.byteLength(body), ...headers });
     res.end(body);
   };
-  const scan = (h) => phonePage("Receipts demo", `<h1>${h}</h1><p>Scan the QR code that <b>npm run demo -- --phone</b> printed in the terminal on the Mac, with this phone's camera. The phone has to be on the same Wi-Fi as the Mac.</p>`);
+  const scan = (h) => phonePage("Receipts demo", `<h1>${h}</h1><p>Scan the QR code on the stage screen (or the one in the terminal on the Mac) with this phone's camera. The phone has to be on the same Wi-Fi as the Mac.</p>`);
+  const refused = (why) => phonePage("Receipts demo", `<h1>Not on an audience phone</h1><p>${escHtml(why)}</p><ul><li><a href="/__phone">Back to the family<span>pick someone</span></a></li></ul>`);
   const app = createServer((req, res) => {
     // only the literal address: a page on some other host name that resolves here (DNS rebinding) gets nothing
     if (String(req.headers.host || "").toLowerCase() !== hostHeader) return reply(res, 421, "Wrong address\n", { "Content-Type": "text/plain; charset=utf-8" });
     let url;
     try { url = new URL(req.url || "/", "http://phone"); } catch { return reply(res, 400, "Bad address\n", { "Content-Type": "text/plain; charset=utf-8" }); }
-    const ip = ipOf(req.socket), t = url.searchParams.get("t");
+    const ip = ipOf(req.socket), t = url.searchParams.get("t"), a = url.searchParams.get("a");
     if (t !== null) {
-      if (!tokenOk(t)) return reply(res, 401, scan("That link is out of date"));
-      if (!letIn(ip)) return reply(res, 403, scan("Too many phones already"));
+      if (!same(t, token)) return reply(res, 401, scan("That link is out of date"));
+      if (!letIn(ip, "presenter")) return reply(res, 403, scan("Too many phones already"));
       return reply(res, 302, "", { Location: "/__phone", "Set-Cookie": `${PHONE_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800` });
     }
-    if (!allowed.has(ip) && !(tokenOk(cookieOf(req)) && letIn(ip))) return reply(res, 401, scan("Open the demo from the QR code"));
-    if (url.pathname === "/__phone" || url.pathname === "/__phone/") {
-      if (req.method !== "GET" && req.method !== "HEAD") return reply(res, 405, "Method not allowed\n", { "Content-Type": "text/plain; charset=utf-8", Allow: "GET, HEAD" });
-      return reply(res, 200, phoneChooser(fam || readFamily(familyFile)));
+    if (a !== null) {
+      if (!same(a, audienceToken)) return reply(res, 401, scan("That link is out of date"));
+      if (!letIn(ip, "audience")) return reply(res, 403, scan("Too many phones already"));
+      return reply(res, 302, "", { Location: "/__phone", "Set-Cookie": `${AUDIENCE_COOKIE}=${audienceToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800` });
     }
-    if (url.pathname.startsWith("/__") && url.pathname !== "/__start" && url.pathname !== "/__start/" && url.pathname !== "/__health") return reply(res, 404, "Not found\n", { "Content-Type": "text/plain; charset=utf-8" });
+    let role = roleOfIp(ip);
+    if (role !== "presenter" && same(cookieOf(req, PHONE_COOKIE), token) && letIn(ip, "presenter")) role = "presenter";
+    if (!role && same(cookieOf(req, AUDIENCE_COOKIE), audienceToken) && letIn(ip, "audience")) role = "audience";
+    if (!role) return reply(res, 401, scan("Open the demo from the QR code"));
+    // the path as the phone server will read it (decoded once): "/%5F%5Fstart" is "/__start"; a path that changes again
+    // on a second decode, or has a bad escape, is refused
+    const p = emulatorPath(url.pathname);
+    if (p === null) return reply(res, 400, "Bad address\n", { "Content-Type": "text/plain; charset=utf-8" });
+    if (p === "/__phone" || p === "/__phone/") {
+      if (req.method !== "GET" && req.method !== "HEAD") return reply(res, 405, "Method not allowed\n", { "Content-Type": "text/plain; charset=utf-8", Allow: "GET, HEAD" });
+      return reply(res, 200, role === "presenter" ? phoneChooser(fam) : audienceChooser(fam));
+    }
+    if (p.startsWith("/__") && p !== "/__start" && p !== "/__start/" && p !== "/__health") return reply(res, 404, "Not found\n", { "Content-Type": "text/plain; charset=utf-8" });
+    if (role === "audience") {
+      const why = audiencePageRefusal(url, fam);
+      if (why) return reply(res, 403, refused(why));
+      return handleAudience(req, res);
+    }
     handle(req, res);
   });
-  const firestore = createTcpProxy(targets.firestore, HOST, allow);
-  const auth = createTcpProxy(targets.auth, HOST, allow);
+  const isSignIn = (req) => String(req.method).toUpperCase() === "POST" && /\/v1\/accounts:signInWithPassword$/i.test(emulatorPath(req.url) || "");
+  const roleOf = (sock) => roleOfIp(ipOf(sock));
+  const firestore = createGatewayProxy(targets.firestore, {
+    roleOf, needBody: firestoreNeedsBody, maxBody: 8 * 1024 * 1024, // every WebChannel POST is read (tokens, writes); a photo travels in its write
+    refusal: (req, body) => audienceFirestoreRefusal(req, { uids: crowdUids, body }),
+    rewrite: (req, body) => audienceWriteRewrite(req, body, { uids: crowdUids }),
+  });
+  const auth = createGatewayProxy(targets.auth, {
+    roleOf, needBody: isSignIn,
+    refusal: (req, body) => {
+      let email = null;
+      if (body) { try { email = JSON.parse(body.toString("utf8")).email || null; } catch {} }
+      return audienceAuthRefusal(req, { emails: crowdEmails, email });
+    },
+  });
   const servers = [];
   try {
-    for (const [s, port, what] of [[app, ports.app, "the phone's app"], [firestore, ports.firestore, "the phone's Firestore"], [auth, ports.auth, "the phone's Auth"]]) {
+    for (const [s, port, what] of [[app, ports.app, "the phones' app"], [firestore, ports.firestore, "the phones' Firestore"], [auth, ports.auth, "the phones' Auth"]]) {
       await new Promise((resolve, reject) => {
         s.once("error", (e) => reject(e.code === "EADDRINUSE" ? new DemoError(`Port ${port} (${what}) is already in use.`) : e.code === "EADDRNOTAVAIL" ? new DemoError(`This Mac has no address ${bind} (${what}); check the Wi-Fi, or name one with --phone-ip.`) : e));
         s.listen(port, bind, () => { s.on("error", (e) => say(red(`Server error (${what}): ${e.message}`))); resolve(); });
@@ -851,41 +1209,64 @@ export async function startPhoneGateway({ address, bind = address, ports, target
     throw e;
   }
   return {
-    servers, allowed, address,
+    servers, allowed, audience, address,
     url: `http://${address}:${ports.app}/?t=${token}`,
+    audienceUrl: audienceToken ? `http://${address}:${ports.app}/?a=${audienceToken}` : null,
     close: () => Promise.all(servers.map((s) => new Promise((r) => { s.close(() => r()); if (s.closeAllConnections) s.closeAllConnections(); setTimeout(r, 1000); }))),
   };
 }
-/* The token stays the same from run to run (demo/.logs/phone.json, readable by you only), so one QR code keeps working. */
-function phoneToken() {
-  const f = path.join(PATHS.logs, "phone.json");
-  try { const j = JSON.parse(readFileSync(f, "utf8")); if (typeof j.token === "string" && /^[A-Za-z0-9_-]{20,}$/.test(j.token)) return j.token; } catch {}
-  const token = randomBytes(18).toString("base64url");
-  mkdirSync(PATHS.logs, { recursive: true });
-  writeFileSync(f, JSON.stringify({ token }) + "\n", { mode: 0o600 });
-  return token;
+/* The tokens stay the same from run to run (demo/.logs/phone.json, readable by you only), so the QR codes keep working.
+   An older file with only the presenter's token keeps it and gets an audience token added. */
+const TOKEN_RE = /^[A-Za-z0-9_-]{20,}$/;
+export function phoneTokens(file = path.join(PATHS.logs, "phone.json")) {
+  let j = {};
+  try { j = JSON.parse(readFileSync(file, "utf8")) || {}; } catch {}
+  const token = typeof j.token === "string" && TOKEN_RE.test(j.token) ? j.token : randomBytes(18).toString("base64url");
+  const audience = typeof j.audience === "string" && TOKEN_RE.test(j.audience) && j.audience !== token ? j.audience : randomBytes(18).toString("base64url");
+  if (token !== j.token || audience !== j.audience) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ token, audience }) + "\n", { mode: 0o600 });
+  }
+  return { token, audience };
 }
-let phone = null; // { url, address, qr } once the gateway is up
+let phone = null; // { url, audienceUrl, address, qr, gw } once the gateway is up
+/* The Mac's Wi-Fi address, or null (with --phone or --phone-ip, none is fatal; on by default, the demo goes on without). */
 async function phoneAddress(o) {
   if (o.phoneIp) return o.phoneIp;
   const { lanAddresses } = await import("./intake.mjs");
   const a = lanAddresses()[0];
-  if (!a) fail("--phone: this Mac isn't on a network right now (no Wi-Fi address). Join the Wi-Fi your phone is on, or leave out --phone.");
-  return a;
+  if (!a && o.phoneExplicit) fail("--phone: this Mac isn't on a network right now (no Wi-Fi address). Join the Wi-Fi your phone is on, or leave out --phone.");
+  return a || null;
 }
 async function servePhone(o, fam, address, { startOverrides = null } = {}) {
   const problems = phoneRewriteProblems(safeRead(path.join(PATHS.site, "app.js")));
-  if (problems.length) fail(`--phone: the app changed where it connects to the emulators (${problems.join("; ")}). Update PHONE_APP_SWAPS in scripts/demo/run.mjs.`);
+  if (problems.length) {
+    const msg = `the app changed where it connects to the emulators (${problems.join("; ")}). Update PHONE_APP_SWAPS in scripts/demo/run.mjs.`;
+    if (o.phoneExplicit) fail("--phone: " + msg);
+    warn("No phone gateway: " + msg); return null;
+  }
   const { qrTerminal, qrSvg } = await import("./intake.mjs");
-  const gw = await startPhoneGateway({
-    address, ports: { app: PORTS.mobile, firestore: PORTS.mobileFirestore, auth: PORTS.mobileAuth },
-    targets: { firestore: EMU_PORTS.firestore, auth: EMU_PORTS.auth }, token: phoneToken(), fam, startOverrides,
-    onLetIn: (ip) => { if (phase === "running") say(dim(`phone: ${ip} opened the phone link and is let in`)); },
-  });
+  const tokens = phoneTokens();
+  let gw;
+  try {
+    gw = await startPhoneGateway({
+      address, ports: { app: PORTS.mobile, firestore: PORTS.mobileFirestore, auth: PORTS.mobileAuth },
+      targets: { firestore: EMU_PORTS.firestore, auth: EMU_PORTS.auth }, token: tokens.token, audienceToken: tokens.audience, fam, startOverrides,
+      onLetIn: (ip, role) => { if (phase === "running") say(dim(`  ${stamp()} phone: ${ip} opened the ${role === "audience" ? "audience" : "presenter's"} link and is let in`)); },
+    });
+  } catch (e) {
+    if (o.phoneExplicit) throw e;
+    warn(`No phone gateway (${e.message}). The stage runs without the audience QR code; --no-phone silences this.`);
+    return null;
+  }
   stageServers.push(...gw.servers); // closed with the stage (shutdown)
-  try { writeFileSync(path.join(PATHS.logs, "phone-qr.svg"), qrSvg(gw.url)); } catch {}
-  phone = { url: gw.url, address, qr: (() => { try { return qrTerminal(gw.url); } catch { return null; } })() };
-  ok(`Phone gateway on ${address}:${PORTS.mobile} (Firestore ${PORTS.mobileFirestore}, Auth ${PORTS.mobileAuth}), only for a phone that opens the link`);
+  // the presenter's link (a full presenter: any member, the owner too) is shown only when asked for with --phone: the
+  // terminal may be on the projector, and anyone who scans it could become Ollie mid-show
+  const showPresenter = !!o.phoneExplicit;
+  const qrFile = path.join(PATHS.logs, "phone-qr.svg");
+  if (showPresenter) { try { writeFileSync(qrFile, qrSvg(gw.url)); } catch {} } else { try { rmSync(qrFile, { force: true }); } catch {} }
+  phone = { url: gw.url, audienceUrl: gw.audienceUrl, address, gw, showPresenter, qr: showPresenter ? (() => { try { return qrTerminal(gw.url); } catch { return null; } })() : null };
+  ok(`Phone gateway on ${address}:${PORTS.mobile} (Firestore ${PORTS.mobileFirestore}, Auth ${PORTS.mobileAuth}): ${showPresenter ? "your phone (QR under READY) and " : ""}the audience (QR on the stage's lobby), only devices that open a link`);
   return phone;
 }
 
@@ -942,7 +1323,7 @@ function startLive(why = "start") {
       const photosPath = process.env.DEMO_PHOTOS_BUILD ? path.join(process.env.DEMO_PHOTOS_BUILD, "photos.json") : undefined;
       liveBot.handle = await startLiveFamily({
         projectId: PROJECT, host: HOST, firestorePort: EMU_PORTS.firestore, authPort: EMU_PORTS.auth,
-        clockOffsetMs: clockOffset, log: liveLog, ...(photosPath ? { photosPath } : {}),
+        clockOffsetMs: clockOffset, log: liveLog, onEvent: (e) => liveFeed.push(e), ...(photosPath ? { photosPath } : {}),
       });
       liveBot.starts++; liveBot.lastError = null;
       if (stopping) { await liveBot.handle.stop().catch(() => {}); liveBot.handle = null; }
@@ -967,7 +1348,7 @@ function stopLive(why = "stop") {
   });
 }
 
-const show = { generation: 0, resets: 0, resetting: false };
+const show = { generation: 0, resets: 0, resetting: false, resettingSince: 0 };
 /* the Day-1 party code for the stage: the family bot knows it (it watches for the party by the account's email); without
    the bot, ask day1Status now and then (it opens its own emulator connection, so not every second) */
 const d1Fallback = { at: 0, code: null, pending: null };
@@ -1022,11 +1403,94 @@ async function day1ResetFromStage() {
   try {
     const r = await mod.prepareDay1({ ...emuHosts(), projectId: PROJECT, log: (l) => liveLog("stage Shift+R: " + l) });
     d1Fallback.code = null; d1Fallback.at = 0;
+    liveFeed.clear((e) => e.scene === "day1"); day1Account.at = 0; // Day 1 starts over: its events go
     return { ok: true, email: r.email, accountDeleted: r.accountDeleted, parties: r.parties };
   } catch (e) {
     liveLog(`stage Shift+R: couldn't clear the Day-1 account (${e.message}); run npm run demo:day1-reset`);
     return { ok: false, error: e.message };
   }
+}
+
+/* ------------------------------------------------------------------ 7e. the stage's lobby, live feed and Play
+   - The live event feed (GET /__stage/state events): the family bot reports every write it makes and every presenter
+     action it notices (live.mjs onEvent); the last 60 are kept here (stage.mjs createEventFeed: ids only ever grow, for the
+     life of this process). A reset clears it; Shift+R on Day 1 drops the Day-1 events.
+   - fresh (GET /__stage/state): the data is still exactly the seed: the bot is running and watching, it has seen no
+     presenter action and wrote nothing itself (status().touched: a post of Ollie's, the void, his ballot, a new party, a
+     write of its own), and the Day-1 account doesn't exist (the Auth emulator, asked at most every 1.5 s). Unknown (no bot, resetting) counts as not fresh.
+   - POST /__stage/reset (the stage's Play, when the data isn't fresh): runs exactly `npm run demo:reset` (this script with
+     --reset, as a child process, its output in demo/.logs/stage-reset.log), which talks to this process like any other
+     reset: /__reset-begin (the bot stops), wipe, seed, Day 1, /__reset-done (new generation: the stage restarts every
+     phone; the bot starts again). One at a time; while npm run demo:reset runs, it waits for that one instead.
+   - GET /__stage/live-photo: the Workout photo the presenter posts live (demo/gullick/live/workout.*, else the copy on the
+     Desktop that copyLivePhoto() made: the stand-in, or a HEIC converted to JPEG). */
+export const liveFeed = createEventFeed(60);
+const day1Account = { at: 0, exists: null, pending: null };
+function day1AccountExists() {
+  if (day1Account.exists !== null && Date.now() - day1Account.at < 1500) return Promise.resolve(day1Account.exists);
+  if (!day1Account.pending) {
+    day1Account.pending = (async () => {
+      const mod = await day1Module();
+      if (!mod) return null;
+      const email = String(mod.readDay1().account.email).trim().toLowerCase();
+      return !!(await mod.findAccount({ authHost: emuHosts().authHost, projectId: PROJECT, email }));
+    })().then((v) => v, () => null).then((v) => { day1Account.exists = v; day1Account.at = Date.now(); return v; })
+      .finally(() => { day1Account.pending = null; });
+  }
+  return Promise.race([day1Account.pending, sleep(1500).then(() => null)]);
+}
+const stageReset = { running: null, child: null };
+async function stageFresh() {
+  if (show.resetting || stageReset.child) return false;
+  const h = liveBot.handle;
+  if (!h) return null; // no family bot (--no-live, or it didn't start): it can't tell (Play resets; the lobby shows its QR)
+  let s;
+  try { s = h.status(); } catch { return false; }
+  if (!s || !s.running || !Object.values(s.watching || {}).every(Boolean)) return false;
+  if (!Array.isArray(s.touched) || s.touched.length) return false;
+  return (await day1AccountExists()) === false;
+}
+function resetFromStage(o) {
+  if (!stageReset.running) stageReset.running = runStageReset(o).finally(() => { stageReset.running = null; });
+  return stageReset.running;
+}
+async function runStageReset(o) {
+  const t0 = Date.now();
+  if (show.resetting) { // npm run demo:reset is doing it right now: wait for that one
+    say(dim(`  ${stamp()} stage: a reset is already running (npm run demo:reset); Play waits for it`));
+    for (let i = 0; i < 480 && show.resetting && !stopping; i++) await sleep(250);
+    return show.resetting ? { ok: false, error: "The reset that was already running didn't finish." } : { ok: true, joined: true };
+  }
+  say(cyan(`\n  ${stamp()} The stage asked for a reset before Play: npm run demo:reset${PORTS.set ? " -- --ports " + PORTS.set : ""}…`));
+  const logFile = path.join(PATHS.logs, "stage-reset.log");
+  const args = [path.join(ROOT, "scripts", "demo", "run.mjs"), "--reset", "--ports", String(PORTS.set), "--port", String(o.port), "--no-open"];
+  const r = await new Promise((resolve) => {
+    let out = "", child;
+    try { child = spawn(process.execPath, args, { cwd: ROOT, env: { ...process.env, DEMO_PORT_SET: String(PORTS.set), DEMO_RESET_BY: "stage", NO_UPDATE_NOTIFIER: "1" }, stdio: ["ignore", "pipe", "pipe"] }); }
+    catch (e) { return resolve({ code: null, out: String(e && e.message) }); }
+    stageReset.child = child;
+    const add = (b) => { out += b; if (out.length > 200000) out = out.slice(-100000); };
+    child.stdout.on("data", add); child.stderr.on("data", add);
+    const timer = setTimeout(() => { out += "\n(stopped after 120 s)\n"; try { child.kill("SIGTERM"); } catch {} }, 120000);
+    child.on("error", (e) => { clearTimeout(timer); stageReset.child = null; resolve({ code: null, out: out + String(e && e.message) }); });
+    child.on("close", (code) => { clearTimeout(timer); stageReset.child = null; resolve({ code, out }); });
+  });
+  try { writeFileSync(logFile, r.out); } catch {}
+  const secs = ((Date.now() - t0) / 1000).toFixed(1);
+  if (r.code === 0) { ok(`${stamp()} Stage reset done in ${secs} s (its output: ${rel(logFile)})`); return { ok: true }; }
+  const plain = String(r.out || "").replace(/\x1b\[[0-9;]*m/g, "");
+  const m = /Demo stopped: ([^\n]+)/.exec(plain);
+  const why = m ? m[1].trim() : (tail(plain, 1)[0] || `exit ${r.code}`);
+  warn(`${stamp()} The stage's reset failed after ${secs} s: ${why} (its output: ${rel(logFile)})`);
+  return { ok: false, error: why };
+}
+const PHOTO_EXTS = ["jpg", "jpeg", "png", "webp"]; // what a browser can show
+export function livePhotoFile() {
+  let names = [];
+  try { names = readdirSync(PATHS.live); } catch {}
+  for (const ext of PHOTO_EXTS) { const n = names.find((x) => x.toLowerCase() === "workout." + ext); if (n) return path.join(PATHS.live, n); }
+  for (const ext of PHOTO_EXTS) { const f = path.join(desktopDir(), "receipts-workout." + ext); if (existsSync(f)) return f; }
+  return null;
 }
 
 /* ---- the token for the reset routes */
@@ -1071,11 +1535,21 @@ function controlRoutes(o) {
     if (req.method !== "POST") { res.setHeader("Allow", "POST"); return json(res, 405, { error: "POST only" }), true; }
     if (!controlAllowed(req, o.port)) return json(res, 403, { error: "Only npm run demo:reset on this Mac can do this." }), true;
     if (p === "/__reset-begin") {
-      show.resetting = true;
+      // one reset at a time: a second one would wipe the data under the first one's seed (the stage's own reset runs as a
+      // child with ?by=stage; a reset that began more than 150 s ago and never finished (its terminal was closed) is stale)
+      const byStage = url.searchParams.get("by") === "stage";
+      const childBusy = !!(stageReset.child && !byStage);
+      const otherBusy = show.resetting && Date.now() - show.resettingSince < 150000;
+      if (childBusy || otherBusy) {
+        say(yellow(`\n  ${stamp()} A second reset was refused: ${childBusy ? "the stage's reset (Play / Reset demo)" : "another reset"} is still running.`));
+        return json(res, 409, { error: childBusy ? "The stage is resetting the demo right now (Play or Reset demo). Wait for it to finish." : "Another reset is still running. Wait for it to finish." }), true;
+      }
+      show.resetting = true; show.resettingSince = Date.now();
       clearTimeout(resetTimer);
       resetTimer = setTimeout(() => { if (show.resetting) { show.resetting = false; warn("A reset began but never finished; starting the family bot again."); startLive("unfinished reset"); } }, 5 * 60 * 1000);
-      say(yellow(`\n  ${stamp()} Reset requested (npm run demo:reset): pausing the family bot while the data is replaced…`));
+      say(yellow(`\n  ${stamp()} Reset requested (${url.searchParams.get("by") === "stage" ? "the stage, before Play" : "npm run demo:reset"}): pausing the family bot while the data is replaced…`));
       const s = await stopLive("reset");
+      liveFeed.clear(); day1Account.at = 0; // the feed starts over with the new data
       return json(res, 200, { ok: true, liveStopped: !!s }), true;
     }
     if (p === "/__reset-done") {
@@ -1084,6 +1558,7 @@ function controlRoutes(o) {
       const sf = url.searchParams.get("seededFor"); // the reset's seed time: the date check (watchAppDay) starts over
       if (sf && Number.isFinite(Date.parse(sf))) { seededFor = new Date(sf).toISOString(); appDay.warned = false; }
       d1Fallback.code = null; d1Fallback.at = 0;
+      liveFeed.clear(); day1Account.at = 0;
       const h = await startLive("reset");
       say(green(`  ${stamp()} Reset done: the stage is restarting every phone (generation ${show.generation})${h ? ", the family bot is watching again" : ""}.`));
       return json(res, 200, { ok: true, generation: show.generation, live: !!h }), true;
@@ -1183,37 +1658,44 @@ function openChrome(key, port, position) {
   mkdirSync(profile, { recursive: true });
   quietChromeProfile(profile);
   const r = spawnSync("open", ["-na", "Google Chrome", "--args", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
-    `--app=${startUrl(port, key)}`, "--window-size=430,932", `--window-position=${position}`], { stdio: "ignore" });
+    "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", `--app=${startUrl(port, key)}`, "--window-size=430,932", `--window-position=${position}`], { stdio: "ignore" });
   if (r.status !== 0) { warn(`Couldn't open Chrome for ${key}. Open ${startUrl(port, key)} yourself.`); return false; }
   ok(`Chrome window for ${key} (profile ${home(profile)})`);
   return true;
 }
 /* The stage: one big Chrome app window with a profile of its own (every phone origin keeps its sign-in there). Press F
-   on the stage for fullscreen once the window is on the projector. */
+   on the stage for fullscreen once the window is on the projector. Chrome slows the timers of a window it thinks is
+   hidden (behind another app), which made the autoplay's typing miss its deadline: the three --disable-background*
+   flags keep the stage at full speed wherever it is. */
 /* A stage page left open from an earlier run (Ctrl-C doesn't close it) asks the stage server for its state every second,
    and restarts its phones by itself when it sees the new run. Opening another window next to it would double every phone
    (8 apps on one emulator, all in one browser's connection pool). So wait until the stage server has been up for 2.5 s and
    open a window only if no stage page has asked. (A second window that opens anyway retires the older one: stage.html.) */
 export const STAGE_SEEN_WAIT_MS = 2500;
+/* -> true (a stage page of this version is open), "old" (only an older page is: no lobby, no Play; it doesn't reload by
+   itself, so a new window opens and the old one retires), or false (none) */
 export async function stagePageOpen(server = stageServer, since = stageListenAt) {
   if (!server) return false;
   const wait = STAGE_SEEN_WAIT_MS - (Date.now() - since);
   if (wait > 0) await sleep(wait);
-  return (Number(server.lastPollAt) || 0) >= since;
+  if (!((Number(server.lastPollAt) || 0) >= since)) return false;
+  return (Number(server.lastCurrentPollAt) || 0) >= since ? true : "old";
 }
 async function openStage() {
   if (process.platform !== "darwin") return false;
   if (!chromeInstalled()) { warn(`Google Chrome isn't installed; open ${stageUrl()} in any browser.`); return false; }
-  if (await stagePageOpen()) {
-    ok(`The stage window is already open (it is talking to this run): not opening another. It restarts its phones by itself; press 1 for the title.`);
+  const seen = await stagePageOpen();
+  if (seen === true) {
+    ok(`The stage window is already open (it is talking to this run): not opening another. It reloads by itself onto the lobby.`);
     return "already";
   }
+  if (seen === "old") warn(`The stage window that is open is from an older version of the demo (no lobby, no Play): opening a new one. The old one stops its phones and says so: close it with Cmd-W.`);
   const profile = path.join(os.homedir(), ".receipts-demo", "chrome-stage");
   mkdirSync(profile, { recursive: true });
   const q = quietChromeProfile(profile);
   if (q.startsWith("failed")) warn(`Couldn't turn off Chrome's password prompts for the stage profile (${q}). Turn off "Offer to save passwords" in that window's settings.`);
   const r = spawnSync("open", ["-na", "Google Chrome", "--args", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
-    `--app=${stageUrl()}`, "--window-position=0,0", "--window-size=1920,1080", "--start-maximized"], { stdio: "ignore" });
+    "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", `--app=${stageUrl()}`, "--window-position=0,0", "--window-size=1920,1080", "--start-maximized"], { stdio: "ignore" });
   if (r.status !== 0) { warn(`Couldn't open Chrome for the stage. Open ${stageUrl()} yourself.`); return false; }
   ok(`Chrome window for the stage (profile ${home(profile)}${q === "set" ? "; password and autofill prompts off" : ""}); press F on it for fullscreen, ? for the keys`);
   return true;
@@ -1233,6 +1715,16 @@ function keepAwake() {
     procs.caffeinate.on("error", () => warn("caffeinate isn't available; keep the Mac awake yourself."));
     ok("Mac kept awake while the demo runs (caffeinate)");
   } catch { warn("caffeinate isn't available; keep the Mac awake yourself."); }
+}
+/* On battery? (macOS: pmset -g batt). caffeinate can't keep a Mac on battery awake with its lid shut, and a sleep in the
+   middle of the show squeezes the rest of it. null: can't tell. */
+export function onBatteryPower(text = null) {
+  if (text === null) {
+    if (process.platform !== "darwin") return null;
+    try { text = execFileSync("pmset", ["-g", "batt"], { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; }
+  }
+  const m = /drawing from '([^']+)'/.exec(String(text));
+  return m ? /battery/i.test(m[1]) : null;
 }
 /* Where the photo for the live post goes: the Desktop, one click away in the file picker (DEMO_DESKTOP moves it, for tests). */
 const desktopDir = () => process.env.DEMO_DESKTOP || path.join(os.homedir(), "Desktop");
@@ -1286,7 +1778,7 @@ async function copyLivePhoto() {
 
 /* ------------------------------------------------------------------ 11. READY */
 function readDay1Json() { try { return JSON.parse(readFileSync(PATHS.day1, "utf8")); } catch { return null; } }
-function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = false, serverUp = true, stage = false, photos = null, live = null, day1 = null }) {
+function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = false, serverUp = true, stage = false, photos = null, live = null, day1 = null, phoneOff = null }) {
   const owner = memberByKey(fam, fam.party.owner) || fam.members[0];
   const url = `http://${HOST}:${o.port}/`;
   const line = "─".repeat(72);
@@ -1297,7 +1789,7 @@ function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = fa
   say(green(bold(`  READY  ${reset ? "(reset) " : ""}Receipts demo: ${fam.party.name} (${fam.party.code})`)) + dim(when));
   if (stage) {
     say(`  Stage      ${cyan(stageUrl())}${serverUp ? "" : yellow("  (not running: start it with npm run demo)")}`);
-    say(dim("             → Space PageDown next · ← back · 1-4 scene · F fullscreen · Z zoom · I invite Mom · R restart phones · ? keys"));
+    say(dim("             P play/pause · L lobby · → Space PageDown next · ← back · 1-4 scene · F fullscreen · Z zoom · I invite Mom · R restart phones · ? keys"));
     const names = { [o.port]: owner.name, [PORTS.phones[0]]: "Mom", [PORTS.phones[1]]: "Grandma", [PORTS.phones[2]]: "Day 1 (signed out)" };
     say(`  Phones     ${[o.port, ...PORTS.phones].map((p) => `${names[p]} ${cyan(`:${p}`)}`).join(dim(" · "))}`);
   } else {
@@ -1311,10 +1803,13 @@ function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = fa
   }
   say(`  Sign in    ${cyan(startUrl(o.port, owner.key))}` + dim(`  ${emailOf(fam, owner)}; ?as=<member> for anyone else`));
   if (phone && stage) {
-    say(`  Your phone ${cyan(phone.url)}`);
-    say(dim(`             same Wi-Fi as this Mac: scan the QR code below with the camera, then pick who you are (${owner.name} is you).`));
-    say(dim(`             If macOS asks whether "node" may accept incoming network connections, click Allow. After a reset, scan again.`));
-  }
+    if (phone.showPresenter) {
+      say(`  Your phone ${cyan(phone.url)}`);
+      say(dim(`             same Wi-Fi as this Mac: scan the QR code below with the camera, then pick who you are (${owner.name} is you).`));
+      say(dim(`             Keep this terminal off the projector: anyone who scans this link can be ${owner.name}. If macOS asks whether "node" may accept incoming network connections, click Allow.`));
+    } else say(`  Your phone ` + dim(`npm run demo -- --phone${PORTS.set ? ` --ports ${PORTS.set}` : ""} prints your own phone's link and QR code (keep that terminal off the projector)`));
+    if (phone.audienceUrl) say(`  Audience   QR on the stage lobby` + dim(` ("Scan to follow along live"; L on the stage shows the lobby): ${phone.audienceUrl}`));
+  } else if (stage && !reset && phoneOff) say(`  Phones     ${yellow("no phone gateway")}` + dim(`  (${phoneOff}): no audience QR on the lobby`));
   if (photos) say(`  Photos     ${cyan(`http://${HOST}:${PORTS.upload}/`)}` + dim("  upload page; \"Use in the running demo\" reseeds (wipes a rehearsal)"));
   if (opened.length) say(`  Windows    ${opened.join(", ")} (Chrome app window${opened.length > 1 ? "s" : ""}, own profile under ~/.receipts-demo)`);
   if (livePhoto) say(`  Live photo ${home(livePhoto)}` + (livePhotoIsStandIn ? yellow("  STAND-IN picture (no demo/gullick/live/workout.jpg yet)") : dim("  (the Workout you post on stage)")));
@@ -1329,18 +1824,20 @@ function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = fa
   if (notes.length) { say("  Live notes"); notes.forEach((n) => say("    - " + n)); }
   else if (!summary) say(yellow("  (no seed summary found in demo/.logs/seed-summary.json)"));
   if (stage) {
-    say(bold("  Show") + dim("  1 Title (talk) → 2 Day 1: Create account, Start a party, Suggested task list, Create party, Skip, Invite;"));
+    say(bold("  Show") + dim("  the stage opens on its lobby: ▶ Play plays the whole show by itself; → (or 1) to present it yourself:"));
+    say(dim("        1 Title (talk) → 2 Day 1: Create account, Start a party, Suggested task list, Create party, Skip, Invite;"));
     say(dim("        → 'Mom joins' opens the link on Mom's phone, tap Join the party; the family follows, Grandma posts first"));
     say(dim("        → 3 Five weeks later: Ollie posts a Workout (photo) · Standings › Posts › void Matthew's fake · Cast your ballot"));
     say(dim("        · Standings / profile  → 4 Coming next"));
   }
+  if (stage && !reset && onBatteryPower() === true) say(`  Power      ${yellow("on battery: plug the charger in and keep the lid open")}` + dim("  (a Mac on battery sleeps with its lid shut, caffeinate or not: the phones stop until it wakes)"));
   say(dim(`  Reset      npm run demo:reset${portsArg}  (another terminal; the stage restarts every phone by itself)`));
   say(dim(`  Logs       ${rel(PATHS.logs)}/  (emulators.log, seed-summary.json)`));
   if (reset && stage) say(dim("  The stage restarts every phone by itself: family signed in again, the Day-1 phone signed out."));
   else if (reset) say(dim("  Close the old demo window (Cmd-W); the fresh one is signed in with clean state."));
   else say(bold("  Ctrl-C stops everything") + " (stage, phones, photo page, family bot, emulators, caffeinate).");
   say(green(line));
-  if (phone && stage && phone.qr && !reset) say("\n  " + bold("Your phone: scan this") + dim(`  (also saved as ${rel(path.join(PATHS.logs, "phone-qr.svg"))})`) + "\n" + phone.qr.split("\n").map((l) => "  " + l).join("\n") + "\n");
+  if (phone && stage && phone.showPresenter && phone.qr && !reset) say("\n  " + bold("Your phone: scan this") + dim(`  (also saved as ${rel(path.join(PATHS.logs, "phone-qr.svg"))})`) + "\n" + phone.qr.split("\n").map((l) => "  " + l).join("\n") + "\n");
 }
 
 /* ------------------------------------------------------------------ the three modes */
@@ -1348,8 +1845,14 @@ async function fullRun(o, fam) {
   installStopHandlers();
   say(bold(`Receipts live demo: ${fam.party.name}`) + dim(`  (sdk ${o.sdk}, port ${o.port}${PORTS.set ? `, port set ${PORTS.set}: firestore ${PORTS.firestore}, auth ${PORTS.auth}, files in ${rel(PATHS.site)} and ${rel(PATHS.logs)}` : ""})`));
   step("Preflight");
-  const phoneAt = o.phone ? await phoneAddress(o) : null; // 7d
-  await preflight(o, { emulators: true, ports: [EMU_PORTS.firestore, EMU_PORTS.auth, ...OTHER_EMU_PORTS, o.port, ...stagePorts(o), ...(o.phone ? [PORTS.mobile, PORTS.mobileFirestore, PORTS.mobileAuth] : [])] });
+  let phoneAt = o.phone ? await phoneAddress(o) : null, phoneOff = null; // 7d (phoneOff: why the gateway that was wanted isn't there)
+  if (o.phone && !phoneAt) { phoneOff = "this Mac has no Wi-Fi address"; warn("No Wi-Fi address: the demo runs without the phone gateway (no audience QR code on the lobby). Join a Wi-Fi network and start again to have it."); }
+  await preflight(o, { emulators: true, ports: [EMU_PORTS.firestore, EMU_PORTS.auth, ...OTHER_EMU_PORTS, o.port, ...stagePorts(o), ...(phoneAt && o.phoneExplicit ? [PORTS.mobile, PORTS.mobileFirestore, PORTS.mobileAuth] : [])] });
+  if (phoneAt && !o.phoneExplicit) { // on by default: busy gateway ports only cost the gateway, not the demo
+    const busy = [];
+    for (const port of [PORTS.mobile, PORTS.mobileFirestore, PORTS.mobileAuth]) if (!(await canBind(port))) busy.push(port);
+    if (busy.length) { phoneOff = `port${busy.length > 1 ? "s" : ""} ${busy.join(", ")} in use`; warn(`The phone gateway's ${phoneOff}: the demo runs without it (no audience QR code on the lobby).`); phoneAt = null; }
+  }
   const uploadFree = await uploadPortFree();
   step("Photos");
   await makePhotos();
@@ -1375,7 +1878,7 @@ async function fullRun(o, fam) {
   writeControlFile(o);
   await serve(o, { control: controlRoutes(o), startOverrides });
   await serveStage(o, { startOverrides }); // 7b: the phone servers and the stage
-  if (o.phone) await servePhone(o, fam, phoneAt, { startOverrides }); // 7d: your own phone over Wi-Fi
+  if (phoneAt && !(await servePhone(o, fam, phoneAt, { startOverrides })) && !phoneOff) phoneOff = "it didn't start"; // 7d: phones over Wi-Fi
   const photos = await servePhotoPage(uploadFree);
   step("Live family");
   liveBot.enabled = o.live;
@@ -1387,7 +1890,7 @@ async function fullRun(o, fam) {
   if (!o.open) info(dim("--no-open: no Chrome window opened"));
   keepAwake();
   const livePhoto = await copyLivePhoto();
-  printReady(o, fam, { summary, opened, livePhoto, stage: true, photos, live, day1 });
+  printReady(o, fam, { summary, opened, livePhoto, stage: true, photos, live, day1, phoneOff });
   showReady = true;
   watchAppDay();
 }
@@ -1474,7 +1977,8 @@ async function resetMode(o, fam) {
   // a rehearsal (--rehearse) runs the app ahead of the real clock: reseed for the app's "now", not the real one
   if (offset && !o.now) { o.now = new Date(Date.now() + offset).toISOString(); info(`Rehearsal running: reseeding for the app's clock, ${new Date(o.now).toLocaleString("en-US")}`); }
   // 1. the running demo pauses its family bot, so it never reacts to the wipe and the reseed
-  const begin = serverUp ? await tellRunningDemo(o, "/__reset-begin") : null;
+  const begin = serverUp ? await tellRunningDemo(o, "/__reset-begin" + (process.env.DEMO_RESET_BY === "stage" ? "?by=stage" : "")) : null;
+  if (begin && begin.status === 409) fail(`${begin.error || "Another reset is running."} Nothing was wiped.`);
   if (begin && begin.ok) ok(`The running demo paused its family bot${begin.liveStopped ? "" : " (it wasn't running)"}`);
   else if (serverUp) info(dim("The running demo has no reset routes (started by an older run.mjs?); the stage is restarted the old way."));
   // 2. wipe and reseed, 3. the Day-1 account

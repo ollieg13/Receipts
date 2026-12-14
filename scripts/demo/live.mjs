@@ -17,6 +17,22 @@
 // the bell only counts activity newer than when it was last opened, and "just now" must read "just now" on the phones.
 // Everything is idempotent (deterministic ids, read-before-write) and every step re-checks the situation when its turn comes, so the
 // bot never fights the presenter: a deleted post, a void that was taken back or a reaction someone already made is simply skipped.
+//
+// Events (for the stage's live feed, scripts/demo/stage.mjs GET /__stage/state "events"): every write the bot makes and every presenter
+// action it notices is reported as one structured event, to opts.onEvent(event) and in status().events (the last 100):
+//   { at, kind, member, who, emoji, text, party, target, scene, quote? }
+//   kind     "join" | "post" | "react" | "comment" | "void" | "vote" | "party" | "other"
+//   member   family key of who did it ("grandma"); who: their display name ("Grandma"); emoji: the reaction, else null
+//   text     one human line: "Grandma ❤️ Ollie's Workout", 'Matthew: "Enjoy first place while it lasts."', "Ollie posted Workout (+15)"
+//   party    the party code; target: the post id (reactions, comments, posts, the void) or null; scene: "later" for the family
+//            party, "day1" for a Day-1 party; quote: a comment's own words (comments only); at: ms epoch (real clock)
+//   The presenter's actions: {kind:"post", member:"ollie"} (his live post), {kind:"void", member:"ollie", target:<the fake>},
+//   {kind:"vote", member:"ollie" when his ballot is in it (else null), text:"Joe: Rake the leaves at Grandma's"},
+//   {kind:"party", member:"ollie", scene:"day1"} (the Day-1 party appears), {kind:"join", member:"mom", scene:"day1"} (Mom joins).
+// status().touched lists what the presenter has changed since this bot started (the seed is untouched): "post" (a new post of
+// Ollie's), "void" (the fake is voided), "ballot" (Ollie's ballot is in), "party" (a new party other than the family's, a demo team
+// too), "day1" (a Day-1 party), "family" (the bot itself wrote something: it only does in answer to the above, or when triggered by
+// hand). Empty = the data is still the fresh seed (run.mjs: the stage's "fresh").
 import { readFileSync, statSync, existsSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -195,6 +211,7 @@ export async function startLiveFamily(opts = {}) {
     projectId = "demo-receipts", host = "127.0.0.1", firestorePort = P.firestore, authPort = P.auth,
     family = readJson(PATHS.family), live = readJson(PATHS.live), day1 = existsSync(PATHS.day1) ? readJson(PATHS.day1) : null,
     photosPath = PATHS.photos, clockOffsetMs = 0, log = (l) => console.log(l), timeScale = 1, env: givenEnv = null, learnClock = true,
+    onEvent = null,
   } = opts;
   const problems = validateLive(live, family, day1);
   if (problems.length) throw new Error("demo/gullick/live.json can't be used:\n  - " + problems.join("\n  - "));
@@ -229,7 +246,16 @@ export async function startLiveFamily(opts = {}) {
   };
 
   /* ---------------- bookkeeping ---------------- */
-  const fired = [], errors = [];
+  const fired = [], errors = [], events = [], touched = new Set();
+  const ownerKey = family.party.owner;
+  /* one structured event for the stage's live feed (see the header); never throws */
+  const emit = (ev) => {
+    const e = { at: Date.now(), kind: "other", member: null, who: null, emoji: null, text: "", party: G.code, target: null, scene: null, ...ev };
+    if (!e.scene) e.scene = e.party === G.code ? "later" : "day1";
+    events.push(e); if (events.length > 100) events.shift();
+    if (typeof onEvent === "function") { try { onEvent(e); } catch {} }
+    return e;
+  };
   const timers = new Set();
   const record = (trigger, what, extra = {}) => { fired.push({ trigger, what, at: new Date().toISOString(), appAt: new Date(appNow()).toISOString(), ...extra }); if (fired.length > 500) fired.shift(); };
   const say = (line) => { try { log(line); } catch {} };
@@ -246,7 +272,7 @@ export async function startLiveFamily(opts = {}) {
   async function write(trigger, what, fn, extra = {}) {
     for (let i = 0; ; i++) {
       if (stopped) return false;
-      try { await fn(); record(trigger, what, { ok: true, ...extra }); say("live: " + what); return true; }
+      try { await fn(); record(trigger, what, { ok: true, ...extra }); say("live: " + what); touched.add("family"); return true; }
       catch (e) {
         const code = (e && e.code) || "";
         if (code === "live/duplicate") return skip(trigger, what, e.message); // another bot (or the presenter) got there first
@@ -310,6 +336,7 @@ export async function startLiveFamily(opts = {}) {
   // the GLKFM feed is mirrored live, so "is the post still there" needs no extra read there
   const postExists = async (code, id) => (code === G.code && G.ready.log ? G.log.has(id) : !!(await getDoc(`parties/${code}/log/${id}`)));
   const isVoided = (id) => !!(G.flags[id] && G.flags[id][G.ownerUid]);
+  const hasBallot = (v, uid) => !!(v && v.ballots && Array.isArray(v.ballots[uid]) && v.ballots[uid].length);
   function ollieLatest() {
     const wk = isoWeekKey(new Date(appNow()));
     let best = null;
@@ -328,7 +355,9 @@ export async function startLiveFamily(opts = {}) {
     const cur = (await getDoc(`parties/${code}/reactions/${post.id}`)) || {};
     if (cur[uid] && cur[uid][emoji] != null) return skip(trigger, what, "already reacted");
     if (cur[uid] && Object.keys(cur[uid]).length >= 5) return skip(trigger, what, "no room for another reaction");
-    return write(trigger, what, () => dbAs(uid).doc(`parties/${code}/reactions/${post.id}`).set({ [uid]: { [emoji]: appNow() } }, { merge: true }), { as: uid, doc: `reactions/${post.id}` });
+    const ok = await write(trigger, what, () => dbAs(uid).doc(`parties/${code}/reactions/${post.id}`).set({ [uid]: { [emoji]: appNow() } }, { merge: true }), { as: uid, doc: `reactions/${post.id}` });
+    if (ok) emit({ kind: "react", member: key, who: firstName(nameIn(code, uid)), emoji, text: what, party: code, target: post.id });
+    return ok;
   }
   // addComment -> firestoreShim.arrayUnion: set({ items: arrayUnion({ id, authorId, authorName, text, ts }) }, { merge: true })
   async function comment({ trigger, code, post, key, text }) {
@@ -344,7 +373,7 @@ export async function startLiveFamily(opts = {}) {
     const item = { id, authorId: uid, authorName: nameIn(code, uid), text: t, ts: appNow() };
     // Read and append in ONE transaction: two bots at once (the demo's own plus `npm run demo:live`) both pass the check above,
     // and arrayUnion can't merge them (their ts differ). A transaction that lost the race is retried, sees the other comment, stops.
-    return write(trigger, what, () => {
+    const ok = await write(trigger, what, () => {
       const db = dbAs(uid), ref = db.doc(`parties/${code}/comments/${post.id}`);
       return db.runTransaction(async (tx) => {
         const snap = await tx.get(ref), now = snap.exists ? (snap.data() || {}).items : null;
@@ -352,6 +381,8 @@ export async function startLiveFamily(opts = {}) {
         tx.set(ref, { items: FV.arrayUnion(item) }, { merge: true });
       });
     }, { as: uid, doc: `comments/${post.id}`, id });
+    if (ok) { const who = firstName(nameIn(code, uid)); emit({ kind: "comment", member: key, who, text: `${who}: "${t}"`, quote: t, party: code, target: post.id }); }
+    return ok;
   }
   // postAppeal -> patchPunishment -> update({ "appeal.text", "appeal.by", "appeal.ts" }) (firestoreShim flattens the patch)
   async function appeal({ trigger, code, wk, key, texts }) {
@@ -362,7 +393,9 @@ export async function startLiveFamily(opts = {}) {
     if (!v || v.phase !== "final") return skip(trigger, what, "the vote isn't decided");
     if (v.targetId !== uid) return skip(trigger, what, "it isn't their penalty");
     if (v.appeal && v.appeal.text) return skip(trigger, what, "there is already a comment");
-    return write(trigger, what, () => dbAs(uid).doc(`parties/${code}/punishments/${wk}`).update({ "appeal.text": t, "appeal.by": nameIn(code, uid), "appeal.ts": appNow() }), { as: uid, doc: `punishments/${wk}` });
+    const ok = await write(trigger, what, () => dbAs(uid).doc(`parties/${code}/punishments/${wk}`).update({ "appeal.text": t, "appeal.by": nameIn(code, uid), "appeal.ts": appNow() }), { as: uid, doc: `punishments/${wk}` });
+    if (ok) { const who = firstName(nameIn(code, uid)); emit({ kind: "comment", member: key, who, text: `${who}: "${t}"`, quote: t, party: code, target: null }); }
+    return ok;
   }
   // commitEntry -> addEntry (hosted, split): one batch, log/{id} with the small picture + media/{id} with the full photo
   async function postAs({ trigger, code, key, task, caption, picture, id }) {
@@ -384,6 +417,7 @@ export async function startLiveFamily(opts = {}) {
       b.set(db.doc(`parties/${code}/media/${id}`), { photo: picture.photo });
       await b.commit();
     }, { as: uid, doc: `log/${id}`, picture: picture.source });
+    if (ok) emit({ kind: "post", member: key, who: firstName(nameIn(code, uid)), text: what, party: code, target: id });
     return ok ? { id, ...post } : null;
   }
   // do-join: saveMember(members/{uid}) then rememberParty(users/{uid}/parties/{code} = { code, name, mine: false })
@@ -396,17 +430,20 @@ export async function startLiveFamily(opts = {}) {
     const data = { name: fm.name, avatarSeed: fm.avatarSeed ?? null, avatarColor: fm.avatarColor ?? null, joinedAt: appNow() };
     const avatar = ((manifest() || {}).avatars || {})[key];
     if (typeof avatar === "string" && /^data:image\/jpeg;base64,/.test(avatar) && avatar.length <= 40000) data.avatarPhoto = avatar;
-    return write(trigger, what, async () => {
+    const ok = await write(trigger, what, async () => {
       const db = dbAs(uid);
       await db.doc(`parties/${code}/members/${uid}`).set(data);
       await db.doc(`users/${uid}/parties/${code}`).set({ code, name: party.name, mine: false });
     }, { as: uid, doc: `members/${uid}` });
+    if (ok) emit({ kind: "join", member: key, who: fm.name, text: `${fm.name} joined "${party.name}"`, party: code });
+    return ok;
   }
   // add-custom -> addToParty -> arrayAdd -> set({ customTasks: arrayUnion(task) }, { merge: true })
   async function addTask({ trigger, code, key, task }) {
     const uid = uidOf(key);
     const item = { id: "custom__" + stableId(`task|${code}|${task.name}`), name: task.name, points: task.points, cat: task.cat || "Goals", addedBy: uid, freq: task.freq || null };
     const ok = await write(trigger, `${firstName(nameIn(code, uid))} added the task ${task.name} to ${code}`, () => dbAs(uid).doc(`parties/${code}`).set({ customTasks: FV.arrayUnion(item) }, { merge: true }), { as: uid, doc: "party customTasks" });
+    if (ok) emit({ kind: "other", member: key, who: firstName(nameIn(code, uid)), text: `${firstName(nameIn(code, uid))} added the task ${task.name}`, party: code });
     return ok ? item : null;
   }
 
@@ -428,6 +465,9 @@ export async function startLiveFamily(opts = {}) {
   function onOlliePost(p) {
     say(`live: Ollie posted ${p.taskName} (${p.id}); the family is on it`);
     record("ollieLivePost", `saw ${postLabel(G.code, p)} (${p.id})`, { ok: true, post: p.id });
+    touched.add("post");
+    const who = firstName(nameIn(G.code, p.memberId));
+    emit({ kind: "post", member: keyOfUid[p.memberId] || ownerKey, who, text: `${who} posted ${p.taskName || "a post"}${Number.isFinite(Number(p.points)) ? ` (+${Number(p.points)})` : ""}`, target: p.id });
     runSteps("ollieLivePost", (live.ollieLivePost || {}).steps, { code: G.code, post: p });
     if (ambientOn("post")) later(live.ambient.afterMs || 24000, () => ambient(p.id, p.id));
   }
@@ -461,11 +501,18 @@ export async function startLiveFamily(opts = {}) {
   function onVoid(v) {
     say(`live: Ollie voided Matthew's fake post; Matthew has thoughts`);
     record("fakeVoided", `saw the void of ${G.fakeId}`, { ok: true });
+    touched.add("void");
+    const fake = G.log.get(G.fakeId), by = firstName(nameIn(G.code, G.ownerUid));
+    emit({ kind: "void", member: keyOfUid[G.ownerUid] || ownerKey, who: by, text: `${by} voided ${fake ? `${firstName(nameIn(G.code, fake.memberId))}'s fake post` : "the fake post"}`, target: G.fakeId });
     runSteps("fakeVoided", (live.fakeVoided || {}).steps, { code: G.code, post: G.log.get(G.fakeId) || null, still: () => isVoided(G.fakeId), stillWhy: "the void was taken back" });
   }
   function onDecided(wk, v) {
     say(`live: the penalty vote for ${v.targetName} is decided: ${v.winner ? v.winner.text : "?"}`);
     record("voteDecided", `saw the result for ${v.targetName} (${wk}): ${v.winner ? v.winner.text : "?"}`, { ok: true, week: wk });
+    const mine = hasBallot(v, G.presenterUid);
+    if (mine) touched.add("ballot");
+    emit({ kind: "vote", member: mine ? (keyOfUid[G.presenterUid] || ownerKey) : null, who: mine ? firstName(nameIn(G.code, G.presenterUid)) : null,
+      text: `${firstName(v.targetName || nameIn(G.code, v.targetId))}: ${v.winner ? v.winner.text : "decided"}`, target: null, week: wk });
     runSteps("voteDecided", (live.voteDecided || {}).steps, { code: G.code, wk, still: () => !!G.puns[wk] && G.puns[wk].phase === "final", stillWhy: "the vote was re-opened" });
     if (ambientOn("vote")) {
       // one per live post of Ollie's (the same id as with "post", so a restarted bot never posts a second one); without a
@@ -539,6 +586,7 @@ export async function startLiveFamily(opts = {}) {
     }
     for (const ch of added) {
       const p = G.log.get(ch.doc.id);
+      if (p && p.memberId === G.presenterUid && !initial && !bulk) touched.add("post"); // a new post of Ollie's: no longer the seed
       if (!p || p.memberId !== G.presenterUid || G.handled.has("post|" + p.id)) continue;
       G.handled.add("post|" + p.id);
       const fresh = Math.abs(appNow() - p.ts) <= freshMs;
@@ -593,12 +641,16 @@ export async function startLiveFamily(opts = {}) {
     if (!latestDay1 || (Number(p.createdAt) || 0) >= (Number(day1Parties.get(latestDay1).createdAt) || 0)) latestDay1 = code;
     say(`live: Day 1 party ${code} "${p.name}" by ${day1.account.email}; waiting for ${M[day1.invitee] ? M[day1.invitee].name : "the invitee"} to join`);
     record("day1", `saw the new party ${code} "${p.name}"`, { ok: true, code });
+    touched.add("day1");
+    const by = (day1.account && day1.account.name) || firstName((M[ownerKey] || {}).name) || "Ollie";
+    emit({ kind: "party", member: ownerKey, who: by, text: `${by} started "${p.name}"`, party: code, scene: "day1" });
     watch("day1 members " + code, () => admin.collection(`parties/${code}/members`), (s) => {
       const o = {}; s.docs.forEach((d) => (o[d.id] = d.data())); st.members = o;
       if (!st.momJoinedAt && momUid && o[momUid]) {
         st.momJoinedAt = appNow();
         say(`live: ${o[momUid].name || "Mom"} joined ${code}`);
         record("day1", `${o[momUid].name || "Mom"} joined ${code}`, { ok: true, code });
+        emit({ kind: "join", member: day1.invitee, who: o[momUid].name || (M[day1.invitee] || {}).name || "Mom", text: `${o[momUid].name || "Mom"} joined "${st.name}"`, party: code, scene: "day1" });
         startDay1(st, `${M[day1.invitee].name} joined`);
       }
     });
@@ -639,12 +691,23 @@ export async function startLiveFamily(opts = {}) {
         const code = ch.doc.id, p = ch.doc.data();
         const st = day1Parties.get(code);
         if (ch.type === "removed" || (p && p.deleted === true)) { if (st) st.gone = true; continue; }
+        if (!initial && ch.type === "added" && code !== G.code) touched.add("party"); // any new party (a demo team too): not the seed any more
         if (code === G.code || st || checking.has(code) || !p || !p.ownerId) continue;
         if (p.demo === true || p.demoSeeded === true) continue; // "Try a demo team" / "Fill with demo activity": not the Day 1 party
         checking.add(code);
         considerParty(code, p, initial).catch((e) => say(`live: couldn't check party ${code}: ${e && e.message}`)).finally(() => checking.delete(code));
       }
     }, () => { G.ready.parties = false; });
+  }
+
+  /* What the presenter has changed since the bot started (status().touched; the stage's "fresh" is this being empty). The void
+     and Ollie's ballot are read off the live state too, so a change the bot didn't react to (an old timestamp) still counts. */
+  function presenterTouched() {
+    const t = new Set(touched);
+    if (G.fakeId && isVoided(G.fakeId)) t.add("void");
+    const cur = G.puns[isoWeekKey(new Date(appNow()))];
+    if (hasBallot(cur, G.presenterUid)) t.add("ballot");
+    return [...t];
   }
 
   /* ---------------- ready ---------------- */
@@ -677,6 +740,7 @@ export async function startLiveFamily(opts = {}) {
         // done: writes the rules accepted (each has the uid it was made as); "saw ..." lines are detections, not counted
         counts: { done: n((f) => f.ok === true && !!f.as), skipped: n((f) => f.skipped), failed: n((f) => f.ok === false && !f.skipped) },
         fired: fired.slice(), errors: errors.slice(),
+        events: events.slice(-60), touched: presenterTouched(),
         day1Code: latestDay1 && !day1Parties.get(latestDay1).gone ? latestDay1 : null, // the newest Day 1 party (for the stage's setStageState)
         day1: [...day1Parties.values()].map(({ members, ...st }) => ({ ...st, members: Object.keys(members || {}).length })),
       };

@@ -5,7 +5,11 @@
   same local emulators. Keys: Right/Space/PageDown next, Left/PageUp back, 1-4 scene, F fullscreen, Z zoom (Z again: back),
   R restart this scene's phones (Shift+R from scratch; in Day 1 also frees the Day-1 email), I send the Day-1 invite,
   C captions, B blank, T restart the timer, ? help. In a phone scene, letters/digits/Space act after 450 ms and a burst of
-  them (typing meant for a phone) is ignored. Esc closes help and zoom; in fullscreen it is held for the page (keyboard lock).
+  them (typing meant for a phone) is ignored. A new run of the demo (a new server boot) reloads this page onto the lobby.
+  Esc closes help and zoom, then stops the autoplay; in fullscreen it is held for
+  the page (keyboard lock). The page opens on a lobby (#lobby, stage-fx.js): Enter/P plays the show by itself
+  (stage-player.js), → / 1 presents it yourself. P play/pause, L lobby, S subtitles; a navigation key during the autoplay
+  pauses it.
   Inside a phone (scripts/demo/demo-bridge.js): PageDown/PageUp, Ctrl+Shift+Right/Left, Ctrl+Shift+1-4, Ctrl+Shift+Z.
 -->
 <html lang="en">
@@ -157,19 +161,26 @@
   body.offline #bar .dot { background: var(--danger); }
   [hidden] { display: none !important; }
 
-  #toast { position: fixed; left: 50%; top: 18px; z-index: 60; transform: translate(-50%, -12px); opacity: 0; padding: 10px 16px; border-radius: 12px; font: 500 14px/1.3 var(--ui);
-    background: rgb(20 25 32 / 0.95); border: 1px solid var(--line-2); box-shadow: 0 16px 32px -12px rgb(0 0 0 / 0.7); transition: opacity 250ms var(--ease), transform 300ms var(--ease); pointer-events: none; max-width: 80vw; }
-  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+  /* bottom left, above the autoplay's progress bar: never on the scene title, the beat chips or the phones (the lobby,
+     which has its own footer there, keeps it at the top) */
+  #toast { position: fixed; left: calc(var(--u) * 44px); bottom: calc(var(--u) * 64px); z-index: 60; transform: translateY(12px); opacity: 0; padding: 10px 16px; border-radius: 12px; font: 500 14px/1.3 var(--ui);
+    background: rgb(20 25 32 / 0.95); border: 1px solid var(--line-2); box-shadow: 0 16px 32px -12px rgb(0 0 0 / 0.7); transition: opacity 250ms var(--ease), transform 300ms var(--ease); pointer-events: none; max-width: min(560px, 30vw); }
+  #toast.on { opacity: 1; transform: none; }
+  body.fx-lobby #toast { left: 50%; bottom: auto; top: 18px; transform: translate(-50%, -12px); max-width: 80vw; }
+  body.fx-lobby #toast.on { transform: translate(-50%, 0); }
   #warn { position: fixed; right: 16px; top: 16px; z-index: 55; padding: 8px 12px; border-radius: 10px; font: 500 13px/1.3 var(--ui); color: #ffd7d7; background: rgb(80 20 24 / 0.9); border: 1px solid rgb(255 107 107 / 0.4); }
 
   #help { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
   #help.on { opacity: 1; visibility: visible; transition: opacity 200ms var(--ease), visibility 0s; }
-  #help .panel { width: min(680px, 92vw); max-height: 90vh; overflow: auto; padding: 28px 32px; border-radius: 20px; background: #10141b; border: 1px solid var(--line-2); font: 400 15px/1.45 var(--ui); color: var(--text-2); user-select: text; -webkit-user-select: text; }
+  #help .panel { width: min(1180px, 94vw); max-height: 92vh; overflow: auto; padding: 26px 32px; border-radius: 20px; background: #10141b; border: 1px solid var(--line-2); font: 400 15px/1.45 var(--ui); color: var(--text-2); user-select: text; -webkit-user-select: text; }
+  #help .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; align-items: start; }
+  #help .cols > div > h3:first-child { margin-top: 0; }
+  @media (max-height: 820px) { #help .panel { padding: 18px 26px; font-size: 13.5px; line-height: 1.32; } #help h2 { margin-bottom: 8px; } #help h3 { margin: 12px 0 5px; } #help td { padding: 3px 0; } }
   #help h2 { margin: 0 0 14px; font: 700 20px/1.2 var(--ui); color: var(--text); }
   #help h3 { margin: 22px 0 8px; font: 600 12px/1 var(--ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
   #help table { border-collapse: collapse; width: 100%; }
   #help td { padding: 5px 0; vertical-align: top; }
-  #help td:first-child { width: 220px; color: var(--text); white-space: nowrap; }
+  #help td:first-child { width: 168px; padding-right: 10px; color: var(--text); white-space: nowrap; }
   #help kbd { display: inline-block; min-width: 22px; padding: 2px 6px; margin-right: 3px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; font: 600 12px/1.3 var(--ui); text-align: center; color: var(--text); background: #171c24; }
   #help .ok { color: var(--accent); } #help .bad { color: var(--warn); }
 
@@ -192,6 +203,34 @@
 <section class="card-scene" id="card-cards" aria-label="Coming next"></section>
 <div id="phones"><div id="flow"><span class="k">Invite link</span><div class="line"></div><span class="code"></span></div></div>
 <div id="caption" role="status" aria-live="polite"><i></i><span></span></div>
+
+<!-- The lobby, before the title: the QR code to follow along on a phone, Play (the show plays by itself) and "Present it
+     yourself". scripts/demo/stage-fx.js fills it in and shows it when the page opens on the title (?lobby=0 skips it,
+     ?lobby=1 forces it; L toggles it); its look is in stage-fx.css. Without those two files it stays hidden. -->
+<div id="lobby" hidden aria-label="Receipts live demo: lobby">
+  <div class="lb-bg" aria-hidden="true"><i class="lb-blob a"></i><i class="lb-blob b"></i><i class="lb-blob c"></i><div class="lb-dots"></div><div class="lb-floaters"></div></div>
+  <div class="lb-main">
+    <div class="lb-left">
+      <div class="lb-kicker lb-in" style="--i:0"><span class="lb-live"><i></i>Live demo</span><span>Real phones, real app, a real family</span></div>
+      <h1 class="lb-brand"><span class="lb-logo" id="lb-logo"></span><span class="lb-word" id="lb-word">Receipts</span></h1>
+      <p class="lb-pitch lb-in" id="lb-pitch" style="--i:1"></p>
+      <div class="lb-party lb-in" style="--i:2"><div class="lb-faces" id="lb-faces"></div><div><b id="lb-party">The Gullick Family</b><span id="lb-party-sub"></span></div></div>
+      <div class="lb-stats" id="lb-stats"></div>
+      <div class="lb-actions lb-in" style="--i:7">
+        <button type="button" id="lb-play" class="lb-play" aria-label="Play the demo"><span class="lb-ring"></span><span class="lb-ring b"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg><span class="fx-spin"></span></button>
+        <div class="lb-play-text"><b id="lb-play-label">Play the demo</b><span id="lb-play-sub"></span></div>
+        <button type="button" id="lb-self" class="lb-self">Present it yourself <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+    <aside class="lb-qr" id="lb-qr" hidden>
+      <div class="lb-qr-card"><img id="lb-qr-img" alt="QR code: follow the demo live on your phone"><i class="scan"></i><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div>
+      <b>Scan to follow along live</b>
+      <span>On the same Wi-Fi: pick who you are and watch the family's phone in your hand.</span>
+      <div class="lb-qr-wait" id="lb-qr-wait" role="status"><i class="fx-spin"></i><b>Reset first</b><span>The code to follow along appears once the demo data is fresh (Reset demo, bottom left): a reset would cut off phones that scanned it before.</span></div>
+    </aside>
+  </div>
+  <div class="lb-foot"><span class="lb-fresh" id="lb-fresh"></span><button type="button" id="lb-reset" class="lb-link">Reset demo</button><span class="lb-keys"><kbd>P</kbd> play · <kbd>→</kbd> present · <kbd>L</kbd> lobby · <kbd>F</kbd> fullscreen · <kbd>?</kbd> keys</span></div>
+</div>
 
 <div id="bar" role="toolbar" aria-label="Presenter controls">
   <button id="b-prev" type="button" title="Back (Left, PageUp)" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -231,12 +270,16 @@
     '<svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 2.2c2.3 0 4.4.9 5.9 2.4l1.1-1.1A9.9 9.9 0 0 0 8 .6 9.9 9.9 0 0 0 1 3.5l1.1 1.1A8.3 8.3 0 0 1 8 2.2zm0 3.2c1.4 0 2.7.6 3.7 1.5l1.1-1.1A6.7 6.7 0 0 0 8 3.8c-1.9 0-3.6.7-4.8 2l1.1 1.1c1-1 2.3-1.5 3.7-1.5zM8 8.6c-.6 0-1.1.2-1.5.6L8 10.7l1.5-1.5c-.4-.4-.9-.6-1.5-.6z"/></svg>' +
     '<svg width="27" height="12" viewBox="0 0 27 12"><rect x="0.5" y="0.5" width="22" height="11" rx="3.2" fill="none" stroke="currentColor" stroke-opacity="0.45"/><rect x="2" y="2" width="17" height="8" rx="2"/><path d="M24.2 4v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill-opacity="0.45"/></svg>';
   const BEZEL = 14, SB_H = 34, SS_KEY = "receipts-stage:v1";
+  /* This page's version, sent with every poll (/__stage/state?page=N): run.mjs reuses an open stage window only when it is
+     this version or newer (stage.mjs STAGE_PAGE_VERSION; an older window gets a new one next to it, which retires it).
+     3 = the lobby, the self-playing show and the effects. */
+  const PAGE_VERSION = 3;
   let DW = 418, DH = 906, cfg = null, scenes = [], capT = 0;
   const phones = [], byKey = new Map(), byOrigin = new Map();
   const st = {
     scene: 0, beat: 0, entered: false, zoom: null, hover: null, lastFocus: null, help: false, blank: false, captions: true,
     t0: 0, capText: null, generation: null, serverCode: null, bridgeCode: null, inviteSent: null, clockOffset: 0, fails: 0, online: true,
-    retired: false,
+    retired: false, boot: null,
   };
   let saved = {};
   try { saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}") || {}; } catch { saved = {}; }
@@ -246,6 +289,11 @@
         bridgeCode: st.bridgeCode, inviteSent: st.inviteSent, day1Started: true }));
     } catch {}
   };
+
+  /* The stage never scrolls: a phone's own scrollIntoView or focus() (the autoplay scrolling a far button into view, the
+     app focusing a field) also scrolls every page around its frame, and this one is a few px taller than the window when
+     a card is up: the whole stage would slide up and stay there. Put it back before the next paint. */
+  addEventListener("scroll", () => { if (scrollX || scrollY) scrollTo(0, 0); }, { passive: true });
 
   /* ------------------------------------------------------------ one stage per browser
      A second stage window in the same Chrome profile (npm run demo run again while the old window stayed open) would run
@@ -264,6 +312,7 @@
   }
   function retire() {
     st.retired = true;
+    try { if (window.StagePlayer) window.StagePlayer.stop(); } catch {} // and its show: the newer window plays it
     clearTimeout(startTimer); startQueue = [];
     for (const ph of phones) { clearTimeout(ph.coverT); try { ph.iframe.src = "about:blank"; } catch {} }
     const d = document.createElement("div");
@@ -298,6 +347,7 @@
     const q = new URLSearchParams(location.search);
     if (q.get("scene")) { si = Math.max(0, Number(q.get("scene")) - 1) || 0; bi = 0; }
     bind();
+    emit("stage:ready", { config: cfg }); // window.Stage (at the end)
     go(si, bi, "init");
     poll();
     setInterval(tick, 500);
@@ -398,6 +448,7 @@
     const day1Too = hard && cfg.invite && s.phones.some((p) => p.key === cfg.invite.fromPhone);
     if (day1Too) {
       st.bridgeCode = null; st.inviteSent = null; st.serverCode = null; save(); render();
+      emit("stage:day1-reset", {}); // the effects' Day-1 tray starts empty again
       toast("Day 1 from the start: freeing the Day-1 email…");
       let r = null;
       try {
@@ -566,6 +617,7 @@
     render();
     save();
     if (how !== "init") fetch("/__stage/beat", { method: "POST", body: JSON.stringify({ scene: scenes[si].key, beat: beat.id }) }).catch(() => {});
+    emit("stage:scene", { scene: si, beat: bi, sceneId: scenes[si].key, beatId: beat.id, kind: scenes[si].kind, how: how || "" }); // window.Stage (below)
   }
   function next() {
     const beats = scenes[st.scene].beats;
@@ -655,25 +707,36 @@
     const k = (...keys) => keys.map((x) => "<kbd>" + esc(x) + "</kbd>").join("");
     const code = currentCode();
     const row = (a, b) => "<tr><td>" + a + "</td><td>" + b + "</td></tr>";
-    return "<h2>Stage keys</h2><table>" +
+    // two columns, so it fits a 1366x768 projector without scrolling: the stage's own keys and the status on the left,
+    // the lobby / autoplay keys and the keys inside a phone on the right
+    return "<h2>Stage keys</h2><div class=\"cols\"><div><table>" +
       row(k("→", "Space", "PageDown"), "Next step") + row(k("←", "PageUp"), "Back") +
       row(k("1", "2", "3", "4"), scenes.map((s, i) => i + 1 + " " + esc(s.name)).join(" · ")) +
-      row(k("F"), "Fullscreen on and off") +
+      row(k("F"), "Fullscreen on and off (again after npm run demo restarts: the stage reloads)") +
       row(k("Z"), "Zoom the phone under the mouse (or the last one clicked); " + k("Z") + " again to go back") +
       row(k("R"), "Restart the phones in this scene (" + k("Shift", "R") + " from scratch; in Day 1 it also frees the Day-1 email: Day 1 from the very start)") +
       row(k("I"), "Open the invite link on Mom's phone (Day 1)") +
       row(k("C"), "Captions on and off") + row(k("B") + " " + k("."), "Blank screen") + row(k("T"), "Restart the timer") + row(k("?"), "This help") +
       row("In a phone scene", "letters, digits and Space act after half a second; typing (keys in quick succession) is ignored, with a hint: click into the phone first") +
-      "</table><h3>When a phone has the keyboard</h3><table>" +
-      row(k("PageDown") + " " + k("PageUp"), "Next and back (a clicker works everywhere)") +
-      row(k("Ctrl", "Shift", "→"), "Next (" + k("Ctrl", "Shift", "←") + " back, " + k("Ctrl", "Shift", "1") + "…" + k("4") + " scenes, " + k("Ctrl", "Shift", "Z") + " zoom)") +
-      row("Click the dark background", "Gives the keys back to the stage") +
       "</table><h3>Status</h3><table>" +
       row("Day-1 party", code ? '<span class="ok">' + esc(code) + "</span>" + (st.serverCode ? " (from the demo)" : " (from the Day-1 phone)") : '<span class="bad">not created yet</span>') +
       row("Day-1 fresh start", cfg.freshSupported ? '<span class="ok">ready</span>' : '<span class="bad">start.html has no ?fresh=1; the Day-1 phone opens the app as it is</span>') +
       row("Demo server", st.online ? '<span class="ok">connected</span>' : '<span class="bad">not answering</span>') +
+      row("Autoplay", playerState() === "none" ? '<span class="bad">not loaded (stage-player.js)</span>' : '<span class="ok">' + esc(playerState()) + "</span>" + (window.StageFX ? "" : ' <span class="bad">(effects not loaded: stage-fx.js)</span>')) +
       row("Phones", phones.map((p) => esc(p.def.label) + " " + '<span style="color:var(--text-3)">' + esc(p.def.origin.replace("http://", "")) + "</span>").join(" · ")) +
-      "</table>";
+      "</table></div><div><h3>Lobby and autoplay</h3><table>" +
+      row(k("P"), "Play the whole show by itself (it resets the demo first unless it is fresh; outside the lobby press " + k("P") + " twice); " + k("P") + " again pauses and resumes") +
+      row(k("Esc"), "Close help, zoom back, then stop the autoplay (the stage stays where it is and is yours)") +
+      row(k("S"), "The autoplay's subtitles on and off") +
+      row(k("L"), "The lobby (the QR code to follow along, Play) on and off; " + k("→") + " closes it again where you were") +
+      row("In the lobby", k("Enter") + " or " + k("P") + " plays; " + k("→") + " " + k("Space") + " " + k("1") + " present it yourself from the title; " + k("2") + "…" + k("4") + " jump to that scene") +
+      row(k("→") + " " + k("←") + " " + k("1") + "…", "During the autoplay: pause it (press again to move on yourself)") +
+      row("Stuck", "Do the step by hand in the phone, then " + k("P") + ", " + k("→") + " or the clicker's " + k("PageDown") + ": the autoplay carries on with the next step") +
+      "</table><h3>When a phone has the keyboard</h3><table>" +
+      row(k("PageDown") + " " + k("PageUp"), "Next and back (a clicker works everywhere)") +
+      row(k("Ctrl", "Shift", "→"), "Next (" + k("Ctrl", "Shift", "←") + " back, " + k("Ctrl", "Shift", "1") + "…" + k("4") + " scenes, " + k("Ctrl", "Shift", "Z") + " zoom, " + k("Ctrl", "Shift", "P") + " play / pause / carry on)") +
+      row("Click the dark background", "Gives the keys back to the stage") +
+      "</table></div></div>";
   }
   function setBlank(on) { st.blank = on; $("blank").classList.toggle("on", on); }
   function toggleFullscreen() {
@@ -719,11 +782,21 @@
   async function poll() {
     if (st.retired) return; // a newer stage window took over: stop asking (run.mjs counts the pages that ask)
     try {
-      const r = await fetch("/__stage/state", { cache: "no-store" });
+      const r = await fetch("/__stage/state?page=" + PAGE_VERSION, { cache: "no-store" });
       const s = await r.json();
       if (!r.ok) throw new Error("HTTP " + r.status);
       st.fails = 0;
       setOnline(true);
+      // a new run of the demo (npm run demo again, this window left open): load the newest stage files and open on the
+      // lobby, as a new window would (the phones start from scratch anyway); the captions setting is kept
+      const boot = String(s.boot || 0);
+      if (st.boot !== null && boot !== st.boot) {
+        st.retired = true; // no more polls from this copy of the page
+        try { sessionStorage.setItem(SS_KEY, JSON.stringify({ captions: st.captions })); } catch {}
+        location.reload();
+        return;
+      }
+      st.boot = boot;
       const gen = String(s.boot || 0) + ":" + String(s.generation); // a new run of the demo counts as a reset too
       if (st.generation === null) {
         st.generation = gen;
@@ -737,6 +810,7 @@
       if (code !== st.serverCode) { st.serverCode = code; render(); if (st.help) setHelp(true); }
       if ((Number(s.clockOffset) || 0) !== st.clockOffset) { st.clockOffset = Number(s.clockOffset) || 0; lastClock = ""; tick(); }
       save();
+      lastServer = s; emit("stage:state", s); // window.Stage (below): after the phones have heard of a reset
     } catch {
       if (++st.fails >= 3) setOnline(false);
     }
@@ -764,9 +838,10 @@
       else if (d.type === "focus") st.lastFocus = ph.def.key;
       else if (d.type === "command") {
         const c = String(d.command || "");
-        if (c === "next") next();
-        else if (c === "prev") prev();
-        else if (/^scene:\d$/.test(c)) go(Number(c.slice(6)) - 1, 0, "jump");
+        if (c === "next") hotkey("PageDown", null); // as the stage's own keys: the lobby and the autoplay see them too
+        else if (c === "prev") hotkey("PageUp", null);
+        else if (/^scene:\d$/.test(c)) hotkey(c.slice(6), null);
+        else if (c === "play") hotkey("P", null); // Ctrl+Shift+P inside a phone: play / pause / carry on after stuck
         else if (c === "zoom") toggleZoom(ph.def.key);
       }
     });
@@ -790,7 +865,8 @@
       if (e.clientY > window.innerHeight - Math.max(110, 150 * metrics().u)) showBar();
     });
     const click = (id, fn) => $(id).addEventListener("click", (e) => { e.currentTarget.blur(); fn(); });
-    click("b-prev", prev); click("b-next", next); click("b-invite", () => sendInvite(false));
+    // Back and Next as the keys: they pause a playing autoplay, carry a stuck one on, close the lobby
+    click("b-prev", () => hotkey("ArrowLeft", null)); click("b-next", () => hotkey("ArrowRight", null)); click("b-invite", () => sendInvite(false));
     click("b-reload", () => restartScene(false)); click("b-zoom", () => toggleZoom(null)); click("b-fs", toggleFullscreen); click("b-help", () => setHelp(!st.help));
     $("help").addEventListener("click", (e) => { if (e.target === $("help")) setHelp(false); });
     $("blank").addEventListener("click", () => setBlank(false));
@@ -824,15 +900,91 @@
     }
     hotkey(k, e);
   }
+  /* The lobby (window.StageFX, scripts/demo/stage-fx.js) and the self-playing show (window.StagePlayer, stage-player.js).
+     While the lobby is up, → / Space / PageDown / 1 present it yourself (the title), 2-4 jump straight to that scene, Enter
+     or P plays. While the show plays, a navigation key pauses it (the presenter takes over from there); P pauses and
+     resumes; Esc stops it (after closing help and zoom, as before). */
+  const fxApi = () => window.StageFX || null;
+  const playerApi = () => window.StagePlayer || null;
+  function playerState() {
+    const p = playerApi();
+    if (!p) return "none";
+    let s = null;
+    try { s = p.state; } catch {}
+    return String((s && typeof s === "object" ? s.state : s) || "idle");
+  }
+  const lobbyUp = () => { const f = fxApi(); return !!(f && f.lobby && f.lobby.visible); };
+  /* P outside the lobby while nothing plays (presenting by hand): Play would start the show from the top and, on data
+     that isn't fresh, wipe and reseed the demo under the presenter. So the first P only asks; a second P within
+     PLAY_CONFIRM_MS plays. (In the lobby, Play is what the screen offers: no question. Stuck or paused: P carries on.) */
+  const PLAY_CONFIRM_MS = 3500;
+  let playAskedAt = 0;
+  const playerBusy = () => { const p = playerApi(); try { return !!(p && p.busy); } catch { return false; } };
+  function playPause() {
+    const p = playerApi(), s = playerState();
+    if (!p) return toast("The autoplay isn't loaded (scripts/demo/stage-player.js)");
+    try {
+      if (s === "playing") { p.pause(); toast("Autoplay paused: <b>P</b> resumes, <b>Esc</b> stops it"); }
+      else if (s === "paused") { p.resume(); toast("Autoplay resumed"); }
+      else if (s === "resetting") toast("The autoplay is getting the phones ready…");
+      else {
+        if (!lobbyUp() && !playerBusy()) {
+          const fresh = !!(lastServer && lastServer.fresh === true);
+          if (Date.now() - playAskedAt > PLAY_CONFIRM_MS) {
+            playAskedAt = Date.now();
+            return toast(fresh ? "Play the whole show from the title? Press <b>P</b> again to play."
+              : "Play resets the demo first (fresh data, every phone restarts), then plays from the title. Press <b>P</b> again to do that.");
+          }
+        }
+        playAskedAt = 0;
+        const r = p.play(); if (r && typeof r.catch === "function") r.catch(() => {});
+      }
+    } catch (err) { toast("The autoplay couldn't start: " + esc((err && err.message) || err)); }
+  }
   function hotkey(k, e) {
     const repeat = !!(e && e.repeat), stop = () => { if (e) e.preventDefault(); };
-    if (k === "ArrowRight" || k === "PageDown" || k === " " || k === "Spacebar") { stop(); if (!repeat) next(); return; }
-    if (k === "ArrowLeft" || k === "PageUp") { stop(); if (!repeat) prev(); return; }
-    if (/^[1-9]$/.test(k)) { const i = Number(k) - 1; if (i < scenes.length) { stop(); go(i, 0, "jump"); } return; }
-    if (k === "Escape") { if (st.help) setHelp(false); else if (st.zoom) toggleZoom(null); return; }
+    const fwd = k === "ArrowRight" || k === "PageDown" || k === " " || k === "Spacebar", back = k === "ArrowLeft" || k === "PageUp", digit = /^[1-9]$/.test(k);
+    if ((fwd || back || digit) && lobbyUp()) {
+      stop();
+      if (repeat || back) return;
+      if (digit) { // that scene (the lobby just closes)
+        fxApi().lobby.hide({});
+        const i = Number(k) - 1;
+        if (i < scenes.length && (i !== st.scene || st.beat !== 0)) go(i, 0, "jump");
+        return;
+      }
+      fxApi().lobby.hide({ present: true }); // the opening lobby: the title; a lobby opened mid-show (L): it just closes
+      return;
+    }
+    if (fwd && playerState() === "error" && playerBusy()) { // stuck, and the presenter did the step by hand: carry on
+      stop();
+      if (repeat) return;
+      try { playerApi().resume(); } catch {}
+      return toast("Autoplay carries on with the next step");
+    }
+    if ((fwd || back || digit) && (playerState() === "playing" || playerState() === "resetting")) {
+      stop();
+      if (repeat) return;
+      try { playerApi().pause(); } catch {}
+      return toast("Autoplay paused: <b>P</b> resumes, <b>Esc</b> stops it, then the keys are yours");
+    }
+    if (fwd) { stop(); if (!repeat) next(); return; }
+    if (back) { stop(); if (!repeat) prev(); return; }
+    if (digit) { const i = Number(k) - 1; if (i < scenes.length) { stop(); go(i, 0, "jump"); } return; }
+    if (k === "Escape") {
+      if (st.help) setHelp(false);
+      else if (st.zoom) toggleZoom(null);
+      else if (["playing", "paused", "resetting", "error"].includes(playerState())) { try { playerApi().stop(); } catch {} toast("Autoplay stopped: the stage is yours"); }
+      else if (lobbyUp()) fxApi().lobby.hide({ present: true });
+      return;
+    }
+    if (k === "Enter" && lobbyUp()) { stop(); if (!repeat) playPause(); return; }
     if (k === "?" || k === "/" || k === "h" || k === "H") { stop(); setHelp(!st.help); return; }
     if (repeat) return;
     switch (k) {
+      case "p": case "P": stop(); playPause(); break;
+      case "l": case "L": stop(); if (fxApi()) fxApi().lobby.toggle(); else toast("The lobby isn't loaded (scripts/demo/stage-fx.js)"); break;
+      case "s": case "S": stop(); if (fxApi()) toast(fxApi().subtitles.toggle() ? "Subtitles on" : "Subtitles off"); break;
       case "f": case "F": stop(); toggleFullscreen(); break;
       case "z": case "Z": stop(); toggleZoom(null); break;
       case "r": restartScene(false); break;
@@ -845,8 +997,44 @@
     }
   }
 
+  /* ------------------------------------------------------------ window.Stage (contract [C])
+     The API of this page for the self-playing show (/__stage/player.js = scripts/demo/stage-player.js) and the effects
+     (/__stage/fx.js). config is null until /__stage.json has loaded ("stage:ready" then fires). Events on window:
+       "stage:ready"  {config}                                      once the settings have loaded
+       "stage:scene"  {scene, beat, sceneId, beatId, kind, how}     after every scene/beat change, the first one too
+       "stage:state"  the /__stage/state object                     after every poll (once a second)
+       "stage:day1-reset"  {}                                       Shift+R in Day 1 (the Day-1 account is being deleted)
+     retired: true once a newer stage window took over (this one stopped its phones, polls and autoplay).
+     phone(key) -> {key, iframe, el, origin, port, label, ready, startedAt, on} | null (ready: the app has drawn since its
+     last (re)start at startedAt; on: in this scene). go(si, bi) is a jump (no auto-invite); next() is the Next button. */
+  let lastServer = null;
+  function emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch {} }
+  window.Stage = {
+    get config() { return cfg; },
+    state() {
+      const s = scenes[st.scene], b = s && s.beats[st.beat];
+      return { scene: st.scene, beat: st.beat, sceneId: s ? s.key : null, beatId: b ? b.id : null, kind: s ? s.kind : null };
+    },
+    next() { if (cfg) next(); },
+    prev() { if (cfg) prev(); },
+    go(si, bi) { if (cfg) go(Number(si) || 0, Number(bi) || 0, "api"); },
+    phone(key) {
+      const ph = byKey.get(key);
+      return ph ? { key: ph.def.key, iframe: ph.iframe, el: ph.el, origin: ph.def.origin, port: ph.def.port, label: ph.def.label, ready: ph.ready, startedAt: ph.startedAt, on: ph.on } : null;
+    },
+    phones() { return phones.map((ph) => ph.def.key); },
+    toast(text) { toast(esc(text)); },
+    restartScene(hard) { return restartScene(!!hard); },
+    invite() { if (cfg) sendInvite(false); },
+    takeKeys() { takeKeysBack(); },
+    serverState() { return lastServer; },
+    get retired() { return !!st.retired; },
+  };
   init();
 })();
 </script>
+<link rel="stylesheet" href="/__stage/fx.css">
+<script src="/__stage/fx.js"></script>
+<script src="/__stage/player.js"></script>
 </body>
 </html>

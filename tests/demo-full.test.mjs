@@ -379,6 +379,28 @@ await check("Shift+R in Day 1 (POST /__stage/day1-reset from the stage page): th
   eq([after.uid, after.code], [null, null], "the Day-1 account and party are gone");
   eq((await request(P.app, "GET", "/__health")).json.app, "receipts-demo", "the demo is still up");
 });
+await check("one reset at a time: a second /__reset-begin gets 409, and npm run demo:reset then stops without wiping anything", async () => {
+  const T = { "X-Demo-Control": JSON.parse(readFileSync(path.join(LOGS, "control.json"), "utf8")).token };
+  const gen = (await request(P.stage, "GET", "/__stage/state")).json.generation;
+  eq((await request(P.app, "POST", "/__reset-begin", { headers: T })).status, 200, "the first reset begins");
+  try {
+    const again = await request(P.app, "POST", "/__reset-begin", { headers: T });
+    eq(again.status, 409, "a second one while it runs");
+    let rout = "";
+    const code = await new Promise((resolve) => {
+      const c = spawn(process.execPath, ["scripts/demo/run.mjs", "--reset", "--ports", String(K), "--no-open"], { cwd: ROOT, env: { ...process.env, DEMO_PORT_SET: String(K), DEMO_DESKTOP: DESKTOP }, stdio: ["ignore", "pipe", "pipe"] });
+      c.stdout.on("data", (d) => (rout += d)); c.stderr.on("data", (d) => (rout += d));
+      c.on("close", resolve);
+    });
+    const plain = rout.replace(/\x1b\[[0-9;]*m/g, "");
+    assert(code !== 0 && /Another reset is still running/.test(plain) && /Nothing was wiped/.test(plain) && !/Cleared Firestore/.test(plain), "exit " + code + ":\n" + plain.split("\n").slice(-8).join("\n"));
+    const lead = await serverDoc(`${PP}`);
+    assert(lead, "the party is still there");
+  } finally {
+    eq((await request(P.app, "POST", "/__reset-done", { headers: T })).status, 200, "the first reset finishes");
+  }
+  eq((await request(P.stage, "GET", "/__stage/state")).json.generation, gen + 1, "one new generation");
+});
 await check("the phone servers refuse a foreign Host (DNS rebinding can't read the sign-in helper)", async () => {
   const r = await request(P.phones[0], "GET", "/__start?as=mom", { host: `rebind.example:${P.phones[0]}` });
   eq(r.status, 421); assert(!r.text.includes("GLKFM"));

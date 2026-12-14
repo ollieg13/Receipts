@@ -229,6 +229,9 @@ await check("Day 1: the account signs up, makes the party; Mom joins; the family
   note(`Day-1 party ${d1a.code}`);
 });
 await check("first run bookkeeping: the bot failed nothing", () => eq(bot.status().counts.failed, 0, JSON.stringify(bot.status().errors)));
+await check("the stage's 'fresh' is gone: the bot saw Ollie's post, the void, his ballot and the Day-1 party, and answered (status().touched)", () => {
+  eq(bot.status().touched.slice().sort(), ["ballot", "day1", "family", "party", "post", "void"]); // family: the bot's own answers
+});
 
 /* ================================================================================================ the reset (as run.mjs does it) */
 console.log("\nnpm run demo:reset (the phones stay open until the stage restarts them)");
@@ -262,6 +265,7 @@ await check("the restarted bot writes nothing by itself: no reactions to the res
   await sleep((lastStep + live.ambient.afterMs) * SCALE + 3000);
   const s = bot.status();
   eq(s.counts.done, 0, "writes: " + JSON.stringify(s.fired.filter((f) => f.ok && f.as).map((f) => f.what)));
+  eq([s.touched, s.events], [[], []], "fresh again after the reset: nothing touched, no events (the stage's Play needs no second reset)");
   eq(diff(seeded, await dumpAll()), [], "the database is still the clean seed");
 });
 

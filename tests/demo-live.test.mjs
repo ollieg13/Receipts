@@ -110,9 +110,17 @@ const clock = () => NOW + (Date.now() - realStart);
 await clearAll();
 const summary = await seedFamily({ env, now: NOW, createAuth: false });
 const WK = summary.currentWeek;
-const lines = [];
-const startBot = (extra = {}) => startLiveFamily({ env, firestorePort: PORTS.firestore, authPort: PORTS.auth, clockOffsetMs: NOW - realStart, timeScale: SCALE, log: (l) => lines.push(l), ...extra });
+const lines = [], events = [];
+const startBot = (extra = {}) => startLiveFamily({ env, firestorePort: PORTS.firestore, authPort: PORTS.auth, clockOffsetMs: NOW - realStart, timeScale: SCALE, log: (l) => lines.push(l), onEvent: (e) => events.push(e), ...extra });
 let bot = await startBot();
+const EVENT_KEYS = ["at", "emoji", "kind", "member", "party", "scene", "target", "text", "who"];
+const evs = (f) => events.filter(f);
+await check("the fresh seed: the bot reports nothing and the presenter has touched nothing (the stage's 'fresh')", () => {
+  eq(events, []);
+  const s = bot.status();
+  eq([s.touched, s.events], [[], []]);
+  assert(Object.values(s.watching).every(Boolean), "watching everything");
+});
 
 const devices = [];
 async function open(key, { code = CODE, actseen = clock(), uid = UID[key], email = `${key}@${family.login.emailDomain}`, name = NAME[key], search = "", saved = null, wait = true } = {}) {
@@ -137,6 +145,14 @@ await check("Ollie posts the Workout on his phone (real page script): 'Posted. U
   assert(/Posted\. Up to #1/.test(ollie.lastToast()), "toast: " + ollie.lastToast());
   liveId = ollie.S.log.find((e) => e.memberId === UID.ollie && e.taskId === (family.liveTask || "t_workout") && e.weekKey === WK && Math.abs(e.ts - clock()) < 60000).id;
 });
+await check("event: Ollie's live post, as the presenter's action ({kind: post, member: ollie, target, scene: later}); touched: post", async () => {
+  await until(() => evs((e) => e.kind === "post" && e.target === liveId).length, "the post event", 5000);
+  const [e] = evs((x) => x.kind === "post" && x.target === liveId);
+  eq([e.member, e.who, e.party, e.scene, e.emoji], ["ollie", "Ollie", CODE, "later", null]);
+  assert(/^Ollie posted .+ \(\+\d+\)$/.test(e.text), e.text);
+  assert(Math.abs(e.at - Date.now()) < 60000, "at: the real clock");
+  assert(bot.status().touched.includes("post"), "touched: " + bot.status().touched);
+});
 const want = live.ollieLivePost.steps;
 const lastStep = Math.max(...want.map((s) => s.afterMs));
 await check("the family reacts within the scripted time (" + (lastStep / 1000) + " s at full speed), each reaction stored as the app stores it", async () => {
@@ -148,6 +164,7 @@ await check("the family reacts within the scripted time (" + (lastStep / 1000) +
     assert(mine && typeof mine[s.react] === "number", `${s.member} ${s.react} missing`);
     assert(Math.abs(mine[s.react] - clock()) < 60000, `${s.member}'s reaction isn't stamped with the app's clock`);
   }
+  assert(bot.status().touched.includes("family"), "touched: the bot's own writes count too (the data isn't the seed any more)");
 });
 await check("comments have the app's exact shape (id, authorId, authorName, text, ts) and the right order", async () => {
   const c = await serverDoc(`${PP}/comments/${liveId}`);
@@ -166,6 +183,21 @@ await check("Ollie's phone shows them: reaction counts, the comments and the bel
   assert(n >= want.length, `the bell counts ${n}, expected at least ${want.length}`);
   note(`Ollie's bell: ${n} new; reactions ${Object.entries(counts).map(([e, k]) => e + k).join(" ")}`);
 });
+await check("events: one per reaction and comment the family wrote, in order, each with who, emoji/quote, the post and a human line", () => {
+  const mine = evs((e) => (e.kind === "react" || e.kind === "comment") && e.target === liveId);
+  // each one, once; in about the scripted order (here the steps are 0.3 s apart, so under load neighbours can swap)
+  const got = mine.map((e) => JSON.stringify([e.kind, e.member, e.emoji || e.quote]));
+  const exp = want.map((s) => JSON.stringify([s.react ? "react" : "comment", s.member, s.react || s.comment]));
+  eq([...got].sort(), [...exp].sort());
+  for (const [i, g] of got.entries()) assert(Math.abs(exp.indexOf(g) - i) <= 3, `${g} is #${i + 1}, scripted #${exp.indexOf(g) + 1}`);
+  for (const e of mine) {
+    for (const k of EVENT_KEYS) assert(k in e, "no " + k);
+    eq([e.who, e.party, e.scene], [NAME[e.member], CODE, "later"]);
+    if (e.kind === "react") eq(e.text, `${NAME[e.member]} ${e.emoji} Ollie's Workout`);
+    else eq(e.text, `${NAME[e.member]}: "${e.quote}"`);
+  }
+  assert(bot.status().events.length >= mine.length, "status() has them too");
+});
 await check("the bot's writes are real: the rules refuse Grandma writing Mom's reaction or a comment in Matthew's name", async () => {
   const g = env.authenticatedContext(UID.grandma).firestore();
   assert(await refused(g.doc(`${PP}/reactions/${liveId}`).set({ [UID.mom]: { [REACTION_EMOJI[0]]: clock() } }, { merge: true })), "foreign reaction accepted");
@@ -183,6 +215,14 @@ await check("Ollie voids Matthew's fake run: Matthew protests, Nick says 'Busted
   eq(tail, steps.filter((s) => s.on === "fake").map((s) => [s.member, s.comment]));
   await until(() => commentsOn(ollie, live.fakeVoided.postId).some((x) => x.text === "Busted."), "Ollie's phone to show 'Busted.'", 8000);
 });
+await check("event: the void ({kind: void, member: ollie, target: the fake}) and Matthew's protest after it; touched: void", () => {
+  const v = evs((e) => e.kind === "void");
+  eq(v.length, 1);
+  eq([v[0].member, v[0].target, v[0].text, v[0].scene], ["ollie", live.fakeVoided.postId, "Ollie voided Matthew's fake post", "later"]);
+  const after = events.slice(events.indexOf(v[0]) + 1).filter((e) => e.kind === "comment");
+  eq(after.map((e) => e.member), live.fakeVoided.steps.filter((s) => s.comment).map((s) => s.member));
+  assert(bot.status().touched.includes("void"), "touched");
+});
 await check("Ollie's ballot decides the vote: Joe comments on the result (Penalty tab), Grandma comments on Ollie's post", async () => {
   await ollie.click("approve-toggle", { period: WK, key: "o0" });
   await ollie.click("submit-ballot", { period: WK });
@@ -196,6 +236,14 @@ await check("Ollie's ballot decides the vote: Joe comments on the result (Penalt
   assert(ollie.html.includes(text.replace(/'/g, "&#39;")) || ollie.html.includes(text), "the Penalty tab shows Joe's comment");
   await until(async () => (await serverDoc(`${PP}/comments/${liveId}`)).items.some((i) => i.authorId === UID.grandma && /rakes/.test(i.text)), "Grandma's comment", 9000);
   note(`result: ${winner}; Joe: "${text}"`);
+});
+await check("event: the vote ({kind: vote, member: ollie (his ballot decided it), text 'Joe: <result>'}); Joe's comment on it; touched: ballot", () => {
+  const v = evs((e) => e.kind === "vote");
+  eq(v.length, 1);
+  eq([v[0].member, v[0].who, v[0].target, v[0].text], ["ollie", "Ollie", null, `Joe: ${ollie.S.punishments[WK].winner.text}`]);
+  const joe = evs((e) => e.kind === "comment" && e.member === "joe" && e.target === null);
+  eq(joe.length, 1, "Joe's comment on the result"); eq(joe[0].quote, ollie.S.punishments[WK].appeal.text);
+  assert(bot.status().touched.includes("ballot"), "touched");
 });
 await check("after the vote (ambient.after = vote), a family member posts a photo: one per Ollie post; Ollie stays #1 and Joe is still the only one in last place", async () => {
   eq(live.ambient.after, "vote", "live.json: not between the post and the void (it would move the cards under the presenter's finger)");
@@ -213,6 +261,11 @@ await check("after the vote (ambient.after = vote), a family member posts a phot
   const lastPts = b[b.length - 1].pts;
   eq(b.filter((r) => r.pts === lastPts).map((r) => r.key), ["joe"], "sole last place");
   note(`${NAME[KEY[p.memberId]]} posted ${p.taskName} (+${p.points}): ${b.slice(0, 4).map((r) => r.key + " " + r.pts).join(", ")} … joe ${lastPts}`);
+});
+await check("event: the family's photo after the vote ({kind: post} by someone else, scene later)", () => {
+  const p = evs((e) => e.kind === "post" && e.member !== "ollie" && e.scene === "later");
+  eq(p.length, 1); eq(p[0].target, stableId(`ambient|${CODE}|${liveId}`));
+  assert(/ posted .+ \(\+\d+\)$/.test(p[0].text), p[0].text);
 });
 await check("status() lists every trigger with nothing failed", async () => {
   const s = bot.status();
@@ -301,6 +354,13 @@ await check("a brand-new account creates the party on stage the way the app does
   await until(() => bot.status().day1.some((p) => p.code === d1.code), "the bot to notice the new party", 8000);
   note(`party ${d1.code}, ${(d1.party.customTasks || []).length} tasks (${d1.party.mode})`);
 });
+await check("event: the Day-1 party appears ({kind: party, member: ollie, scene: day1, party: its code}); touched: day1 and party", async () => {
+  await until(() => evs((e) => e.kind === "party" && e.party === d1.code).length, "the party event", 5000);
+  const [e] = evs((x) => x.kind === "party" && x.party === d1.code);
+  eq([e.member, e.who, e.scene, e.text], ["ollie", day1.account.name, "day1", `${day1.account.name} started "${day1.party.name}"`]);
+  const t = bot.status().touched;
+  assert(t.includes("day1") && t.includes("party"), "touched: " + t);
+});
 await check("nothing happens until Mom joins; then the family joins one by one as themselves", async () => {
   await sleep(1500);
   eq(Object.keys((await serverDocs(`parties/${d1.code}/members`)).map((m) => m.id)).length, 1, "only the creator before Mom joins");
@@ -318,6 +378,14 @@ await check("nothing happens until Mom joins; then the family joins one by one a
   await until(() => Object.keys(mom.S.members).length === members.length, "Mom's phone to show everyone", 8000);
   await until(() => Object.keys(d1.c.S.members).length === members.length, "Ollie's new phone to show everyone", 8000);
 });
+await check("events: Mom joins (the presenter, on her phone), then the family, each {kind: join, scene: day1}", () => {
+  const j = evs((e) => e.kind === "join" && e.party === d1.code);
+  // Mom first; the family's joins are timers a second or two apart (scaled down here), so under load two of them can
+  // land in either order: compare them as a set
+  eq(j.map((e) => e.member)[0], "mom");
+  eq(j.map((e) => e.member).slice(1).sort(), day1.joiners.map((x) => x.member).sort());
+  for (const e of j) { eq([e.scene, e.who, e.text], ["day1", NAME[e.member], `${NAME[e.member]} joined "${day1.party.name}"`]); }
+});
 await check("Grandma posts first (a walk, her caption, the S02 photo) and the family reacts", async () => {
   await until(async () => (await serverDocs(`parties/${d1.code}/log`)).length >= 1, "Grandma's post", (day1.firstPost.afterMs) * SCALE + 8000);
   const [p] = await serverDocs(`parties/${d1.code}/log`);
@@ -330,6 +398,13 @@ await check("Grandma posts first (a walk, her caption, the S02 photo) and the fa
   const last = Math.max(...live.day1.afterFirstPost.map((s) => s.afterMs));
   await until(async () => { const c = await serverDoc(`parties/${d1.code}/comments/${p.id}`); return c && c.items.length >= live.day1.afterFirstPost.filter((s) => s.comment).length; }, "the comment on Grandma's post", last * SCALE + 8000);
   note(`Grandma: ${p.taskName} (+${p.points}) "${p.note}"`);
+});
+await check("events: Grandma's first post and the reactions to it, all scene day1 of that party", async () => {
+  const p = evs((e) => e.kind === "post" && e.party === d1.code);
+  eq(p.map((e) => e.member), [day1.firstPost.member]);
+  await until(() => evs((e) => e.party === d1.code && e.target === p[0].target && (e.kind === "react" || e.kind === "comment")).length >= 1, "the Day-1 reaction events", 8000);
+  assert(evs((e) => e.party === d1.code).every((e) => e.scene === "day1"), "scene day1");
+  assert(events.every((e) => ["join", "post", "react", "comment", "void", "vote", "party", "other"].includes(e.kind) && EVENT_KEYS.every((k) => k in e)), "every event has the schema");
 });
 await check("if Mom never joins, the family joins anyway after momWaitMs; a party with no tasks gets the fallback walk", async () => {
   await bot.stop();
