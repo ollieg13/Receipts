@@ -97,11 +97,11 @@
     "Take out the trash for a week"
   ],
   "penaltyHistory": [
-    { "week": -5, "target": "zach", "winner": "Rake the leaves at Grandma's", "others": ["Clean out the garage", "Take out the trash for a week"], "openedBy": "mom", "proof": { "note": "Leaves are done. Grandma paid me in cookies.", "kind": "leaves", "shot": null } },
-    { "week": -4, "target": "joe", "winner": "Clean out the garage", "others": ["Do the dishes after Sunday dinner", "Plan the next family game night"], "openedBy": "tracy", "proof": { "note": "Garage is clean. Found my old golf clubs.", "kind": "garage", "shot": null } },
-    { "week": -3, "target": "keilah", "winner": "Make breakfast for the whole house", "others": ["Walk the dog every day for a week", "Set and clear the table for a week"], "openedBy": "grandma", "proof": { "note": "Pancakes for eleven people. Never again.", "kind": "breakfast", "shot": null } },
-    { "week": -2, "target": "dad", "winner": "Do the dishes after Sunday dinner", "others": ["Fold everyone's laundry for a week", "Take out the trash for a week"], "openedBy": "mollie", "proof": { "note": "All of them. Even the roasting pan.", "kind": "dishes", "shot": null }, "appeal": "For the record, I was traveling for work that week." },
-    { "week": -1, "target": "nick", "winner": "Wash Grandma's car", "others": ["Bake dessert for the next family dinner", "Call Grandma every day for a week"], "openedBy": "keilah", "proof": { "note": "Grandma's car has never been this clean.", "kind": "car", "shot": "S01", "day": -1, "time": "16:40" } }
+    { "week": -5, "target": "zach", "winner": "Rake the leaves at Grandma's", "others": ["Clean out the garage", "Take out the trash for a week"], "openedBy": "mom", "proof": { "note": "Leaves are done. Grandma paid me in cookies.", "kind": "leaves", "shot": "S31" } },
+    { "week": -4, "target": "joe", "winner": "Clean out the garage", "others": ["Do the dishes after Sunday dinner", "Plan the next family game night"], "openedBy": "tracy", "proof": { "note": "Garage is clean. Found my old golf clubs.", "kind": "garage", "shot": "S32" } },
+    { "week": -3, "target": "keilah", "winner": "Make breakfast for the whole house", "others": ["Walk the dog every day for a week", "Set and clear the table for a week"], "openedBy": "grandma", "proof": { "note": "Pancakes for eleven people. Never again.", "kind": "breakfast", "shot": "S33" } },
+    { "week": -2, "target": "dad", "winner": "Do the dishes after Sunday dinner", "others": ["Fold everyone's laundry for a week", "Take out the trash for a week"], "openedBy": "mollie", "proof": { "note": "All of them. Even the roasting pan.", "kind": "dishes", "shot": "S34", "video": "V02" }, "appeal": "For the record, I was traveling for work that week." },
+    { "week": -1, "target": "nick", "winner": "Wash Grandma's car", "others": ["Bake dessert for the next family dinner", "Call Grandma every day for a week"], "openedBy": "keilah", "proof": { "note": "Grandma's car has never been this clean.", "kind": "car", "shot": "S01", "video": "V01", "day": -1, "time": "16:40" } }
   ],
   "currentVote": {
     "target": "joe",
@@ -122,7 +122,7 @@
     "posts": [
       { "id": "w0_grandma_walk", "member": "grandma", "task": "t_walk", "time": "06:15", "caption": "Out the door at 6:15. Frost on the car.", "shot": "S02" },
       { "id": "w0_grandma_garden", "member": "grandma", "task": "t_garden", "time": "08:05", "caption": "Watered the winter plants", "shot": "S03" },
-      { "id": "w0_matthew_sleep", "member": "matthew", "task": "t_sleep", "time": "06:40", "caption": "8 hours. Feeling great", "shot": null },
+      { "id": "w0_matthew_sleep", "member": "matthew", "task": "t_sleep", "time": "06:40", "caption": "8 hours. Feeling great", "shot": "S29" },
       { "id": "w0_matthew_fake", "member": "matthew", "task": "t_run", "time": "08:50", "caption": "Ran 26 miles before breakfast", "shot": "S04", "fake": true, "comments": [["nick", "That's your couch"], ["keilah", "Matthew. You were asleep next to me."], ["grandma", "Is that the TV remote?"]] },
       { "id": "w0_keilah_workout", "member": "keilah", "task": "t_workout", "time": "06:05", "caption": "Spin class, front row", "shot": "S05" },
       { "id": "w0_maddy_read", "member": "maddy", "task": "t_read", "time": "07:20", "caption": "Coffee and chapter 12", "shot": "S06" },
@@ -134,7 +134,7 @@
       { "id": "w0_ollie_read", "member": "ollie", "task": "t_read", "time": "07:35", "caption": "Two chapters before school", "shot": "S28" },
       { "id": "w0_mollie_sleep", "member": "mollie", "task": "t_sleep", "time": "07:00", "caption": "8 hours 15 minutes", "shot": "S12" },
       { "id": "w0_nick_dishes", "member": "nick", "task": "t_dishes", "time": "07:30", "caption": "Breakfast dishes before work", "shot": "S13" },
-      { "id": "w0_zach_sleep", "member": "zach", "task": "t_sleep", "time": "07:15", "caption": "Finally slept in", "shot": null }
+      { "id": "w0_zach_sleep", "member": "zach", "task": "t_sleep", "time": "07:15", "caption": "Finally slept in", "shot": "S30" }
     ]
   },
   "lastWeekend": {
@@ -157,34 +157,92 @@
     ]
   },
   "shots": [
-    { "id": "S01", "for": "Nick's penalty proof, pinned at the top of the feed", "shoot": "A freshly washed car, ideally with a bucket and sponge next to it. Any car is fine." },
-    { "id": "S02", "for": "Grandma, Walk 30 minutes (Monday morning)", "shoot": "A street or path in early morning light, or walking shoes on the sidewalk." },
-    { "id": "S03", "for": "Grandma, Garden (Monday morning)", "shoot": "Houseplants or a plant on a windowsill being watered." },
-    { "id": "S04", "for": "Matthew's FAKE run (the post you void live)", "shoot": "A couch with a blanket and a TV remote. Funnier if someone is lying on it." },
-    { "id": "S05", "for": "Keilah, Workout (spin class)", "shoot": "Gym equipment, a stationary bike, or dumbbells." },
-    { "id": "S06", "for": "Maddy, Read 30 minutes", "shoot": "An open book next to a cup of coffee." },
-    { "id": "S07", "for": "Mom, Yoga or stretching", "shoot": "A yoga mat rolled out on the floor." },
-    { "id": "S08", "for": "Dad, Walk 30 minutes", "shoot": "A different street or path, or the dog on a leash if you have one." },
-    { "id": "S09", "for": "Tracy, Walk 30 minutes", "shoot": "Trees or houses along a neighborhood walk." },
-    { "id": "S10", "for": "Olivia, Yoga or stretching", "shoot": "Sneakers and a water bottle on the floor." },
-    { "id": "S11", "for": "Ollie, Sleep 8 hours", "shoot": "A made bed, or a phone alarm or sleep app screen showing the morning." },
-    { "id": "S12", "for": "Mollie, Sleep 8 hours", "shoot": "A different made bed, or a phone on a nightstand." },
-    { "id": "S13", "for": "Nick, Do the dishes", "shoot": "A full dish rack or an empty, clean sink." },
-    { "id": "S14", "for": "Mom, Cook dinner for the family (Sunday)", "shoot": "Dinner on the table or a dish fresh out of the oven." },
-    { "id": "S15", "for": "Tracy, Family dinner, phones away", "shoot": "Phones in a basket or bowl, or a set dinner table." },
-    { "id": "S16", "for": "Ollie, Practice an instrument", "shoot": "A guitar, piano, or whatever instrument is in the house." },
-    { "id": "S17", "for": "Ollie, Clean a room", "shoot": "A tidy bedroom or desk." },
-    { "id": "S18", "for": "Grandma, Bake something", "shoot": "Cookies on a tray or a plate of baked goods." },
-    { "id": "S19", "for": "Mollie, Go for a run", "shoot": "Running shoes, or a run route on a phone screen." },
-    { "id": "S20", "for": "Dad, Do the dishes (after Sunday dinner)", "shoot": "A big stack of clean dishes or a dishwasher being loaded." },
-    { "id": "S21", "for": "Joe, Yard work", "shoot": "Raked leaves, a rake, or a lawn." },
-    { "id": "S22", "for": "Matthew, Meal prep for the week", "shoot": "Food containers lined up on a counter." },
-    { "id": "S23", "for": "Maddy, Hike", "shoot": "A trail, hill, or view outdoors." },
-    { "id": "S24", "for": "Zach, Play a sport", "shoot": "A basketball, hoop, or court." },
-    { "id": "S25", "for": "Olivia, Play a sport", "shoot": "A soccer ball, cleats, or a field." },
-    { "id": "S26", "for": "Keilah, Cook dinner for the family", "shoot": "A pot of soup on the stove." },
-    { "id": "S27", "for": "Ollie, Workout (Saturday)", "shoot": "Weights, a gym, or workout shoes." },
-    { "id": "S28", "for": "Ollie, Read 30 minutes (Monday morning)", "shoot": "A book on your desk or nightstand (a different one from S06)." },
-    { "id": "LIVE", "for": "The photo you post LIVE during the demo (Workout)", "shoot": "A workout photo you took yourself. Saved as demo/gullick/live/workout.jpg; the demo copies it to your Desktop." }
-  ]
+    {"id": "S01", "for": "Nick's penalty proof: Grandma's car, washed", "shoot": "A freshly washed car, ideally with a bucket and sponge next to it. Any car is fine.", "where": "Scene 2: pinned at the top of every phone's feed. Only used when there is no clip V01.", "priority": 1, "place": "car", "min": true},
+    {"id": "S02", "for": "Grandma, Walk 30 minutes (Monday morning)", "shoot": "A street or path in early morning light, or walking shoes on the sidewalk.", "where": "Scene 1: the first photo in the brand-new party (Grandma's first post, on the Day-1 phone and Mom's). Scene 2: in every feed and Grandma's story ring.", "priority": 1, "place": "outdoors", "min": true},
+    {"id": "S03", "for": "Grandma, Garden (Monday morning)", "shoot": "Houseplants or a plant on a windowsill being watered.", "where": "Scene 2: near the top of every feed, right under Matthew's fake run; Grandma's story ring.", "priority": 1, "place": "home", "min": true},
+    {"id": "S04", "for": "Matthew's FAKE run (the post you void live)", "shoot": "A couch with a blanket and a TV remote. Funnier if someone is lying on it.", "where": "Scene 2: the newest post in every feed and in Standings > Posts, where Ollie voids it.", "priority": 1, "place": "home", "min": true},
+    {"id": "S05", "for": "Keilah, Workout (spin class)", "shoot": "Gym equipment, a stationary bike, or dumbbells.", "where": "Scene 2: this week's posts in every feed; Keilah's story ring.", "priority": 1, "place": "gym"},
+    {"id": "S06", "for": "Maddy, Read 30 minutes", "shoot": "An open book next to a cup of coffee.", "where": "Scene 2: this week's posts in every feed; Maddy's story ring.", "priority": 1, "place": "desk"},
+    {"id": "S07", "for": "Mom, Yoga or stretching", "shoot": "A yoga mat rolled out on the floor.", "where": "Scene 2: Mom's own Monday post, in every feed and her story ring.", "priority": 1, "place": "gym"},
+    {"id": "S08", "for": "Dad, Walk 30 minutes", "shoot": "A different street or path, or the dog on a leash if you have one.", "where": "Scene 2: this week's posts in every feed; Dad's story ring.", "priority": 1, "place": "outdoors"},
+    {"id": "S09", "for": "Tracy, Walk 30 minutes", "shoot": "Trees or houses along a neighborhood walk.", "where": "Scene 2: near the top of every feed; Tracy's story ring.", "priority": 1, "place": "outdoors"},
+    {"id": "S10", "for": "Olivia, Yoga or stretching", "shoot": "Sneakers and a water bottle on the floor.", "where": "Scene 2: this week's posts in every feed; Olivia's story ring.", "priority": 1, "place": "gym"},
+    {"id": "S11", "for": "Ollie, Sleep 8 hours", "shoot": "A made bed, or a phone alarm or sleep app screen showing the morning.", "where": "Scene 2: Ollie's Monday post: every feed, his story ring and the first row of his profile.", "priority": 1, "place": "home", "min": true},
+    {"id": "S12", "for": "Mollie, Sleep 8 hours", "shoot": "A different made bed, or a phone on a nightstand.", "where": "Scene 2: this week's posts in every feed; Mollie's story ring.", "priority": 1, "place": "home"},
+    {"id": "S13", "for": "Nick, Do the dishes", "shoot": "A full dish rack or an empty, clean sink.", "where": "Scene 2: near the top of every feed; Nick's story ring.", "priority": 1, "place": "kitchen"},
+    {"id": "S14", "for": "Mom, Cook dinner for the family (Sunday)", "shoot": "Dinner on the table or a dish fresh out of the oven.", "where": "Sunday's posts, just below Monday's in the feed; Mom's profile.", "priority": 2, "place": "kitchen"},
+    {"id": "S15", "for": "Tracy, Family dinner, phones away", "shoot": "Phones in a basket or bowl, or a set dinner table.", "where": "Sunday's posts in the feed; Tracy's profile.", "priority": 2, "place": "kitchen"},
+    {"id": "S16", "for": "Ollie, Practice an instrument", "shoot": "A guitar, piano, or whatever instrument is in the house.", "where": "Scene 2: Ollie's profile grid, top rows; Sunday in the feed.", "priority": 1, "place": "desk"},
+    {"id": "S17", "for": "Ollie, Clean a room", "shoot": "A tidy bedroom or desk.", "where": "Scene 2: Ollie's profile grid, top rows; Sunday in the feed.", "priority": 1, "place": "home"},
+    {"id": "S18", "for": "Grandma, Bake something", "shoot": "Cookies on a tray or a plate of baked goods.", "where": "Sunday's posts in the feed; Grandma's profile.", "priority": 2, "place": "kitchen"},
+    {"id": "S19", "for": "Mollie, Go for a run", "shoot": "Running shoes, or a run route on a phone screen.", "where": "Sunday's posts in the feed; Mollie's profile.", "priority": 2, "place": "gym"},
+    {"id": "S20", "for": "Dad, Do the dishes (after Sunday dinner)", "shoot": "A big stack of clean dishes or a dishwasher being loaded.", "where": "Sunday's posts in the feed (the first one below Monday's); Dad's profile.", "priority": 2, "place": "kitchen"},
+    {"id": "S21", "for": "Joe, Yard work", "shoot": "Raked leaves, a rake, or a lawn.", "where": "Saturday's posts in the feed; Joe's profile.", "priority": 2, "place": "outdoors"},
+    {"id": "S22", "for": "Matthew, Meal prep for the week", "shoot": "Food containers lined up on a counter.", "where": "Sunday's posts in the feed; Matthew's profile.", "priority": 2, "place": "kitchen"},
+    {"id": "S23", "for": "Maddy, Hike", "shoot": "A trail, hill, or view outdoors.", "where": "Saturday's posts in the feed; Maddy's profile.", "priority": 2, "place": "outdoors"},
+    {"id": "S24", "for": "Zach, Play a sport", "shoot": "A basketball, hoop, or court.", "where": "Saturday's posts in the feed; Zach's profile.", "priority": 2, "place": "gym"},
+    {"id": "S25", "for": "Olivia, Play a sport", "shoot": "A soccer ball, cleats, or a field.", "where": "Saturday's posts in the feed; Olivia's profile.", "priority": 2, "place": "gym"},
+    {"id": "S26", "for": "Keilah, Cook dinner for the family", "shoot": "A pot of soup on the stove.", "where": "Saturday's posts in the feed; Keilah's profile.", "priority": 2, "place": "kitchen"},
+    {"id": "S27", "for": "Ollie, Workout (Saturday)", "shoot": "Weights, a gym, or workout shoes.", "where": "Scene 2: Ollie's profile grid, top rows; Saturday in the feed.", "priority": 1, "place": "gym"},
+    {"id": "S28", "for": "Ollie, Read 30 minutes (Monday morning)", "shoot": "A book on your desk or nightstand (a different one from S06).", "where": "Scene 2: Ollie's Monday post: every feed, his story ring and the first row of his profile.", "priority": 1, "place": "desk", "min": true},
+    {"id": "S29", "for": "Matthew, Sleep 8 hours (Monday morning)", "shoot": "A phone alarm or sleep-tracker screen showing about 8 hours (crop out names), or a bed in morning light. Different from S11 and S12.", "where": "Scene 2: this week's posts in every feed; Matthew's story ring.", "priority": 1, "place": "home"},
+    {"id": "S30", "for": "Zach, Sleep 8 hours: \"Finally slept in\" (Monday morning)", "shoot": "Sun coming through the curtains, or a messy bed with a game controller on it.", "where": "Scene 2: this week's posts in every feed; Zach's story ring.", "priority": 1, "place": "home"},
+    {"id": "S31", "for": "Zach's penalty proof: raked the leaves at Grandma's (5 weeks ago)", "shoot": "Bags or a pile of raked leaves, or a rake leaning on a fence.", "where": "Zach's profile grid and the feed five weeks back.", "priority": 3, "place": "outdoors"},
+    {"id": "S32", "for": "Joe's penalty proof: cleaned out the garage (4 weeks ago)", "shoot": "A tidy garage shelf, or golf clubs leaning on a wall.", "where": "Joe's profile grid and the feed four weeks back.", "priority": 3, "place": "car"},
+    {"id": "S33", "for": "Keilah's penalty proof: breakfast for the whole house (3 weeks ago)", "shoot": "A stack of pancakes, or a big breakfast on the table.", "where": "Keilah's profile grid and the feed three weeks back.", "priority": 3, "place": "kitchen"},
+    {"id": "S34", "for": "Dad's penalty proof: dishes after Sunday dinner (2 weeks ago)", "shoot": "A clean roasting pan on the drying rack, or a full rack of clean dishes.", "where": "Dad's profile grid and the feed two weeks back. Only used when there is no clip V02.", "priority": 3, "place": "kitchen"},
+    {"id": "LIVE", "for": "The photo you post LIVE during the demo (Workout)", "shoot": "A workout photo you took yourself: weights, a gym, shoes by the door. The demo copies it to your Desktop so it is one click away in the file picker.", "where": "Scene 2: Ollie posts it live (Workout, +15 pts, up to #1); it shows up on Mom's and Grandma's phones at once.", "priority": 1, "place": "gym", "min": true}
+  ],
+  "videos": [
+    {"id": "V01", "for": "Nick's penalty proof: washing Grandma's car (clip)", "shoot": "A short video, 5 to 15 seconds, of someone sponging or rinsing a car. Hold the phone upright and keep the action in the middle: the app shows the centre square. The first 8 seconds are used, without sound.", "where": "Scene 2: pinned at the top of every phone's feed, playing by itself (muted, looping); Nick's profile grid. Replaces S01.", "priority": 1, "place": "car", "start": 0},
+    {"id": "V02", "for": "Dad's penalty proof: the dishes after Sunday dinner (clip)", "shoot": "A short video of someone scrubbing a big pan or drying a stack of plates. Keep the action in the middle; the first 8 seconds are used, without sound.", "where": "Dad's profile grid and the feed two weeks back. Replaces S34.", "priority": 3, "place": "kitchen", "start": 0}
+  ],
+  "photoPool": {
+    "about": "Extra photos for the ~300 older posts the seeder makes up: demo/gullick/photos/pool/<kind>-<n>.jpg, e.g. pool/walk-1.jpg. Each older post takes one of its kind (in turn, so neighbouring posts differ); a kind without any keeps its emoji pictures. count is how many the photo list asks for; up to 4 per kind are used.",
+    "kinds": {
+      "walk": {"count": 3, "place": "outdoors", "shoot": "A sidewalk, a path, walking shoes, a street. Any walk from your camera roll."},
+      "workout": {"count": 3, "place": "gym", "shoot": "Dumbbells, a gym, a bench, workout shoes."},
+      "run": {"count": 3, "place": "gym", "shoot": "Running shoes, a trail, a running app's map (crop out names)."},
+      "bike": {"count": 2, "place": "outdoors", "shoot": "A bike, a helmet, a bike path."},
+      "sport": {"count": 3, "place": "gym", "shoot": "A ball (basketball, soccer, golf), a court, a field."},
+      "hike": {"count": 2, "place": "outdoors", "shoot": "A trail, a hill, a view."},
+      "yoga": {"count": 3, "place": "gym", "shoot": "A yoga mat, a stretch, a quiet corner of the living room."},
+      "sleep": {"count": 3, "place": "home", "shoot": "A made bed, a nightstand, an alarm or sleep screen."},
+      "phone": {"count": 2, "place": "home", "shoot": "A phone face down or in a drawer, a book instead of a screen."},
+      "read": {"count": 3, "place": "desk", "shoot": "An open book, a stack of books, an e-reader."},
+      "puzzle": {"count": 2, "place": "desk", "shoot": "A crossword, a jigsaw puzzle, a sudoku."},
+      "music": {"count": 2, "place": "desk", "shoot": "An instrument: guitar, piano keys, sheet music."},
+      "cook": {"count": 3, "place": "kitchen", "shoot": "A pot on the stove, dinner on a plate, vegetables on a board."},
+      "dishes": {"count": 2, "place": "kitchen", "shoot": "A clean sink, a full drying rack, a dishwasher."},
+      "clean": {"count": 3, "place": "home", "shoot": "A tidy room, a vacuum cleaner, a clean desk."},
+      "laundry": {"count": 2, "place": "home", "shoot": "Folded laundry, a laundry basket."},
+      "yard": {"count": 2, "place": "outdoors", "shoot": "A rake, a mown lawn, a bag of leaves."},
+      "garden": {"count": 2, "place": "home", "shoot": "Houseplants, a watering can, a garden bed."},
+      "bake": {"count": 3, "place": "kitchen", "shoot": "Cookies, bread, a cake, a muffin tray."},
+      "mealprep": {"count": 2, "place": "kitchen", "shoot": "Food boxes lined up on the counter."},
+      "call": {"count": 3, "place": "home", "shoot": "A phone on a call or video call. Crop out names, and faces of anyone who hasn't agreed."},
+      "dinner": {"count": 2, "place": "kitchen", "shoot": "A set table, phones in a basket."},
+      "help": {"count": 2, "place": "outdoors", "shoot": "Carrying a neighbour's bins in, a shovelled path, a borrowed ladder."}
+    }
+  },
+  "avatars": {
+    "about": "Profile photos (demo/gullick/photos/avatars/<member>.jpg). A real face only with that person's OK; otherwise a pet, an object that stands for them, or their initial drawn big on paper. Without one, the app draws its own avatar.",
+    "minimum": ["ollie", "mom", "grandma"],
+    "onStage": ["ollie", "mom", "grandma", "matthew", "nick", "joe"],
+    "ideas": {
+      "ollie": "dumbbells or a guitar",
+      "mollie": "running shoes or a book",
+      "mom": "a yoga mat or a favourite mug",
+      "dad": "a rake or a bike helmet",
+      "grandma": "her garden or a crossword",
+      "tracy": "a set dinner table",
+      "joe": "the grill or a golf ball",
+      "matthew": "a meal-prep box or a dumbbell",
+      "nick": "a games controller or a soapy sponge",
+      "keilah": "a coffee cup or a spin bike",
+      "maddy": "a plant or hiking boots",
+      "zach": "a basketball",
+      "olivia": "a soccer ball"
+    }
+  }
 }

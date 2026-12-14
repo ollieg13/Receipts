@@ -16,6 +16,7 @@ coverage/
 
 # live demo (npm run demo): generated files, and family photos that must never be committed
 demo/.site/
+demo/.site-*/
 demo/.logs/
 demo/gullick/.build/
 demo/gullick/photos/**/*.[jJ][pP][gG]

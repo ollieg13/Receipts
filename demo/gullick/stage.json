@@ -1,0 +1,65 @@
+{
+  "about": "The stage show (scripts/demo/stage.html, served by scripts/demo/stage.mjs at http://127.0.0.1:5059/). Edit the words freely: the stage reads this file every time it loads (press Cmd-R on the stage). Phones: 'port' is 'app' or 'phones.0'..'phones.2' of the port set (scripts/demo/ports.mjs); 'start' is the address each phone opens ({member} is filled in). Scenes play in order; each beat can have a caption (the line at the bottom) and an action ('invite' = open the Day-1 invite link on the invitee's phone). 'budgetSec' only colours the timer. A scene's phone can have 'hold': 'invite' (it shows a lock screen, with 'holdNote' under the time, until the Day-1 invite is sent). A beat's 'bot': 'day1' makes the family bot bring the family into the Day-1 party when that beat shows (3 s later), if Mom's join hasn't already.",
+  "title": {
+    "wordmark": "Receipts",
+    "pitch": "Post the proof. Earn the points. Last place does the penalty.",
+    "lines": [
+      { "k": "What", "v": "A weekly game for the things you keep meaning to do. Post a photo as proof, earn points, check the standings." },
+      { "k": "Who", "v": "Friend groups and families who want to keep each other honest." },
+      { "k": "Why", "v": "Plans fade by Wednesday. A scoreboard, an audience and a penalty keep them going." }
+    ],
+    "footer": "Live demo with the Gullick Family"
+  },
+  "comingNext": {
+    "heading": "Coming next",
+    "cards": [
+      { "icon": "phone", "title": "iPhone app", "body": "On the App Store, with push notifications for posts, reactions and votes." },
+      { "icon": "qr", "title": "Join by QR code", "body": "Scan a friend's screen and you're in the party." },
+      { "icon": "key", "title": "Sign in with Apple", "body": "One tap to an account. No password to remember." },
+      { "icon": "widgets", "title": "Home-screen widgets", "body": "Your rank and the week's standings without opening the app." },
+      { "icon": "spark", "title": "AI suggestions", "body": "Task lists and penalty ideas written for your group, on the hosted site." },
+      { "icon": "vote", "title": "Vote to void", "body": "The whole group decides when a post doesn't count." }
+    ],
+    "footer": "Thank you"
+  },
+  "phones": [
+    { "key": "ollie", "member": "ollie", "port": "app", "sub": "party owner", "start": "/__start?as={member}" },
+    { "key": "mom", "member": "mom", "port": "phones.0", "sub": "Ollie's mom", "start": "/__start?as={member}" },
+    { "key": "grandma", "member": "grandma", "port": "phones.1", "sub": "Ollie's grandma", "start": "/__start?as={member}" },
+    { "key": "day1", "member": null, "port": "phones.2", "label": "Day 1", "sub": "a brand-new phone", "start": "/__start?fresh=1", "fallbackStart": "/" }
+  ],
+  "statusBar": true,
+  "scenes": [
+    {
+      "key": "title", "name": "Receipts", "kind": "title", "budgetSec": 25,
+      "beats": [ { "id": "title", "label": "Receipts" } ]
+    },
+    {
+      "key": "day1", "name": "Day 1", "kind": "phones", "budgetSec": 75,
+      "phones": [ { "key": "day1", "size": 1 }, { "key": "mom", "size": 0.9, "hold": "invite" } ],
+      "beats": [
+        { "id": "signup", "label": "Sign up", "caption": "A brand-new phone. Ollie creates an account." },
+        { "id": "create", "label": "Start a party", "caption": "Name it, pick a colour, choose the tasks." },
+        { "id": "invite", "label": "Invite", "caption": "One link brings the whole family in." },
+        { "id": "join", "label": "Mom joins", "caption": "Mom opens the link and taps Join.", "action": "invite" },
+        { "id": "family", "label": "Everyone's in", "caption": "The family arrives, and Grandma posts the first photo.", "bot": "day1" }
+      ]
+    },
+    {
+      "key": "later", "name": "Five weeks later", "kind": "phones", "budgetSec": 145,
+      "phones": [ { "key": "mom", "size": 0.86 }, { "key": "ollie", "size": 1 }, { "key": "grandma", "size": 0.86 } ],
+      "restartOnEnter": ["mom"],
+      "beats": [
+        { "id": "home", "label": "Monday", "caption": "Monday morning. Ollie is third, 5 points behind Matthew." },
+        { "id": "post", "label": "Post", "caption": "A workout, with a photo as proof. Every phone sees it at once." },
+        { "id": "void", "label": "Void", "caption": "“Ran 26 miles before breakfast.” The owner voids it." },
+        { "id": "vote", "label": "Vote", "caption": "The last ballot decides Joe's penalty." },
+        { "id": "standings", "label": "Standings", "caption": "Standings, head-to-head, badges and streaks." }
+      ]
+    },
+    {
+      "key": "next", "name": "Coming next", "kind": "cards", "budgetSec": 35,
+      "beats": [ { "id": "next", "label": "Coming next" } ]
+    }
+  ]
+}

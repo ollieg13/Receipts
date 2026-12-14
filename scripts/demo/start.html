@@ -5,6 +5,11 @@
   2. Resets this browser's demo state for the party: story rings, Home nudges, drafts, the Home dot; the tutorial is
      marked as seen, the party is opened straight away and the bell only counts the last few hours of activity.
   3. Opens the app.
+  /__start?fresh=1 (the "Day 1" phone of the stage show): signs out of Firebase Auth on this origin and wipes everything
+  the app keeps in this browser for it (localStorage, sessionStorage, the Firebase IndexedDB databases, any service
+  worker and its cache), then opens the app signed out, exactly like a phone that has never seen Receipts. Keys that
+  start with "demo:" are kept (they belong to the demo tooling, not the app). /__start?fresh=1&as=<member> wipes first,
+  then signs in as above.
   The server replaces the placeholder in the JSON block below. Not part of the app and never deployed; no CSP applies
   here (the app's CSP is a <meta> tag in index.html only), so the inline script is fine.
 -->
@@ -84,19 +89,57 @@
      rcpt:storyseen:<code> (story rings), rcpt:nudge:<code>:<key> (Home nudges), rcpt:draft:<uid>:<code>[:photo] (composer
      drafts), rcpt:seen:<code> (Home tab dot), rcpt:welcomed:<code> = "1" (tutorial seen), rcpt:lastParty:<uid> = code
      (which party opens), rcpt:actseen:<code> = String(ms) (the bell counts what is newer). A pending invite would take
-     over the sign-in, so it goes too. */
+     over the sign-in, so it goes too. So does this browser's copy of the party list (rcpt:parties:<uid>): the app
+     rebuilds it from Firestore when it opens, so a party that is gone (the Day-1 party after day1.mjs --reset) doesn't
+     linger in the party switcher, or get written back to Firestore from here. */
   function resetLocalState(uid) {
     var code = demo.code, drop = [], i, k;
     for (i = 0; i < localStorage.length; i++) {
       k = localStorage.key(i) || "";
       if (k === "rcpt:storyseen:" + code || k === "rcpt:seen:" + code || k.indexOf("rcpt:nudge:" + code + ":") === 0 ||
-          k.indexOf("rcpt:draft:") === 0 || k === "rcpt:invite" || k === "rcpt:invite-from") drop.push(k);
+          k.indexOf("rcpt:draft:") === 0 || k === "rcpt:invite" || k === "rcpt:invite-from" ||
+          k === "rcpt:parties:" + uid || k === "rcpt:parties") drop.push(k);
     }
     drop.forEach(function (key) { localStorage.removeItem(key); });
     localStorage.setItem("rcpt:welcomed:" + code, "1");
     localStorage.setItem("rcpt:lastParty:" + uid, code);
     localStorage.setItem("rcpt:lastParty", code);
-    localStorage.setItem("rcpt:actseen:" + code, String(Date.now() + (demo.clockOffset || 0) - (demo.actseenHours || 4) * 3600000));
+    var hours = typeof demo.actseenHours === "number" && demo.actseenHours >= 0 ? demo.actseenHours : 4; // 0 on the stage: the bell starts clear
+    localStorage.setItem("rcpt:actseen:" + code, String(Date.now() + (demo.clockOffset || 0) - hours * 3600000));
+  }
+
+  /* ?fresh=1: a browser that has never opened Receipts on this origin. Each step is best effort and bounded in time, so a
+     stuck database (another tab of this origin still holding it open) can't leave the stage on this page. */
+  function within(ms, promise) { return Promise.race([Promise.resolve(promise).catch(function () {}), new Promise(function (r) { setTimeout(r, ms); })]); }
+  function deleteDb(name) {
+    return within(2000, new Promise(function (resolve) {
+      try { var req = indexedDB.deleteDatabase(name); req.onsuccess = req.onerror = req.onblocked = function () { resolve(); }; }
+      catch (e) { resolve(); }
+    }));
+  }
+  async function wipeOrigin() {
+    // 1. sign out (this alone removes the saved login) and close the SDK so its database can be deleted
+    try {
+      var app = firebase.apps.length ? firebase.app() : firebase.initializeApp(demo.firebase);
+      var auth = app.auth();
+      auth.useEmulator("http://127.0.0.1:" + authPort(), { disableWarnings: true });
+      await within(3000, new Promise(function (resolve) { var stop = auth.onAuthStateChanged(function () { stop(); resolve(); }); }));
+      await within(3000, auth.signOut());
+      await within(2000, app.delete());
+    } catch (e) {}
+    // 2. the Firebase databases: the saved login, and Firestore's offline copy if the app ever made one
+    var names = ["firebaseLocalStorageDb", "firebase-heartbeat-database", "firebase-installations-database"];
+    try { if (indexedDB.databases) (await within(2000, indexedDB.databases()) || []).forEach(function (d) { if (d && d.name && names.indexOf(d.name) < 0) names.push(d.name); }); } catch (e) {}
+    for (var i = 0; i < names.length; i++) await deleteDb(names[i]);
+    // 3. a service worker and its cache (the emulator build doesn't register one, but a hosted build on this origin would have)
+    try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) (await within(2000, navigator.serviceWorker.getRegistrations()) || []).forEach(function (r) { r.unregister(); }); } catch (e) {}
+    try { if (window.caches) { var ks = await within(2000, caches.keys()) || []; for (var j = 0; j < ks.length; j++) await within(2000, caches.delete(ks[j])); } } catch (e) {}
+    // 4. everything the app keeps in localStorage (rcpt:*, and firebase:* if the SDK fell back to it), and the session
+    var drop = [], k;
+    for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i) || ""; if (k.indexOf("demo:") !== 0) drop.push(k); }
+    drop.forEach(function (key) { localStorage.removeItem(key); });
+    try { sessionStorage.clear(); } catch (e) {}
+    return drop.length;
   }
 
   async function run() {
@@ -105,7 +148,15 @@
     if (typeof firebase === "undefined" || !firebase.auth)
       return showError("Couldn't load the Firebase SDK.", "/firebasejs/firebase-app-compat.js and firebase-auth-compat.js didn't load. Is npm run demo still running?");
 
-    var key = (new URLSearchParams(location.search).get("as") || demo.defaultMember || "").trim().toLowerCase();
+    var params = new URLSearchParams(location.search);
+    if (/^(1|true|yes)$/i.test(params.get("fresh") || "")) {
+      status("Starting fresh…");
+      var dropped = await wipeOrigin();
+      window.__demoFresh = { dropped: dropped, at: Date.now() }; // for the stage and the tests
+      if (!params.get("as")) { status("Fresh browser. Opening Receipts…"); location.replace("/"); return; }
+    }
+
+    var key = (params.get("as") || demo.defaultMember || "").trim().toLowerCase();
     var member = demo.members.filter(function (m) { return m.key === key; })[0];
     if (!member) return showError("No family member called \"" + key + "\". Pick someone:", "", false);
 

@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<title>Demo photos · Receipts</title>
+<!-- Served by scripts/demo/intake.mjs (npm run demo:photos-page). No external fonts, scripts or images. -->
+<style nonce="__NONCE__">
+  :root {
+    --bg: #0b0e13; --surface: #12161d; --surface-2: #1a1f28; --surface-3: #232a35;
+    --line: rgb(255 255 255 / 0.08); --line-strong: rgb(255 255 255 / 0.16);
+    --text: #f4f6f9; --text-2: #a6b0bf; --text-3: #7f8a9b;
+    --accent: #3ddc6a; --accent-ink: #04140a; --danger: #ff6b78; --warn: #f2b84b;
+    --scrim: rgb(3 5 9 / 0.62); --shadow-float: 0 12px 32px -8px rgb(0 0 0 / 0.5);
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --r-tag: 6px; --r-ctl: 12px; --r-card: 16px; --r-sheet: 24px;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* header */
+  .top { position: sticky; top: 0; z-index: 5; background: rgb(11 14 19 / 0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+  .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-top: 14px; }
+  .eyebrow { margin: 0; color: var(--text-3); font-size: 0.75rem; letter-spacing: .01em; }
+  h1 { margin: 2px 0 0; font-size: 1.5rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
+  .progress { margin-top: 10px; }
+  .count { margin: 0; font-size: 0.9375rem; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+  .count b { color: var(--text); font-size: 1.25rem; font-style: italic; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .count .needed b { font-size: 1rem; }
+  .bar { position: relative; height: 6px; border-radius: 99px; background: var(--surface-2); margin-top: 8px; overflow: hidden; }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); border-radius: 99px; transition: width 300ms var(--ease); }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 12px 0 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; min-height: 36px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); font-size: 0.875rem; cursor: pointer; white-space: nowrap; }
+  .tab .n { color: var(--text-3); font-variant-numeric: tabular-nums; margin-left: 4px; }
+  .tab[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .tab[aria-selected="true"] .n { color: rgb(11 14 19 / 0.6); }
+  .groupby { display: flex; align-items: center; gap: 8px; padding: 0 0 12px; font-size: 0.8125rem; color: var(--text-3); }
+  .seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 2px; }
+  .seg button { min-height: 32px; padding: 4px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 0.8125rem; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); }
+  .ghost { min-height: 40px; padding: 8px 12px; border-radius: var(--r-ctl); border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); font-size: 0.875rem; cursor: pointer; white-space: nowrap; }
+  .ghost:hover { color: var(--text); border-color: var(--text-3); }
+
+  /* list */
+  main { padding-top: 8px; padding-bottom: calc(150px + var(--safe-b)); }
+  .banner { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--surface); border: 1px solid var(--line); color: var(--text-2); font-size: 0.875rem; }
+  .banner.bad { border-color: var(--danger); color: var(--text); }
+  section h2 { font-size: 1.0625rem; margin: 22px 0 4px; font-weight: 650; display: flex; align-items: baseline; gap: 8px; }
+  section h2 .n { color: var(--text-3); font-weight: 500; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  section .lead { margin: 0 0 10px; color: var(--text-3); font-size: 0.8125rem; }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: 1fr; }
+  @media (min-width: 720px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+  @media (min-width: 1080px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  .card { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); transition: border-color 200ms var(--ease), background 200ms var(--ease); }
+  .card.drop { border-color: var(--accent); background: #121c18; }
+  .card.done { border-color: rgb(61 220 106 / 0.28); }
+  .card.error { border-color: var(--danger); }
+  .preview { position: relative; width: 96px; height: 96px; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+  .preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card.avatar .preview { border-radius: 50%; }
+  .preview .veil { position: absolute; inset: 0; background: rgb(0 0 0 / 0.55); display: grid; place-items: center; font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .preview .ring { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 4px; border-radius: 9px; background: rgb(255 255 255 / 0.2); overflow: hidden; }
+  .preview .ring i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 150ms linear; }
+  .body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--r-tag); font-size: 0.75rem; line-height: 1.5; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+  .chip.ok { color: var(--accent); background: rgb(61 220 106 / 0.1); }
+  .chip.miss { color: var(--text-2); }
+  .chip.need { color: var(--warn); background: rgb(242 184 75 / 0.1); }
+  .chip.min { color: var(--text); background: var(--surface-3); }
+  .chip.err { color: var(--danger); background: rgb(255 107 120 / 0.1); }
+  .chip.id { font-family: var(--mono); color: var(--text-3); background: transparent; padding: 0; }
+  .card h3 { margin: 0; font-size: 1rem; font-weight: 650; line-height: 1.3; }
+  .shoot, .where, .file { margin: 0; font-size: 0.8125rem; color: var(--text-2); }
+  .where, .file { color: var(--text-3); }
+  .file { font-family: var(--mono); font-size: 0.75rem; overflow-wrap: anywhere; }
+  .msg { margin: 2px 0 0; font-size: 0.8125rem; color: var(--text-2); }
+  .msg.bad { color: var(--danger); }
+  .card { grid-template-rows: 1fr auto; }
+  .actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; align-self: end; }
+  .btn { min-height: 44px; padding: 10px 14px; border-radius: var(--r-ctl); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.9375rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform 120ms var(--ease), background 120ms var(--ease); flex: 1 1 auto; }
+  .btn:hover { background: var(--surface-3); }
+  .btn:active { transform: scale(0.98); }
+  .btn.main { border-color: var(--accent); color: var(--accent); background: transparent; }
+  .btn.quiet { flex: 0 0 auto; background: transparent; color: var(--text-2); }
+  .btn.danger { flex: 0 0 auto; background: transparent; color: var(--danger); border-color: rgb(255 107 120 / 0.35); }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .hint { color: var(--text-3); font-size: 0.8125rem; align-self: center; flex: 1 1 100%; }
+  @media (min-width: 720px) { .hint { flex: 1 1 auto; } }
+  .empty { margin: 40px 0; text-align: center; color: var(--text-3); }
+
+  /* dock */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: rgb(18 22 29 / 0.96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding-bottom: var(--safe-b); }
+  .dock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 12px; padding-bottom: 12px; }
+  .dock-status { flex: 1 1 260px; min-width: 0; font-size: 0.875rem; color: var(--text-2); }
+  .dock-status b { color: var(--text); font-weight: 600; }
+  .dock-status .bad { color: var(--danger); }
+  .dock-status .good { color: var(--accent); }
+  .dock-actions { display: flex; gap: 8px; flex: 1 1 340px; }
+  .dock-actions .btn { flex: 1 1 0; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.primary:hover { background: #57e480; }
+  details.log { border-top: 1px solid var(--line); }
+  details.log summary { cursor: pointer; padding: 8px 0; color: var(--text-3); font-size: 0.8125rem; list-style: none; }
+  details.log summary::-webkit-details-marker { display: none; }
+  details.log pre { margin: 0 0 10px; max-height: 32vh; overflow: auto; font: 0.75rem/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 10px; }
+
+  /* dialogs and toast */
+  dialog { border: 1px solid var(--line-strong); border-radius: var(--r-sheet); background: var(--surface); color: var(--text); padding: 22px; max-width: min(440px, calc(100vw - 32px)); box-shadow: var(--shadow-float); }
+  dialog::backdrop { background: var(--scrim); }
+  dialog h2 { margin: 0 0 8px; font-size: 1.25rem; }
+  dialog p { margin: 0 0 12px; color: var(--text-2); font-size: 0.9375rem; }
+  dialog .qr { display: block; width: 240px; height: 240px; margin: 8px auto 14px; border-radius: 12px; background: #fff; }
+  dialog code { font-family: var(--mono); font-size: 0.8125rem; color: var(--text); overflow-wrap: anywhere; }
+  dialog .row { display: flex; gap: 8px; margin-top: 16px; }
+  .toast { position: fixed; left: 50%; bottom: calc(96px + var(--safe-b)); transform: translate(-50%, 12px); opacity: 0; pointer-events: none; z-index: 9; background: var(--surface-3); color: var(--text); border: 1px solid var(--line-strong); border-radius: 99px; padding: 10px 16px; font-size: 0.875rem; box-shadow: var(--shadow-float); transition: opacity 200ms var(--ease), transform 200ms var(--ease); max-width: calc(100vw - 32px); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (min-width: 720px) {
+    .card { grid-template-columns: 120px minmax(0, 1fr); }
+    .preview { width: 120px; height: 120px; }
+  }
+  @media (max-width: 480px) {
+    .eyebrow { display: none; }
+    h1 { font-size: 1.25rem; }
+    .title-row { padding-top: 10px; }
+    .progress { margin-top: 6px; }
+    .tabs { padding: 10px 0; }
+    .dock-row { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+    .dock-status { flex-basis: 100%; font-size: 0.8125rem; }
+    .dock-actions { flex-basis: 100%; }
+    .dock-actions .btn { font-size: 0.875rem; padding: 10px; }
+    #prepare { flex: 0 0 auto; }
+    #apply { flex: 1 1 auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="sr" href="#list">Skip to the photos</a>
+<header class="top">
+  <div class="wrap">
+    <div class="title-row">
+      <div>
+        <p class="eyebrow">Receipts · Gullick Family demo</p>
+        <h1>Demo photos</h1>
+      </div>
+      <button id="phone-btn" class="ghost" type="button" hidden>Use your iPhone</button>
+    </div>
+    <div class="progress">
+      <p class="count" id="count" aria-live="polite"><span><b id="n-have">–</b> of <span id="n-all">–</span> photos</span><span class="needed">needed for the demo: <b id="n-need-have">–</b> of <span id="n-need-all">–</span></span></p>
+      <div class="bar" aria-hidden="true"><div class="fill" id="bar"></div></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Show" id="tabs"></nav>
+    <div class="groupby" id="groupby" hidden><span id="groupby-label">Group by</span><span class="seg" role="group" aria-labelledby="groupby-label"><button type="button" data-g="type" aria-pressed="true">Type</button><button type="button" data-g="place" aria-pressed="false">Where to shoot</button></span></div>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <p class="banner" id="banner" hidden></p>
+  <div id="list" tabindex="-1"><p class="empty">Loading the photo list…</p></div>
+  <p class="empty" id="empty" hidden>Nothing here.</p>
+</main>
+
+<footer class="dock">
+  <div class="wrap">
+    <div class="dock-row">
+      <div class="dock-status" id="dock-status" role="status" aria-live="polite">Loading…</div>
+      <div class="dock-actions">
+        <button class="btn" id="prepare" type="button">Prepare photos</button>
+        <button class="btn primary" id="apply" type="button">Use in the running demo</button>
+      </div>
+    </div>
+    <details class="log" id="log" hidden><summary>Show details</summary><pre id="log-text"></pre></details>
+  </div>
+</footer>
+
+<dialog id="phone-dlg" aria-labelledby="phone-title">
+  <h2 id="phone-title">Add photos from your iPhone</h2>
+  <div id="phone-lan" hidden>
+    <p>Point the iPhone camera at this code (same Wi-Fi as this Mac), then tap the link.</p>
+    <img class="qr" id="qr" alt="QR code with the link to this page">
+    <p>Or open <code id="lan-url"></code></p>
+  </div>
+  <div id="phone-local" hidden>
+    <p>This page only answers on this Mac right now. To use the iPhone camera, stop it (Ctrl-C) and start it again with:</p>
+    <p><code>npm run demo:photos-page -- --lan</code></p>
+    <p>It prints a QR code for your phone. For your home Wi-Fi only.</p>
+  </div>
+  <div class="row"><button class="btn" type="button" id="phone-close">Done</button></div>
+</dialog>
+
+<dialog id="confirm-dlg" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Reset the running demo?</h2>
+  <p id="confirm-text">This reseeds the running demo with these photos. Anything posted during the rehearsal is wiped, and every phone starts fresh.</p>
+  <div class="row"><button class="btn" type="button" id="confirm-no">Cancel</button><button class="btn primary" type="button" id="confirm-yes">Reset with these photos</button></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<input type="file" id="pick-camera" class="sr" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+<input type="file" id="pick-image" class="sr" accept="image/*" tabindex="-1" aria-hidden="true">
+<input type="file" id="pick-record" class="sr" accept="video/*" capture="environment" tabindex="-1" aria-hidden="true">
+<input type="file" id="pick-video" class="sr" accept="video/*" tabindex="-1" aria-hidden="true">
+
+<script nonce="__NONCE__">
+"use strict";
+(function () {
+  // the one-time key (?t=…) is now a cookie: take it out of the address bar and the history
+  if (location.search) history.replaceState(null, "", location.pathname);
+
+  const $ = (id) => document.getElementById(id);
+  const HEADERS = { "X-Receipts-Intake": "1" };
+  const TOUCH = matchMedia("(pointer: coarse)").matches || /iPhone|iPad|Android/.test(navigator.userAgent);
+  const SECTIONS = [
+    { group: "live", title: "Live photo", lead: "The workout photo you post on stage. Saved as a JPEG so Chrome can open it." },
+    { group: "scene", title: "Posts", lead: "Photos in the family feed. Missing ones show a calm emoji picture instead." },
+    { group: "avatar", title: "Avatars", lead: "Profile photos, cropped to the centre square. Optional: the app draws one otherwise." },
+    { group: "pool", title: "History pool", lead: "Extra photos for the five weeks of history." },
+    { group: "video", title: "Videos", lead: "Short clips (mov or mp4, up to 200 MB)." },
+  ];
+  const TABS = [
+    { id: "all", label: "All", test: () => true },
+    { id: "needed", label: "Needed for the demo", test: (s) => s.priority === 1 },
+    { id: "avatar", label: "Avatars", test: (s) => s.group === "avatar" },
+    { id: "posts", label: "Posts", test: (s) => s.group === "scene" || s.group === "live" },
+    { id: "pool", label: "History pool", test: (s) => s.group === "pool" },
+    { id: "video", label: "Videos", test: (s) => s.group === "video" },
+    { id: "missing", label: "Missing", test: (s) => !s.have },
+  ];
+  const IMAGE_EXTS = ["jpg", "jpeg", "png", "heic", "heif", "webp"], VIDEO_EXTS = ["mov", "mp4"];
+  let LIMITS = { image: 25 * 1048576, video: 200 * 1048576 };
+
+  const state = { slots: [], byId: new Map(), status: null, tab: "all", keep: new Set(), local: new Map(), source: "", note: "", places: null, placeNames: null, minimum: new Set(), groupBy: "type" };
+  try { if (localStorage.getItem("receipts-intake:groupBy") === "place") state.groupBy = "place"; } catch (e) {}
+  // per slot, things that only live in this page: {phase: queued|uploading|saving|error, pct, msg, file, preview}
+  const queue = [];
+  let active = 0, busy = null, pollTimer = null;
+
+  /* ---------- helpers */
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; };
+  const mb = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(n < 10 * 1048576 ? 1 : 0) + " MB");
+  const extOf = (n) => { const m = /\.([A-Za-z0-9]+)$/.exec(n || ""); return m ? m[1].toLowerCase() : ""; };
+  const isVideoSlot = (s) => s.accept.includes("video") && !s.accept.includes("image");
+  const ICON = {
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>',
+    pick: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>',
+  };
+  const icon = (name) => { const t = document.createElement("template"); t.innerHTML = ICON[name]; return t.content.firstChild; };
+  let toastTimer = null;
+  function toast(text) {
+    const t = $("toast");
+    t.textContent = text;
+    t.style.bottom = (document.querySelector(".dock").offsetHeight + 12) + "px"; // always just above the dock
+    t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+  function banner(text, bad) {
+    const b = $("banner");
+    if (!text) { b.hidden = true; return; }
+    b.textContent = text; b.className = "banner" + (bad ? " bad" : ""); b.hidden = false;
+  }
+  async function api(path, opts) {
+    const r = await fetch(path, Object.assign({ credentials: "same-origin", cache: "no-store" }, opts || {}));
+    if (r.status === 401) { banner("This page's link has run out. Open the link printed in the terminal again (the one ending in ?t=…).", true); throw new Error("Not allowed"); }
+    return r;
+  }
+
+  /* ---------- loading */
+  async function load(quiet) {
+    let j;
+    try {
+      const r = await api("/api/slots");
+      j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.statusText);
+    } catch (e) {
+      if (!quiet) banner("Couldn't load the photo list: " + e.message + ". Is the photo page still running in the terminal?", true);
+      return false;
+    }
+    if (j.limits) LIMITS = j.limits;
+    const changed = new Set();
+    for (const s of j.slots) {
+      const old = state.byId.get(s.id);
+      if (!old || old.have !== s.have || old.mtime !== s.mtime || old.file !== s.file) changed.add(s.id);
+    }
+    const first = !state.slots.length;
+    state.slots = j.slots; state.byId = new Map(j.slots.map((s) => [s.id, s]));
+    state.status = j.status; state.source = j.source; state.note = j.note || "";
+    state.places = j.places || null; state.placeNames = j.placeNames || null; state.minimum = new Set(j.minimum || []);
+    $("groupby").hidden = !(state.places && state.placeNames);
+    if ($("groupby").hidden) state.groupBy = "type";
+    for (const b of $("groupby").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.g === state.groupBy));
+    if (first || changed.size || quiet === "full") render();
+    else renderHeader();
+    renderDock();
+    if (j.source !== "photos.py" && first) banner("Slot list made from family.json (" + (j.note || "photos.py has no --slots") + "). It has the posts, avatars and live photo.");
+    else if (first) banner("");
+    if (first && !TOUCH) $("phone-btn").hidden = false;
+    return true;
+  }
+
+  /* ---------- rendering */
+  function counts() {
+    const all = state.slots, have = all.filter((s) => s.have).length;
+    const need = all.filter((s) => s.priority === 1), needHave = need.filter((s) => s.have).length;
+    return { all: all.length, have, need: need.length, needHave };
+  }
+  function renderHeader() {
+    const c = counts();
+    $("n-have").textContent = c.have; $("n-all").textContent = c.all;
+    $("n-need-have").textContent = c.needHave; $("n-need-all").textContent = c.need;
+    $("bar").style.width = (c.all ? Math.round((c.have / c.all) * 100) : 0) + "%";
+    document.title = c.have + " of " + c.all + " · Demo photos";
+    const tabs = $("tabs");
+    const want = TABS.filter((t) => t.id === "all" || t.id === "needed" || t.id === "missing" || state.slots.some(t.test));
+    if (!want.some((t) => t.id === state.tab)) state.tab = "all";
+    if (tabs.childElementCount !== want.length) {
+      tabs.textContent = "";
+      for (const t of want) {
+        const b = el("button", "tab"); b.type = "button"; b.setAttribute("role", "tab"); b.id = "tab-" + t.id; b.dataset.tab = t.id;
+        b.setAttribute("aria-controls", "list");
+        b.append(el("span", "", t.label), el("span", "n", ""));
+        b.addEventListener("click", () => selectTab(t.id));
+        b.addEventListener("keydown", (e) => {
+          const list = [...tabs.children], i = list.indexOf(b);
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const n = list[(i + (e.key === "ArrowRight" ? 1 : list.length - 1)) % list.length]; n.focus(); selectTab(n.dataset.tab); }
+        });
+        tabs.append(b);
+      }
+    }
+    for (const b of tabs.children) {
+      const t = TABS.find((x) => x.id === b.dataset.tab);
+      const sel = t.test, of = state.slots.filter(sel);
+      b.setAttribute("aria-selected", String(t.id === state.tab));
+      b.tabIndex = t.id === state.tab ? 0 : -1;
+      b.querySelector(".n").textContent = t.id === "missing" ? String(of.length) : of.filter((s) => s.have).length + "/" + of.length;
+    }
+  }
+  function selectTab(id) {
+    if (state.tab === id) return;
+    state.tab = id; state.keep.clear();
+    render();
+    window.scrollTo({ top: 0 });
+  }
+  function sections() {
+    if (state.groupBy !== "place" || !state.places || !state.placeNames) return SECTIONS.map((x) => Object.assign({ key: x.group, test: (s) => s.group === x.group }, x));
+    const out = Object.entries(state.placeNames).map(([key, name]) => {
+      const c = name.indexOf(": "), p = name.indexOf("(");
+      const split = c > 0 && (p < 0 || c < p);
+      return { key: "place-" + key, title: split ? name.slice(0, c) : name, lead: split ? name.slice(c + 2) : "", test: (s) => state.places[s.id] === key };
+    });
+    out.push({ key: "place-other", title: "Other", lead: "", test: (s) => !state.places[s.id] || !state.placeNames[state.places[s.id]] });
+    return out;
+  }
+  function render() {
+    renderHeader();
+    const tab = TABS.find((t) => t.id === state.tab);
+    const list = $("list");
+    list.textContent = "";
+    let shown = 0;
+    for (const sec of sections()) {
+      const slots = state.slots.filter((s) => sec.test(s) && (tab.test(s) || state.keep.has(s.id)));
+      if (!slots.length) continue;
+      const all = state.slots.filter(sec.test);
+      const section = el("section");
+      section.dataset.key = sec.key;
+      section.setAttribute("aria-labelledby", "h-" + sec.key);
+      const h = el("h2"); h.id = "h-" + sec.key;
+      h.append(el("span", "", sec.title), el("span", "n", all.filter((s) => s.have).length + " of " + all.length));
+      const ul = el("ul", "grid");
+      for (const s of slots) { ul.append(card(s)); shown++; }
+      section.append(h);
+      if (sec.lead) section.append(el("p", "lead", sec.lead));
+      section.append(ul);
+      list.append(section);
+    }
+    $("empty").hidden = shown > 0;
+    $("empty").textContent = state.tab === "missing" ? "Every slot has a photo. Prepare them, then use them in the demo." : "Nothing here.";
+  }
+  function thumbUrl(s) { return "/api/thumb/" + encodeURIComponent(s.id) + "?v=" + (s.have ? s.mtime : 0); }
+  function card(s) {
+    const L = state.local.get(s.id) || {};
+    const li = el("li", "card" + (s.group === "avatar" ? " avatar" : "") + (s.have ? " done" : "") + (L.phase === "error" ? " error" : ""));
+    li.dataset.id = s.id;
+    li.setAttribute("aria-label", s.title);
+    // preview
+    const pv = el("div", "preview");
+    const img = el("img"); img.alt = s.have ? "Current " + (s.kind === "video" ? "video" : "photo") + " for " + s.title : "Placeholder for " + s.title;
+    img.decoding = "async"; img.loading = "lazy";
+    img.src = L.preview || thumbUrl(s);
+    img.addEventListener("error", () => { if (L.preview && img.src === L.preview) img.src = thumbUrl(s); });
+    pv.append(img);
+    if (L.phase === "uploading" || L.phase === "queued" || L.phase === "saving") {
+      const veil = el("div", "veil", L.phase === "queued" ? "Waiting" : L.phase === "saving" ? "Saving" : (L.pct || 0) + "%");
+      const ring = el("div", "ring"); const bar = el("i"); bar.style.width = (L.phase === "saving" ? 100 : L.pct || 0) + "%"; ring.append(bar);
+      pv.append(veil, ring);
+    }
+    // text
+    const body = el("div", "body");
+    const meta = el("div", "meta");
+    if (L.phase === "error") meta.append(el("span", "chip err", "Upload failed"));
+    else if (L.phase) meta.append(el("span", "chip", L.phase === "queued" ? "Waiting" : L.phase === "saving" ? "Saving…" : "Uploading"));
+    else if (s.have) meta.append(el("span", "chip ok", "✓ " + (s.kind === "video" ? "Video" : "Photo")));
+    else meta.append(el("span", "chip miss", "Missing"));
+    if (s.priority === 1) meta.append(el("span", "chip need", "Needed for the demo"));
+    if (state.minimum.has(s.id)) meta.append(el("span", "chip min", "Minimum"));
+    meta.append(el("span", "chip id", s.id));
+    body.append(meta, el("h3", "", s.title));
+    if (s.shoot) body.append(el("p", "shoot", "Shoot: " + s.shoot));
+    if (s.where) body.append(el("p", "where", "Appears: " + s.where));
+    if (s.have) body.append(el("p", "file", s.name + " · " + mb(s.size) + (s.extra && s.extra.length ? " (also: " + s.extra.join(", ") + ")" : "")));
+    if (L.msg) body.append(el("p", "msg" + (L.phase === "error" ? " bad" : ""), L.msg));
+    // buttons
+    const acts = el("div", "actions");
+    const working = L.phase === "uploading" || L.phase === "queued" || L.phase === "saving";
+    const video = isVideoSlot(s);
+    const btn = (label, cls, ic, aria, fn) => {
+      const b = el("button", "btn " + cls); b.type = "button";
+      if (ic) b.append(icon(ic));
+      b.append(el("span", "", label));
+      b.setAttribute("aria-label", aria + ": " + s.title);
+      b.disabled = working; b.addEventListener("click", fn);
+      return b;
+    };
+    if (L.phase === "error" && L.file) acts.append(btn("Try again", "main", null, "Try the upload again", () => enqueue(s.id, L.file)));
+    if (TOUCH) {
+      acts.append(btn(video ? "Record video" : s.have ? "Retake" : "Take photo", L.phase === "error" ? "" : "main", video ? "video" : "camera", video ? "Record a video" : "Take a photo", () => pick(s.id, video ? "pick-record" : "pick-camera")));
+      acts.append(btn("Choose", "", "pick", video ? "Choose a video" : "Choose a photo", () => pick(s.id, video ? "pick-video" : "pick-image")));
+    } else {
+      acts.append(btn(s.have ? "Replace…" : video ? "Choose video…" : "Choose photo…", s.have || L.phase === "error" ? "" : "main", "pick", s.have ? "Replace the file" : "Choose a file", () => pick(s.id, video ? "pick-video" : "pick-image")));
+      if (!s.have && !working) acts.append(el("span", "hint", "or drop it here"));
+    }
+    if (s.have) acts.append(btn("Remove", "danger", null, "Remove the photo", () => removeSlot(s.id)));
+    li.append(pv, body, acts);
+    // drag and drop (Mac)
+    let depth = 0;
+    li.addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; li.classList.add("drop"); });
+    li.addEventListener("dragover", (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+    li.addEventListener("dragleave", () => { depth = Math.max(0, depth - 1); if (!depth) li.classList.remove("drop"); });
+    li.addEventListener("drop", (e) => {
+      e.preventDefault(); e.stopPropagation(); depth = 0; li.classList.remove("drop");
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      if (e.dataTransfer.files.length > 1) toast("One file per card: using " + f.name);
+      enqueue(s.id, f);
+    });
+    return li;
+  }
+  const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
+  function rerenderCard(id) {
+    const old = document.querySelector('.card[data-id="' + CSS.escape(id) + '"]');
+    const s = state.byId.get(id);
+    if (old && s) old.replaceWith(card(s));
+    renderHeader();
+    const secs = sections();
+    document.querySelectorAll("section[data-key]").forEach((x) => {
+      const sec = secs.find((q) => q.key === x.dataset.key);
+      if (!sec) return;
+      const all = state.slots.filter(sec.test);
+      x.querySelector("h2 .n").textContent = all.filter((s) => s.have).length + " of " + all.length;
+    });
+  }
+  function setLocal(id, patch) {
+    const L = Object.assign({}, state.local.get(id) || {}, patch);
+    state.local.set(id, L);
+    // a progress tick only changes the veil, so don't rebuild the card for it
+    const c = document.querySelector('.card[data-id="' + CSS.escape(id) + '"]');
+    if (c && patch.pct !== undefined && Object.keys(patch).length === 1) {
+      const v = c.querySelector(".veil"), b = c.querySelector(".ring i");
+      if (v) v.textContent = patch.pct + "%";
+      if (b) b.style.width = patch.pct + "%";
+      return;
+    }
+    rerenderCard(id);
+  }
+
+  for (const b of $("groupby").querySelectorAll("button")) {
+    b.addEventListener("click", () => {
+      state.groupBy = b.dataset.g;
+      try { localStorage.setItem("receipts-intake:groupBy", state.groupBy); } catch (e) {}
+      for (const x of $("groupby").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+      render();
+    });
+  }
+
+  /* ---------- choosing files */
+  let pickFor = null;
+  function pick(id, inputId) {
+    pickFor = id;
+    const input = $(inputId);
+    input.value = "";
+    if (!TOUCH) {
+      const s = state.byId.get(id);
+      input.accept = isVideoSlot(s) ? "video/quicktime,video/mp4,.mov,.mp4" : "image/jpeg,image/png,image/heic,image/heif,image/webp,.jpg,.jpeg,.png,.heic,.heif,.webp";
+    }
+    input.click();
+  }
+  for (const id of ["pick-camera", "pick-image", "pick-record", "pick-video"]) {
+    $(id).addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f && pickFor) enqueue(pickFor, f);
+      e.target.value = "";
+    });
+  }
+  // a file dropped next to a card must not open in the tab and leave the page
+  window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener("drop", (e) => { if (hasFiles(e)) { e.preventDefault(); toast("Drop it on a card to fill that slot"); } });
+
+  /* ---------- uploading */
+  function check(s, f) {
+    const ext = extOf(f.name), type = (f.type || "").toLowerCase();
+    const video = type.startsWith("video/") || VIDEO_EXTS.includes(ext);
+    const image = type.startsWith("image/") || IMAGE_EXTS.includes(ext);
+    if (isVideoSlot(s) && !video && (image || ext)) return "This slot needs a video (mov or mp4).";
+    if (!s.accept.includes("video") && video) return "This slot needs a photo, not a video.";
+    if (ext && !IMAGE_EXTS.includes(ext) && !VIDEO_EXTS.includes(ext)) return "." + ext + " files can't be used. Use jpg, png, heic or webp" + (s.accept.includes("video") ? ", or mov or mp4" : "") + ".";
+    const limit = video ? LIMITS.video : LIMITS.image;
+    if (f.size > limit) return "That file is " + mb(f.size) + "; the most is " + mb(limit) + ".";
+    if (!f.size) return "That file is empty.";
+    return null;
+  }
+  function enqueue(id, f) {
+    const s = state.byId.get(id);
+    if (!s) return;
+    const L = state.local.get(id);
+    if (L && (L.phase === "uploading" || L.phase === "saving")) { toast("Still uploading to this slot"); return; }
+    const bad = check(s, f);
+    if (bad) { setLocal(id, { phase: "error", msg: bad, file: null }); toast(bad); return; }
+    if (L && L.preview) URL.revokeObjectURL(L.preview);
+    const showable = /^image\/(jpeg|png|webp|gif)$/.test(f.type) || (/^image\/hei[cf]$/.test(f.type) && /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent));
+    state.keep.add(id);
+    const i = queue.findIndex((q) => q.id === id);
+    if (i >= 0) queue.splice(i, 1);
+    queue.push({ id, f });
+    setLocal(id, { phase: "queued", pct: 0, msg: "", file: f, preview: showable ? URL.createObjectURL(f) : null });
+    pump();
+  }
+  function pump() {
+    while (active < 2 && queue.length) {
+      const { id, f } = queue.shift();
+      active++;
+      upload(id, f).finally(() => { active--; pump(); });
+    }
+  }
+  function upload(id, f) {
+    return new Promise((resolve) => {
+      setLocal(id, { phase: "uploading", pct: 0 });
+      const x = new XMLHttpRequest();
+      x.open("POST", "/api/upload/" + encodeURIComponent(id));
+      x.setRequestHeader("X-Receipts-Intake", "1");
+      x.setRequestHeader("X-Filename", encodeURIComponent(f.name || ""));
+      x.setRequestHeader("Content-Type", f.type || "application/octet-stream");
+      x.timeout = 30 * 60 * 1000;
+      let lastPct = -1;
+      x.upload.onprogress = (e) => {
+        if (!e.lengthComputable) return;
+        const pct = Math.min(99, Math.round((e.loaded / e.total) * 100));
+        if (pct !== lastPct) { lastPct = pct; setLocal(id, { pct }); }
+        if (e.loaded >= e.total) setLocal(id, { phase: "saving" });
+      };
+      const failed = (msg) => { setLocal(id, { phase: "error", msg, pct: 0 }); toast(msg); resolve(); };
+      x.onerror = () => failed("Upload failed: the connection dropped. Is the page still running on the Mac?");
+      x.ontimeout = () => failed("Upload took too long. Try again on a better connection.");
+      x.onload = () => {
+        let j = {};
+        try { j = JSON.parse(x.responseText); } catch {}
+        if (x.status === 401) { banner("This page's link has run out. Open the link printed in the terminal again.", true); return failed("Not allowed (link ran out)"); }
+        if (x.status < 200 || x.status >= 300 || !j.ok) return failed(j.error || "Upload failed (" + x.status + ")");
+        const L = state.local.get(id);
+        if (L && L.preview) URL.revokeObjectURL(L.preview);
+        state.local.delete(id);
+        state.byId.set(id, j.slot);
+        state.slots = state.slots.map((s) => (s.id === id ? j.slot : s));
+        if (state.status && state.status.prepared) state.status.prepared.changedSince = (state.status.prepared.changedSince || 0) + 1;
+        rerenderCard(id);
+        renderDock();
+        const s = j.slot;
+        toast("Saved " + s.id + (j.width ? " (" + j.width + "×" + j.height + ")" : ""));
+        resolve();
+      };
+      x.send(f);
+    });
+  }
+  async function removeSlot(id) {
+    const s = state.byId.get(id);
+    if (!s || !confirm("Remove the " + (s.kind === "video" ? "video" : "photo") + " for “" + s.title + "”? A copy is kept in the .replaced folder.")) return;
+    try {
+      const r = await api("/api/slot/" + encodeURIComponent(id), { method: "DELETE", headers: HEADERS });
+      const j = await r.json();
+      if (!r.ok || !j.ok) throw new Error(j.error || r.statusText);
+      state.byId.set(id, j.slot);
+      state.slots = state.slots.map((x) => (x.id === id ? j.slot : x));
+      state.local.delete(id);
+      rerenderCard(id);
+      toast("Removed " + id + (j.keptIn ? " (copy kept)" : ""));
+    } catch (e) { toast("Couldn't remove it: " + e.message); }
+  }
+
+  /* ---------- prepare / use in the demo */
+  function renderDock(override) {
+    const d = $("dock-status");
+    const st = state.status;
+    d.textContent = "";
+    if (override) { d.append(override); }
+    else if (busy) { d.append(el("b", "", busy === "apply" ? "Putting the photos into the demo…" : "Preparing photos…")); }
+    else if (st) {
+      const p = st.prepared;
+      if (!p) d.append(el("span", "", "Not prepared yet. "));
+      else if (p.changedSince) d.append(el("b", "", p.changedSince + " new since the last Prepare. "));
+      else d.append(el("span", "good", "✓ All prepared. "));
+      d.append(el("span", "", st.demoRunning ? "Demo running (port " + st.appPort + ")." : "No demo running right now."));
+    }
+    $("prepare").disabled = !!busy;
+    $("apply").disabled = !!busy;
+    $("apply").textContent = "Use in the running demo";
+  }
+  async function runJob(kind) {
+    if (busy) return;
+    if (queue.length || active) { toast("Wait for the uploads to finish first"); return; }
+    busy = kind; renderDock();
+    const log = $("log"), pre = $("log-text");
+    log.hidden = false; pre.textContent = "";
+    let last = null;
+    try {
+      const r = await api("/api/" + kind, { method: "POST", headers: HEADERS });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || r.statusText); }
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i); buf = buf.slice(i + 1);
+          if (!line.trim()) continue;
+          let o; try { o = JSON.parse(line); } catch { continue; }
+          if (o.t === "line" || o.t === "step") { pre.textContent += o.text + "\n"; pre.scrollTop = pre.scrollHeight; if (o.t === "step") renderDock(el("b", "", o.text)); else if (/^Working|Seed|Cleared|Reseed|READY/i.test(o.text.trim())) renderDock(el("b", "", o.text.trim())); }
+          if (o.t === "done") last = o;
+        }
+      }
+    } catch (e) { last = { ok: false, error: e.message }; }
+    busy = null;
+    await load(true);
+    if (!last) last = { ok: false, error: "The page lost the connection to the photo server." };
+    const msg = last.message || (last.ok ? "Done." : "Failed: " + (last.error || "unknown error"));
+    const summary = last.prepare && last.prepare.summary;
+    const span = el("span", last.ok ? "good" : "bad", msg + (last.ok && summary && summary.shots ? " " + summary.shots : ""));
+    renderDock(span);
+    toast(msg);
+    setTimeout(() => { if (!busy) renderDock(); }, 15000);
+  }
+  $("prepare").addEventListener("click", () => runJob("prepare"));
+  $("apply").addEventListener("click", async () => {
+    await load(true);
+    if (state.status && state.status.demoRunning) {
+      const dlg = $("confirm-dlg");
+      dlg.showModal();
+      $("confirm-yes").focus();
+      const answer = await new Promise((res) => {
+        const yes = () => { done(); res(true); }, no = () => { done(); res(false); };
+        const done = () => { $("confirm-yes").removeEventListener("click", yes); $("confirm-no").removeEventListener("click", no); dlg.removeEventListener("cancel", no); dlg.close(); };
+        $("confirm-yes").addEventListener("click", yes); $("confirm-no").addEventListener("click", no); dlg.addEventListener("cancel", no);
+      });
+      if (!answer) return;
+    }
+    runJob("apply");
+  });
+
+  /* ---------- the iPhone dialog (Mac only) */
+  $("phone-btn").addEventListener("click", async () => {
+    const lan = state.status && state.status.lan && state.status.lanUrl; // --lan without a Wi-Fi address: explain instead
+    $("phone-lan").hidden = !lan; $("phone-local").hidden = !!lan;
+    if (lan) {
+      $("qr").src = "/api/qr.svg";
+      $("lan-url").textContent = state.status.lanUrl || "the link printed in the terminal";
+    }
+    $("phone-dlg").showModal();
+  });
+  $("phone-close").addEventListener("click", () => $("phone-dlg").close());
+
+  /* ---------- keep in step with uploads from another device */
+  function poll() {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(async () => {
+      if (!document.hidden && !busy && !active && !queue.length) await load(true);
+      poll();
+    }, 8000);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !busy && !active) load(true); });
+  window.addEventListener("beforeunload", (e) => { if (active || queue.length || busy) { e.preventDefault(); e.returnValue = ""; } });
+
+  load().then(poll);
+})();
+</script>
+</body>
+</html>

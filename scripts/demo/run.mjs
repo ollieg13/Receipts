@@ -1,32 +1,41 @@
 #!/usr/bin/env node
 // The live demo in one command (see demo/README.md).
 //
-//   npm run demo                        photos, build, emulators, seed, local server, a Chrome window signed in as Ollie
-//   npm run demo -- --also mollie       plus a second window signed in as another family member
-//   npm run demo -- --sdk cdn           load Firebase from www.gstatic.com like production (needs internet; default: local copy)
-//   npm run demo -- --no-open           don't open Chrome
-//   npm run demo -- --port 5056         serve the app on another port (default 5055; 5000 belongs to AirPlay on a Mac)
-//   npm run demo:reset                  wipe and reseed the demo that is ALREADY running, open a fresh window, exit
+//   npm run demo                        photos, build, emulators, seed the Gullick Family, clear the Day-1 account, the app on
+//                                       four ports (Ollie, Mom, Grandma, the Day-1 phone), the stage, the photo upload page,
+//                                       the live family bot, and one Chrome window with the stage
+//   npm run demo -- --rehearse          the same, with the app's clock on next Monday 09:30
+//   npm run demo -- --classic           one phone-sized window signed in as Ollie instead of the stage (the stage still runs)
+//   npm run demo -- --also mollie       plus a phone-sized window signed in as another family member
+//   npm run demo -- --ports 3           a second copy on port set 3 (scripts/demo/ports.mjs), next to a running demo
+//   npm run demo -- --no-open           don't open Chrome;  --no-live  no family bot (run npm run demo:live yourself)
+//   npm run demo:reset                  (another terminal) reseed the demo that is ALREADY running, clear the Day-1 account,
+//                                       then the stage restarts every phone and the family bot starts over
 //
 // Nothing here touches podium-or-penalty.html, build.mjs or site/. The app is built into demo/.site and only that copy is
 // adjusted: the Firebase emulator banner is hidden and (by default) the Firebase SDK is served from this machine.
 // Every process this script starts is stopped when it stops (Ctrl-C, a crash, the terminal closing). It never kills
 // anything it didn't start.
 import { spawn, spawnSync, execFileSync } from "node:child_process";
-import { createServer } from "node:http";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createServer, request as httpRequest } from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, rmSync, copyFileSync, readdirSync, statSync,
-  openSync, closeSync, statfsSync, unlinkSync,
+  openSync, closeSync, statfsSync, unlinkSync, readlinkSync,
 } from "node:fs";
+
+import { portSet, setPaths, emulatorConfig, portSetIndex } from "./ports.mjs";
+import { createStageServer } from "./stage.mjs"; // the stage: live phones side by side (see "7b. the stage" below)
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const PATHS = {
   site: path.join(ROOT, "demo", ".site"),
   logs: path.join(ROOT, "demo", ".logs"),
+  emuConfig: null, // a generated firebase.json, for port sets above 0
   family: path.join(ROOT, "demo", "gullick", "family.json"),
   live: path.join(ROOT, "demo", "gullick", "live"),
   start: path.join(ROOT, "scripts", "demo", "start.html"),
@@ -36,17 +45,37 @@ export const PATHS = {
   firebaseCli: path.join(ROOT, "node_modules", "firebase-tools", "lib", "bin", "firebase.js"),
   summary: path.join(ROOT, "demo", ".logs", "seed-summary.json"),
   emuLog: path.join(ROOT, "demo", ".logs", "emulators.log"),
+  // the stage (scripts/demo/stage.mjs): its words, the Day-1 scene, and the keys bridge copied into the demo build
+  stage: path.join(ROOT, "demo", "gullick", "stage.json"),
+  day1: path.join(ROOT, "demo", "gullick", "day1.json"),
+  bridge: path.join(ROOT, "scripts", "demo", "demo-bridge.js"),
 };
+/* The running demo's control file (in its logs folder, only this user can read it): the token that npm run demo:reset
+   sends to POST /__reset-begin and /__reset-done, so no web page can reset the demo. */
+const controlFile = () => path.join(PATHS.logs, "control.json");
 export const HOST = "127.0.0.1";
 export const PROJECT = "demo-receipts";
 export const EMU_PORTS = { firestore: 8088, auth: 9099 };
 const OTHER_EMU_PORTS = [4400, 4500, 9150]; // emulator hub, logging, Firestore websocket
+export let PORTS = portSet(0);
+/* --ports <k> / DEMO_PORT_SET=<k>: run a second copy on its own ports, build folder and logs (scripts/demo/ports.mjs). */
+export function usePortSet(k) {
+  PORTS = portSet(k);
+  Object.assign(PATHS, setPaths(k), { emuConfig: k ? setPaths(k).emuConfig : null });
+  EMU_PORTS.firestore = PORTS.firestore; EMU_PORTS.auth = PORTS.auth;
+  OTHER_EMU_PORTS.splice(0, OTHER_EMU_PORTS.length, PORTS.hub, PORTS.logging, PORTS.websocket);
+  process.env.DEMO_PORT_SET = String(k); // the seeder and the other helpers read the same set
+  return PORTS;
+}
 export const CDN_BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
 export const LOCAL_BASE = "/firebasejs/";
 export const SDK_FILES = ["firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js"];
 export const START_PLACEHOLDER = "__DEMO_CONFIG_JSON__";
 const BANNER_CSS = "\n/* demo build only: hide the Firebase emulator banner, it covers the tab bar */\n.firebase-emulator-warning{display:none}\n";
 const ACTSEEN_HOURS = 4; // the bell counts only activity newer than this many hours before the sign-in helper ran
+// On the stage the bells start clear (0 hours), so Ollie's bell visibly lights up when the family reacts to his live post.
+// --classic keeps the 4 hours the seed's "Bell:" note and tests/demo.test.mjs describe.
+const STAGE_ACTSEEN_HOURS = 0;
 // Same as build.mjs's --emulator config; used only if demo/.site/firebase-config.js can't be read.
 const FALLBACK_FIREBASE = { apiKey: "demo-key", authDomain: "demo-receipts.firebaseapp.com", projectId: "demo-receipts", appId: "demo-app", emulator: { auth: 9099, firestore: 8088 } };
 
@@ -70,18 +99,24 @@ const home = (p) => (p.startsWith(os.homedir() + path.sep) ? "~" + p.slice(os.ho
 /* ------------------------------------------------------------------ arguments */
 const HELP = `Usage: node scripts/demo/run.mjs [options]   (npm run demo -- [options])
 
-  --sdk local|cdn     where the app loads Firebase from (default local: node_modules, no internet needed)
-  --also <member>     open a second Chrome window signed in as this family member (e.g. mollie)
-  --no-open           don't open Chrome
-  --port <n>          port for the app (default 5055)
-  --reset             wipe and reseed the demo that is already running, open a fresh window, then exit
-  --now <ISO time>    seed as if it were this time (default: now)
   --rehearse [time]   practise tomorrow's demo tonight: seed for that time (default: next Monday 09:30) and run the
                       app's clock from it, so every screen looks exactly as it will then (must be under 20 h ahead)
+  --reset             (with a demo already running) wipe and reseed it, clear the Day-1 account; the stage restarts
+                      every phone and the family bot starts over. Then exit. Same as npm run demo:reset. It refuses a
+                      rehearsal whose clock has run on (more than 4 h past the rehearsed time, or another day)
+  --keep-rehearsal    (with --reset) reseed such a rehearsal anyway, for the app's clock as it is now
+  --classic           open one phone-sized window signed in as Ollie instead of the stage (the stage still runs)
+  --also <member>     also open a phone-sized Chrome window signed in as this family member (e.g. mollie)
+  --no-open           don't open Chrome
+  --no-live           don't start the live family bot (run it yourself: npm run demo:live)
+  --ports <0-9>       port set (default 0): 1-9 run a second copy on other ports, e.g. next to a running demo
+  --port <n>          port for Ollie's phone / the app (default 5055)
+  --now <ISO time>    seed as if it were this time (default: now)
+  --sdk local|cdn     where the app loads Firebase from (default local: node_modules, no internet needed)
   -h, --help          this text`;
 
 export function parseArgs(argv) {
-  const o = { sdk: "local", also: null, open: true, port: 5055, reset: false, now: null, rehearse: false, dryServe: false, help: false };
+  const o = { sdk: "local", also: null, open: true, classic: false, live: true, port: null, ports: portSetIndex(), reset: false, now: null, rehearse: false, dryServe: false, help: false, keepRehearsal: false, portGiven: false };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i], v = null;
     const eq = a.indexOf("=");
@@ -95,8 +130,12 @@ export function parseArgs(argv) {
     if (a === "--sdk") o.sdk = value();
     else if (a === "--also") o.also = value().toLowerCase();
     else if (a === "--no-open") o.open = false;
+    else if (a === "--classic") o.classic = true; // the old single Ollie window instead of the stage
+    else if (a === "--no-live") o.live = false;
     else if (a === "--open") o.open = true;
-    else if (a === "--port") o.port = Number(value());
+    else if (a === "--port") { o.port = Number(value()); o.portGiven = true; }
+    else if (a === "--keep-rehearsal") o.keepRehearsal = true;
+    else if (a === "--ports") o.ports = portSetIndex(value());
     else if (a === "--reset") o.reset = true;
     else if (a === "--now") o.now = value();
     else if (a === "--rehearse") {
@@ -109,6 +148,7 @@ export function parseArgs(argv) {
     else fail(`Unknown option ${a}\n\n${HELP}`);
   }
   if (o.sdk !== "local" && o.sdk !== "cdn") fail(`--sdk must be local or cdn, not ${JSON.stringify(o.sdk)}`);
+  if (o.port === null) o.port = portSet(o.ports).app;
   if (!Number.isInteger(o.port) || o.port < 1024 || o.port > 65535) fail("--port must be a whole number from 1024 to 65535");
   if (o.rehearse) {
     if (o.now === null) o.now = nextMondayMorning().toISOString();
@@ -138,8 +178,9 @@ const emailOf = (fam, m) => `${m.key}@${fam.login.emailDomain}`;
 
 /* ------------------------------------------------------------------ child processes, and stopping them */
 const procs = { emu: null, emuTree: new Set(), caffeinate: null, step: null };
-let server = null;
+let server = null, photoServer = null;
 let phase = "starting";
+let showReady = false, strayErrors = 0; // READY printed (fullRun): from then on a stray error is logged, not fatal
 let stopping = false, firstSignalAt = 0;
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
@@ -191,6 +232,7 @@ async function stopEmulators() {
 }
 /* Last resort, synchronous (used on process exit and on a second Ctrl-C). */
 function killEverythingNow() {
+  removeControlFile();
   if (procs.step && running(procs.step)) try { procs.step.kill("SIGKILL"); } catch {}
   if (procs.emu && running(procs.emu)) { rememberEmuTree(); killGroup(procs.emu.pid, "SIGKILL"); }
   for (const p of procs.emuTree) if (alive(p)) try { process.kill(p, "SIGKILL"); } catch {}
@@ -201,14 +243,21 @@ async function shutdown(code, why) {
   if (stopping) return;
   stopping = true;
   if (why) say(why);
+  await stopLive("stopping"); // the family bot first: it holds connections to the emulators
+  removeControlFile();
+  if (photoServer) {
+    const s = photoServer; photoServer = null;
+    await new Promise((r) => { s.close(() => r()); if (s.closeAllConnections) s.closeAllConnections(); setTimeout(r, 1000); });
+  }
   if (server) {
     const s = server; server = null;
     await new Promise((r) => { s.close(() => r()); if (s.closeAllConnections) s.closeAllConnections(); setTimeout(r, 1000); });
   }
+  await closeStageServers(); // the phone servers and the stage server (7b)
   if (procs.step && running(procs.step)) try { procs.step.kill("SIGTERM"); } catch {}
   await stopEmulators();
   if (procs.caffeinate && running(procs.caffeinate)) try { procs.caffeinate.kill(); } catch {}
-  if (phase === "running" || why) say(code ? red("Stopped.") : green("Stopped. Everything this script started is shut down."));
+  if (phase === "running" || why) say(code ? red("Stopped.") : green("Stopped. Everything this script started is shut down (stage, phones, photo page, family bot, emulators)."));
   exitAfterFlush(code);
 }
 /* process.exit can cut off the last lines when the output is a pipe (asynchronous on macOS), so wait for it to drain. */
@@ -230,8 +279,15 @@ function onSignal(sig) {
 function installStopHandlers() {
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => onSignal(sig));
   process.on("exit", killEverythingNow);
-  process.on("uncaughtException", (e) => { say(red("\nUnexpected error: " + (e && e.stack || e))); shutdown(1); });
-  process.on("unhandledRejection", (e) => { say(red("\nUnexpected error: " + (e && e.stack || e))); shutdown(1); });
+  // While starting, any stray error stops everything (nothing is on stage yet). Once READY has been printed, the show is on:
+  // log it and keep going (one bad request or bot step must not take the emulators, phones and stage down mid-demo).
+  const onStray = (e) => {
+    say(red("\nUnexpected error: " + (e && e.stack || e)));
+    if (showReady && !stopping) { strayErrors++; say(yellow(`  (the demo keeps running; ${strayErrors} such error${strayErrors > 1 ? "s" : ""} so far. Ctrl-C stops it.)`)); return; }
+    shutdown(1);
+  };
+  process.on("uncaughtException", onStray);
+  process.on("unhandledRejection", onStray);
 }
 
 /* Runs a command, output captured (and saved to a log file), so a failure can show what went wrong. */
@@ -358,6 +414,20 @@ async function makePhotos() {
 /* ------------------------------------------------------------------ 3. build */
 export function postProcessSite(siteDir, { sdk = "local", firebaseDir = PATHS.firebase } = {}) {
   appendFileSync(path.join(siteDir, "app.css"), BANNER_CSS);
+  if (PORTS.set) {
+    const cfgFile = path.join(siteDir, "firebase-config.js"), cfg = siteFirebaseConfig(siteDir);
+    cfg.emulator = { ...(cfg.emulator || {}), auth: PORTS.auth, firestore: PORTS.firestore };
+    writeFileSync(cfgFile, "window.RCPT_FIREBASE = " + JSON.stringify(cfg, null, 2) + ";\n");
+  }
+  // stage: the keys bridge (scripts/demo/demo-bridge.js). On the stage every phone is an iframe, and a click in one moves
+  // the keyboard into it; the bridge forwards the presenter's clicker keys (PageDown/PageUp, Ctrl+Shift+arrows) to the
+  // stage and does nothing when the app isn't framed. A file of its own, so the page's CSP (script-src 'self') allows it.
+  if (existsSync(PATHS.bridge)) {
+    copyFileSync(PATHS.bridge, path.join(siteDir, "demo-bridge.js"));
+    const indexFile = path.join(siteDir, "index.html"), html = readFileSync(indexFile, "utf8");
+    if (!html.includes("</body>")) fail(`${rel(indexFile)} has no </body>; can't add the stage's keys bridge.`);
+    if (!html.includes('src="demo-bridge.js"')) writeFileSync(indexFile, html.replace("</body>", '<script src="demo-bridge.js"></script>\n</body>'));
+  }
   if (sdk !== "local") return { sdk };
   const dir = path.join(siteDir, "firebasejs");
   mkdirSync(dir, { recursive: true });
@@ -372,6 +442,7 @@ export function postProcessSite(siteDir, { sdk = "local", firebaseDir = PATHS.fi
 /* --rehearse: run only the app's own code on a shifted clock (the Firebase SDK keeps the real one, so sign-in tokens
    stay valid). app.js is one classic script, so wrapping it in a function that takes Date shadows Date for it alone. */
 let clockOffset = 0; // ms the app's clock runs ahead of the real one (--rehearse); the sign-in helper and --reset use it too
+let seededFor = null, rehearsalFor = null; // the app time the family was (last) seeded for; --rehearse: the rehearsed time (ISO)
 export function shiftAppClock(siteDir, offsetMs) {
   const appJs = path.join(siteDir, "app.js");
   const js = readFileSync(appJs, "utf8");
@@ -382,7 +453,7 @@ export function shiftAppClock(siteDir, offsetMs) {
 }
 async function buildSite(o) {
   // demo/.site is generated: start clean so files from an earlier run (or the other --sdk) don't linger
-  if (path.basename(PATHS.site) === ".site") rmSync(PATHS.site, { recursive: true, force: true });
+  if (/^\.site(-\d)?$/.test(path.basename(PATHS.site))) rmSync(PATHS.site, { recursive: true, force: true });
   const env = { ...process.env };
   delete env.RCPT_CACHE; // an offline cache would show ghost posts after a reset
   delete env.RCPT_FTUE;
@@ -390,7 +461,7 @@ async function buildSite(o) {
   if (r.error || r.code !== 0) fail("build.mjs failed:\n" + tail(r.out || (r.error && r.error.message), 20).map((l) => "    " + l).join("\n"));
   tail(r.out, 1).forEach((l) => info(dim(l.trim())));
   postProcessSite(PATHS.site, { sdk: o.sdk });
-  ok("Emulator banner hidden (demo/.site/app.css only)");
+  ok(`Emulator banner hidden (${rel(PATHS.site)}/app.css only)`);
   if (o.sdk === "local") ok(`Firebase SDK ${sdkVersion()} served from this Mac (${LOCAL_BASE}), no gstatic needed`);
   else ok("Firebase SDK 10.14.1 loads from www.gstatic.com (--sdk cdn)");
 }
@@ -399,6 +470,11 @@ function sdkVersion() { try { return JSON.parse(readFileSync(path.join(PATHS.fir
 /* ------------------------------------------------------------------ 4. emulators */
 async function startEmulators() {
   const args = ["emulators:start", "--only", "auth,firestore", "--project", PROJECT];
+  if (PATHS.emuConfig) { // a port set above 0: its own firebase.json (same rules, other ports)
+    mkdirSync(path.dirname(PATHS.emuConfig), { recursive: true });
+    writeFileSync(PATHS.emuConfig, JSON.stringify(emulatorConfig(PORTS.set), null, 2) + "\n");
+    args.push("--config", PATHS.emuConfig);
+  }
   const [cmd, cmdArgs] = existsSync(PATHS.firebaseCli) ? [process.execPath, [PATHS.firebaseCli, ...args]] : ["npx", ["firebase", ...args]];
   const fd = openSync(PATHS.emuLog, "w");
   // Run from demo/.logs: firebase-tools still finds firebase.json (and firestore.rules) in the repo root, but writes its
@@ -414,7 +490,7 @@ async function startEmulators() {
     tail(safeRead(PATHS.emuLog), 15).forEach((l) => info(dim(l)));
     shutdown(1);
   });
-  say(`    Starting auth (${EMU_PORTS.auth}) and firestore (${EMU_PORTS.firestore}); log: demo/.logs/emulators.log`);
+  say(`    Starting auth (${EMU_PORTS.auth}) and firestore (${EMU_PORTS.firestore}); log: ${rel(PATHS.emuLog)}`);
   const t0 = Date.now(), LIMIT = 60000;
   let lastPrint = 0;
   for (;;) {
@@ -503,11 +579,30 @@ export function fillStartPage(template, data) {
   return parts.join(json); // split/join, not replace(): a "$" in the data must stay a "$"
 }
 
-export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase } = {}) {
+/* firestorePort (stage phones, 7b): this origin's app talks to the Firestore emulator through that port instead of the
+   emulator's own, so every phone on the stage gets its own browser connection pool (see phoneFirestorePort). */
+/* control (Ollie's port only): async (req, res, pathname, url) => true when it answered (the reset and live-bot routes, see
+   controlRoutes). startOverrides: merged into the sign-in helper's data (the stage's phones start with a clear bell). */
+/* The Host header names this machine (any port: a phone's Firestore pass-through forwards the port it was called on). */
+export function localHost(host) {
+  const h = String(host || "").toLowerCase().replace(/:\d+$/, "");
+  return h === "127.0.0.1" || h === "localhost" || h === "[::1]";
+}
+export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, firestorePort = null, control = null, startOverrides = null } = {}) {
   siteDir = path.resolve(siteDir);
   const send = (req, res, status, type, body) => {
     res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Length": Buffer.byteLength(body) });
     res.end(req.method === "HEAD" ? undefined : body);
+  };
+  const handle = (req, res) => {
+    // only this Mac's own names: a page on another host name that resolves here (DNS rebinding) can't read /__start
+    if (!localHost(req.headers.host)) return send(req, res, 421, "text/plain; charset=utf-8", "This demo server only answers 127.0.0.1, localhost or [::1]\n");
+    if (!control || !(req.url || "").startsWith("/__")) return serveFile(req, res);
+    let url, p;
+    try { url = new URL(req.url || "/", "http://localhost"); p = url.pathname; } catch { return serveFile(req, res); }
+    Promise.resolve(control(req, res, p, url)).then((done) => { if (!done) serveFile(req, res); }, (e) => {
+      if (!res.headersSent) send(req, res, 500, "text/plain; charset=utf-8", "Demo server error: " + (e && e.message) + "\n"); else res.destroy();
+    });
   };
   const sendFile = (req, res, file, status = 200) => send(req, res, status, mimeOf(file), readFileSync(file));
   const isFile = (f) => { try { return statSync(f).isFile(); } catch { return false; } };
@@ -515,17 +610,22 @@ export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.fami
     const nf = path.join(siteDir, "404.html");
     if (isFile(nf)) sendFile(req, res, nf, 404); else send(req, res, 404, "text/plain; charset=utf-8", "Not found\n");
   };
-  return createServer((req, res) => {
+  const serveFile = (req, res) => {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") { res.setHeader("Allow", "GET, HEAD"); return send(req, res, 405, "text/plain; charset=utf-8", "Method not allowed\n"); }
       const url = new URL(req.url || "/", "http://localhost");
       let p;
       try { p = decodeURIComponent(url.pathname); } catch { return send(req, res, 400, "text/plain; charset=utf-8", "Bad address\n"); }
       if (p.includes("\0")) return send(req, res, 400, "text/plain; charset=utf-8", "Bad address\n");
-      if (p === "/__health") return send(req, res, 200, MIME[".json"], JSON.stringify({ app: "receipts-demo", ok: true, clockOffset }) + "\n");
+      if (p === "/__health") return send(req, res, 200, MIME[".json"], JSON.stringify({ app: "receipts-demo", ok: true, clockOffset, ...(seededFor ? { seededFor } : {}), ...(rehearsalFor ? { rehearsalFor } : {}) }) + "\n");
+      if (firestorePort && p === "/firebase-config.js") { // 7b: this phone's own way to the Firestore emulator
+        const cfg = siteFirebaseConfig(siteDir);
+        cfg.emulator = { ...(cfg.emulator || {}), firestore: firestorePort };
+        return send(req, res, 200, MIME[".js"], "window.RCPT_FIREBASE = " + JSON.stringify(cfg, null, 2) + ";\n");
+      }
       if (p === "/__start" || p === "/__start/") {
-        const page = fillStartPage(readFileSync(startFile, "utf8"), startPageData(readFamily(familyFile), siteFirebaseConfig(siteDir)));
-        return send(req, res, 200, MIME[".html"], page);
+        const data = { ...startPageData(readFamily(familyFile), siteFirebaseConfig(siteDir)), ...(startOverrides || {}) };
+        return send(req, res, 200, MIME[".html"], fillStartPage(readFileSync(startFile, "utf8"), data));
       }
       // the Firebase compat SDK: the copy in the build if there is one (--sdk local), else straight from node_modules
       const sdk = /^\/firebasejs\/(firebase-[a-z-]+-compat\.js(?:\.map)?)$/.exec(p);
@@ -545,17 +645,338 @@ export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.fami
       if (!res.headersSent) send(req, res, 500, "text/plain; charset=utf-8", "Demo server error: " + (e && e.message) + "\n");
       else res.destroy();
     }
-  });
+  };
+  return createServer(handle);
 }
-async function serve(o) {
-  const s = createDemoServer();
+async function serve(o, { control = null, startOverrides = null } = {}) {
+  const s = createDemoServer({ control, startOverrides });
   await new Promise((resolve, reject) => {
     s.once("error", (e) => reject(e.code === "EADDRINUSE" ? new DemoError(`Port ${o.port} is already in use. Try: npm run demo -- --port ${o.port + 1}`) : e));
     s.listen(o.port, HOST, resolve);
   });
   s.on("error", (e) => say(red("Server error: " + e.message)));
   server = s;
-  ok(`Serving demo/.site at http://${HOST}:${o.port}/ (no caching)`);
+  ok(`Serving ${rel(PATHS.site)} at http://${HOST}:${o.port}/ (no caching)`);
+}
+
+/* ------------------------------------------------------------------ 7b. the stage (scripts/demo/stage.mjs, stage.html)
+   The stage page shows live phones side by side; each is an <iframe> of the real app on its OWN origin, so each has its
+   own sign-in and localStorage, all on the same emulators. The same demo/.site is served (createDemoServer) on o.port
+   (Ollie) and on every PORTS.phones port (Mom, Grandma, the Day-1 phone), and the stage page on PORTS.stage.
+   Framing needs nothing special: createDemoServer sends no X-Frame-Options, and the app's CSP is a <meta> tag (which
+   can't restrict framing). The integrator plugs the live state in with setStageState(() => ({generation, day1Code,
+   clockOffset})); until then the stub below reports the rehearsal clock only. */
+const stageServers = []; // phone servers + the stage server; shutdown() closes them
+let stageServer = null, stageListenAt = 0; // the stage server (it notes when a stage page last asked for the state)
+let stageGetState = null;
+export function setStageState(fn) { stageGetState = typeof fn === "function" ? fn : null; }
+const stageStateStub = () => ({ generation: 0, day1Code: null, clockOffset });
+export const stageUrl = () => `http://${HOST}:${PORTS.stage}/`;
+/* Chrome allows 6 connections per host:port within one page, and the phones are all inside the stage page. Each app's
+   Firestore client keeps up to 3 long-lived requests open (WebChannel Listen and Write streams), so four phones on the
+   one emulator port starve each other: requests hang and a phone stays on "Connecting...". So every phone after Ollie's
+   reaches the Firestore emulator through a port of its own: a plain TCP pass-through (bytes in, bytes out) on its phone
+   port + 10 (set 0: 5066, 5067, 5068), named in that origin's firebase-config.js (createDemoServer firestorePort). */
+export const phoneFirestorePort = (phonePort) => phonePort + 10;
+export function createTcpProxy(targetPort, host = HOST) {
+  const open = new Set();
+  const s = net.createServer((client) => {
+    const up = net.connect({ host, port: targetPort });
+    client.setNoDelay(true); up.setNoDelay(true);
+    open.add(client); open.add(up);
+    const done = () => { client.destroy(); up.destroy(); open.delete(client); open.delete(up); };
+    for (const x of [client, up]) { x.on("error", done); x.on("close", done); }
+    client.pipe(up); up.pipe(client);
+  });
+  s.closeAllConnections = () => { for (const x of open) x.destroy(); open.clear(); };
+  return s;
+}
+/* The extra ports the stage needs, for the preflight. --port can't take one of them. */
+export function stagePorts(o) {
+  const list = [...PORTS.phones, ...PORTS.phones.map(phoneFirestorePort), PORTS.stage];
+  if (list.includes(o.port)) fail(`--port ${o.port} is one of the stage's ports (phones ${PORTS.phones.join(", ")}, stage ${PORTS.stage}). Pick another, e.g. --port ${PORTS.app}.`);
+  return list;
+}
+function listenOn(s, port, what) {
+  return new Promise((resolve, reject) => {
+    s.once("error", (e) => reject(e.code === "EADDRINUSE" ? new DemoError(`Port ${port} (${what}) is already in use.`) : e));
+    s.listen(port, HOST, () => { s.on("error", (e) => say(red(`Server error (${what}): ${e.message}`))); resolve(); });
+  });
+}
+async function serveStage(o, { startOverrides = null } = {}) {
+  for (const [i, port] of PORTS.phones.entries()) {
+    const fsPort = phoneFirestorePort(port);
+    const proxy = createTcpProxy(EMU_PORTS.firestore);
+    await listenOn(proxy, fsPort, `phone ${i + 1} Firestore`);
+    stageServers.push(proxy);
+    const s = createDemoServer({ firestorePort: fsPort, startOverrides });
+    await listenOn(s, port, `phone ${i + 1}`);
+    stageServers.push(s);
+  }
+  const s = createStageServer({
+    ports: { ...PORTS, app: o.port }, familyFile: PATHS.family, stageFile: PATHS.stage, day1File: PATHS.day1,
+    getState: () => (stageGetState || stageStateStub)(),
+    onBeat: onStageBeat, onDay1Reset: day1ResetFromStage,
+  });
+  await listenOn(s, PORTS.stage, "stage");
+  stageServers.push(s);
+  stageServer = s; stageListenAt = Date.now();
+  ok(`Phones on ${[o.port, ...PORTS.phones].join(", ")} (an origin each, Firestore via ${EMU_PORTS.firestore}, ${PORTS.phones.map(phoneFirestorePort).join(", ")}); stage at ${stageUrl()}`);
+}
+/* run.mjs --reset: a running stage restarts its phones by itself once the generation changes. */
+async function stageRestartPhones() {
+  try {
+    const r = await fetch(`${stageUrl()}__stage/reload`, { method: "POST", signal: AbortSignal.timeout(2000) });
+    return r.ok;
+  } catch { return false; }
+}
+function closeStageServers() {
+  return Promise.all(stageServers.splice(0).map((s) => new Promise((r) => {
+    s.close(() => r()); if (s.closeAllConnections) s.closeAllConnections(); setTimeout(r, 1000);
+  })));
+}
+
+/* ------------------------------------------------------------------ 7c. Day 1, the family bot, the photo page, reset routes
+   - Day 1 (scripts/demo/day1.mjs): prepareDay1 deletes the Day-1 account (day1.json account.email) and every party it made,
+     so the presenter can sign up with the same email again. Called after every seed (start and reset), before any phone loads.
+   - The live family (scripts/demo/live.mjs): reacts to what the presenter does as the other family members, through the
+     real security rules, on the app's clock (clockOffset). Its lines are printed dimmed, "live: ...". On a reset it is
+     stopped before the wipe and started again after the reseed, so it never sees the wipe and starts with a clean slate.
+   - The stage's live state: generation (bumped by every reset: the stage restarts all phones), the Day-1 party code (from
+     the family bot, which finds the party by the Day-1 account's email), and the rehearsal clock.
+   - The photo upload page (scripts/demo/intake.mjs) on PORTS.upload, 127.0.0.1 only.
+   - POST /__reset-begin and /__reset-done on Ollie's port, for npm run demo:reset only (token in demo/.logs/control.json). */
+const dayOne = { mod: null, error: null };
+async function day1Module() {
+  if (!dayOne.mod && !dayOne.error) {
+    try { dayOne.mod = await import("./day1.mjs"); } catch (e) { dayOne.error = e; }
+  }
+  return dayOne.mod;
+}
+const emuHosts = () => ({ authHost: `${HOST}:${EMU_PORTS.auth}`, firestoreHost: `${HOST}:${EMU_PORTS.firestore}` });
+async function prepareDayOne() {
+  const mod = await day1Module();
+  if (!mod) { warn(`Day 1: couldn't load scripts/demo/day1.mjs (${dayOne.error && dayOne.error.message}); if sign-up says "email already in use", run node scripts/demo/day1.mjs --reset`); return null; }
+  let email = "the Day-1 account";
+  try { email = mod.readDay1().account.email; } catch {}
+  try {
+    const r = await mod.prepareDay1({ ...emuHosts(), projectId: PROJECT, log: (l) => info(dim(String(l))) });
+    const gone = [r.accountDeleted ? "its account" : "", r.parties.length ? `${r.parties.length} part${r.parties.length > 1 ? "ies" : "y"} (${r.parties.join(", ")})` : "",
+      r.orphans.length ? `${r.orphans.length} left-over part${r.orphans.length > 1 ? "ies" : "y"}` : ""].filter(Boolean);
+    ok(`Day 1: ${r.email} is free to sign up${gone.length ? ` (removed ${gone.join(", ")})` : ""}${r.familyPartyOk === false ? yellow("  (the family party looked wrong; see above)") : ""}`);
+    for (const w of r.warnings || []) warn("Day 1: " + w);
+    return r;
+  } catch (e) {
+    warn(`Day 1: couldn't clear ${email} (${e.message}). If sign-up says "email already in use": node scripts/demo/day1.mjs --reset${PORTS.set ? " --ports " + PORTS.set : ""}`);
+    return null;
+  }
+}
+
+const liveBot = { handle: null, chain: Promise.resolve(), enabled: false, starts: 0, lastError: null };
+const stamp = () => new Date().toTimeString().slice(0, 8);
+const liveLog = (line) => say(dim(`  ${stamp()} ${String(line).startsWith("live:") ? line : "live: " + line}`));
+/* Start/stop one after another (a reset stops it and starts it again; Ctrl-C can arrive in between). */
+function liveSerial(fn) {
+  const next = liveBot.chain.then(fn, fn);
+  liveBot.chain = next.catch(() => {});
+  return next;
+}
+function startLive(why = "start") {
+  return liveSerial(async () => {
+    if (!liveBot.enabled || stopping || liveBot.handle) return liveBot.handle;
+    try {
+      const { startLiveFamily } = await import("./live.mjs");
+      const photosPath = process.env.DEMO_PHOTOS_BUILD ? path.join(process.env.DEMO_PHOTOS_BUILD, "photos.json") : undefined;
+      liveBot.handle = await startLiveFamily({
+        projectId: PROJECT, host: HOST, firestorePort: EMU_PORTS.firestore, authPort: EMU_PORTS.auth,
+        clockOffsetMs: clockOffset, log: liveLog, ...(photosPath ? { photosPath } : {}),
+      });
+      liveBot.starts++; liveBot.lastError = null;
+      if (stopping) { await liveBot.handle.stop().catch(() => {}); liveBot.handle = null; }
+      return liveBot.handle;
+    } catch (e) {
+      liveBot.lastError = e;
+      warn(`Live family bot didn't start (${why}): ${e && e.message}. The show works without it; or run: npm run demo:live${PORTS.set ? " (with DEMO_PORT_SET=" + PORTS.set + ")" : ""}`);
+      return null;
+    }
+  });
+}
+function stopLive(why = "stop") {
+  return liveSerial(async () => {
+    const h = liveBot.handle;
+    if (!h) return null;
+    liveBot.handle = null;
+    let s = null;
+    try { s = h.status(); } catch {}
+    try { await Promise.race([h.stop(), sleep(8000)]); } catch {}
+    if (s && why !== "stopping") liveLog(`stopped for the ${why} (${s.counts.done} done, ${s.counts.skipped} skipped, ${s.counts.failed} failed)`);
+    return s;
+  });
+}
+
+const show = { generation: 0, resets: 0, resetting: false };
+/* the Day-1 party code for the stage: the family bot knows it (it watches for the party by the account's email); without
+   the bot, ask day1Status now and then (it opens its own emulator connection, so not every second) */
+const d1Fallback = { at: 0, code: null, pending: null };
+function day1Code() {
+  if (liveBot.handle) { try { return liveBot.handle.status().day1Code || null; } catch { return null; } }
+  if (show.resetting) return null;
+  if (!d1Fallback.pending && Date.now() - d1Fallback.at > 4000 && dayOne.mod) {
+    d1Fallback.pending = dayOne.mod.day1Status({ ...emuHosts(), projectId: PROJECT })
+      .then((s) => { d1Fallback.code = (s && s.code) || null; }, () => {})
+      .finally(() => { d1Fallback.at = Date.now(); d1Fallback.pending = null; });
+  }
+  return d1Fallback.code;
+}
+function wireStageState() {
+  setStageState(() => ({ generation: show.generation, day1Code: day1Code(), clockOffset }));
+}
+/* The stage says which beat is showing (POST /__stage/beat). A beat with "bot": "day1" in stage.json ("Everyone's in")
+   brings the family into the Day-1 party on cue, if Mom's join hasn't already done it: so the family never arrives before
+   Mom however long the presenter talks (the bot's own momWaitMs is only the last resort). It waits BEAT_GRACE_MS first and
+   does nothing if the presenter went back to an earlier beat of that scene meanwhile (a double press on the clicker). */
+const BEAT_GRACE_MS = 3000;
+let stageBeat = null;
+function stageBeatDef(sceneKey, beatId) {
+  try {
+    const s = JSON.parse(readFileSync(PATHS.stage, "utf8"));
+    const scene = (s.scenes || []).find((x) => x && x.key === sceneKey);
+    return (scene && (scene.beats || []).find((b) => b && b.id === beatId)) || null;
+  } catch { return null; }
+}
+export function onStageBeat(b) {
+  stageBeat = b;
+  const def = stageBeatDef(b.scene, b.beat);
+  const name = def && typeof def.bot === "string" ? def.bot : null;
+  if (name !== "day1") return false;
+  setTimeout(() => {
+    const now = stageBeat;
+    if (now !== b && now.scene === b.scene && now.beat !== b.beat) return; // went back within the grace period
+    const h = liveBot.handle;
+    if (!h) return;
+    Promise.resolve(h.trigger("day1")).then((started) => {
+      if (started) liveLog(`the stage is on "${def.label || b.beat}" and Mom hasn't joined yet: the family joins now`);
+    }, (e) => liveLog(`ERROR starting the family from the stage: ${e && e.message}`));
+  }, BEAT_GRACE_MS);
+  return true;
+}
+/* Shift+R on the stage in a scene with the Day-1 phone (POST /__stage/day1-reset): Day 1 from the very start. The account
+   and its party go (prepareDay1, as at start and reset), so the presenter can sign up with the same email again; the stage
+   then restarts the phones from scratch. */
+async function day1ResetFromStage() {
+  const mod = await day1Module();
+  if (!mod) return { ok: false, error: "scripts/demo/day1.mjs didn't load" };
+  try {
+    const r = await mod.prepareDay1({ ...emuHosts(), projectId: PROJECT, log: (l) => liveLog("stage Shift+R: " + l) });
+    d1Fallback.code = null; d1Fallback.at = 0;
+    return { ok: true, email: r.email, accountDeleted: r.accountDeleted, parties: r.parties };
+  } catch (e) {
+    liveLog(`stage Shift+R: couldn't clear the Day-1 account (${e.message}); run npm run demo:day1-reset`);
+    return { ok: false, error: e.message };
+  }
+}
+
+/* ---- the token for the reset routes */
+let controlToken = null;
+function writeControlFile(o) {
+  controlToken = randomBytes(24).toString("hex");
+  try {
+    writeFileSync(controlFile(), JSON.stringify({ token: controlToken, pid: process.pid, port: o.port, set: PORTS.set, startedAt: new Date().toISOString() }) + "\n", { mode: 0o600 });
+  } catch (e) { warn(`Couldn't write ${rel(controlFile())} (${e.message}); npm run demo:reset will restart the stage's phones the old way.`); }
+}
+function removeControlFile() {
+  if (!controlToken) return;
+  try { const j = JSON.parse(readFileSync(controlFile(), "utf8")); if (j.token === controlToken) unlinkSync(controlFile()); } catch {}
+  controlToken = null;
+}
+function readControlFile() { try { return JSON.parse(readFileSync(controlFile(), "utf8")); } catch { return null; } }
+/* A reset request must come from this Mac, not from a web page (browsers send Origin on every POST and Sec-Fetch-Site on
+   every request; Node's fetch sends Sec-Fetch-Mode, so that one isn't checked), to this exact address, with the token
+   from the control file. */
+function controlAllowed(req, port) {
+  const ra = String(req.socket.remoteAddress || "");
+  if (!/^(127\.0\.0\.1|::ffff:127\.0\.0\.1|::1)$/.test(ra)) return false;
+  if (req.headers.host !== `${HOST}:${port}`) return false;
+  if (req.headers.origin || req.headers.referer || req.headers["sec-fetch-site"]) return false;
+  const given = Buffer.from(String(req.headers["x-demo-control"] || ""));
+  const want = Buffer.from(String(controlToken || ""));
+  return want.length > 0 && given.length === want.length && timingSafeEqual(given, want);
+}
+function controlRoutes(o) {
+  const json = (res, status, obj) => {
+    const body = JSON.stringify(obj) + "\n";
+    res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Length": Buffer.byteLength(body) });
+    res.end(body);
+  };
+  let resetTimer = 0;
+  return async (req, res, p, url) => {
+    if (p === "/__live" && req.method === "GET") {
+      const s = liveBot.handle ? liveBot.handle.status() : null;
+      return json(res, 200, { ...(s ? { ...s, fired: s.fired.slice(-40) } : { running: false, enabled: liveBot.enabled, error: liveBot.lastError ? String(liveBot.lastError.message || liveBot.lastError) : null }), strayErrors }), true;
+    }
+    if (!["/__reset-begin", "/__reset-done", "/__live/trigger"].includes(p)) return false;
+    if (req.method !== "POST") { res.setHeader("Allow", "POST"); return json(res, 405, { error: "POST only" }), true; }
+    if (!controlAllowed(req, o.port)) return json(res, 403, { error: "Only npm run demo:reset on this Mac can do this." }), true;
+    if (p === "/__reset-begin") {
+      show.resetting = true;
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => { if (show.resetting) { show.resetting = false; warn("A reset began but never finished; starting the family bot again."); startLive("unfinished reset"); } }, 5 * 60 * 1000);
+      say(yellow(`\n  ${stamp()} Reset requested (npm run demo:reset): pausing the family bot while the data is replaced…`));
+      const s = await stopLive("reset");
+      return json(res, 200, { ok: true, liveStopped: !!s }), true;
+    }
+    if (p === "/__reset-done") {
+      clearTimeout(resetTimer);
+      show.resetting = false; show.resets++; show.generation++;
+      const sf = url.searchParams.get("seededFor"); // the reset's seed time: the date check (watchAppDay) starts over
+      if (sf && Number.isFinite(Date.parse(sf))) { seededFor = new Date(sf).toISOString(); appDay.warned = false; }
+      d1Fallback.code = null; d1Fallback.at = 0;
+      const h = await startLive("reset");
+      say(green(`  ${stamp()} Reset done: the stage is restarting every phone (generation ${show.generation})${h ? ", the family bot is watching again" : ""}.`));
+      return json(res, 200, { ok: true, generation: show.generation, live: !!h }), true;
+    }
+    // /__live/trigger?name=day1|ambient: the family joins the newest Day-1 party now, or someone posts now
+    const name = url.searchParams.get("name") || "";
+    if (!liveBot.handle) return json(res, 409, { error: "The family bot isn't running." }), true;
+    try { return json(res, 200, { ok: true, result: !!(await liveBot.handle.trigger(name)) }), true; }
+    catch (e) { return json(res, 400, { error: e.message }), true; }
+  };
+}
+/* npm run demo:reset -> the running demo. Returns the parsed answer, or null if there is no such demo (or it is older). */
+function tellRunningDemo(o, route) {
+  const c = readControlFile();
+  if (!c || !c.token) return Promise.resolve(null);
+  // plain node:http: exactly these headers, nothing a browser would add
+  return new Promise((resolve) => {
+    const req = httpRequest({ host: HOST, port: o.port, path: route, method: "POST", timeout: 60000, // reset-done waits for the bot's restart
+      headers: { "X-Demo-Control": c.token, "Content-Length": 0 } }, (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (d) => { body += d; });
+      res.on("end", () => {
+        let j = null;
+        try { j = JSON.parse(body); } catch {}
+        resolve(res.statusCode === 200 && j ? j : { ok: false, status: res.statusCode, error: (j && j.error) || body.slice(0, 120) });
+      });
+    });
+    req.on("timeout", () => req.destroy(new Error("no answer in 60 s")));
+    req.on("error", (e) => resolve({ ok: false, error: e.message }));
+    req.end();
+  });
+}
+
+/* ---- the photo upload page */
+async function servePhotoPage(free) {
+  if (!free) return null;
+  try {
+    const { startPhotoServer } = await import("./intake.mjs");
+    photoServer = await startPhotoServer({ host: HOST, port: PORTS.upload, set: PORTS.set, lan: false, log: (m) => say(dim(`  ${stamp()} photos: ${String(m).trim()}`)) });
+    ok(`Photo upload page at http://${HOST}:${PORTS.upload}/ (this Mac only)`);
+    return photoServer;
+  } catch (e) {
+    warn(`The photo upload page didn't start (${e.code === "EADDRINUSE" ? `port ${PORTS.upload} is in use` : e.message}). The show doesn't need it; npm run demo:photos-page starts it on its own.`);
+    return null;
+  }
 }
 
 /* ------------------------------------------------------------------ 8. Chrome, 9. keep awake, 10. the live photo */
@@ -563,21 +984,91 @@ const startUrl = (port, key) => `http://${HOST}:${port}/__start?as=${encodeURICo
 function chromeInstalled() {
   return ["/Applications/Google Chrome.app", path.join(os.homedir(), "Applications", "Google Chrome.app")].some((p) => existsSync(p));
 }
+/* Is a Chrome process using this profile right now? (Chrome keeps a SingletonLock symlink to "<host>-<pid>" in it.) */
+export function chromeUsesProfile(profile) {
+  try {
+    const pid = Number(String(readlinkSync(path.join(profile, "SingletonLock"))).split("-").pop());
+    return Number.isInteger(pid) && pid > 0 && alive(pid);
+  } catch { return false; }
+}
+/* Chrome's own bubbles must never cover the stage: no "Save password?" / "Use a suggested password" during the Day-1
+   sign-up, no address or card autofill offers, no "Translate this page?". Written into the profile's Preferences before
+   Chrome starts (it reads them at start and rewrites the file while it runs, so a profile in use is left alone).
+   Returns "set", "already", "in use" or "failed: ...". */
+export const QUIET_CHROME_PREFS = {
+  credentials_enable_service: false, credentials_enable_autosignin: false,
+  profile: { password_manager_enabled: false },
+  autofill: { enabled: false, profile_enabled: false, credit_card_enabled: false },
+  translate: { enabled: false },
+};
+export function quietChromeProfile(profile) {
+  if (chromeUsesProfile(profile)) return "in use";
+  try {
+    const dir = path.join(profile, "Default"), file = path.join(dir, "Preferences");
+    mkdirSync(dir, { recursive: true });
+    let prefs = {};
+    try { prefs = JSON.parse(readFileSync(file, "utf8")) || {}; } catch {}
+    if (!prefs || typeof prefs !== "object" || Array.isArray(prefs)) prefs = {};
+    let changed = false;
+    const merge = (into, from) => {
+      for (const [k, v] of Object.entries(from)) {
+        if (v && typeof v === "object") { if (!into[k] || typeof into[k] !== "object" || Array.isArray(into[k])) { into[k] = {}; changed = true; } merge(into[k], v); }
+        else if (into[k] !== v) { into[k] = v; changed = true; }
+      }
+    };
+    merge(prefs, QUIET_CHROME_PREFS);
+    if (!changed) return "already";
+    writeFileSync(file, JSON.stringify(prefs));
+    return "set";
+  } catch (e) { return "failed: " + e.message; }
+}
 function openChrome(key, port, position) {
   if (process.platform !== "darwin") return false;
   if (!chromeInstalled()) { warn("Google Chrome isn't installed; open the address below in any browser."); return false; }
   // a profile of its own: the demo's sign-in and local state never mix with your everyday browser
   const profile = path.join(os.homedir(), ".receipts-demo", "chrome-" + key);
   mkdirSync(profile, { recursive: true });
+  quietChromeProfile(profile);
   const r = spawnSync("open", ["-na", "Google Chrome", "--args", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
     `--app=${startUrl(port, key)}`, "--window-size=430,932", `--window-position=${position}`], { stdio: "ignore" });
   if (r.status !== 0) { warn(`Couldn't open Chrome for ${key}. Open ${startUrl(port, key)} yourself.`); return false; }
   ok(`Chrome window for ${key} (profile ${home(profile)})`);
   return true;
 }
-function openWindows(o, fam) {
+/* The stage: one big Chrome app window with a profile of its own (every phone origin keeps its sign-in there). Press F
+   on the stage for fullscreen once the window is on the projector. */
+/* A stage page left open from an earlier run (Ctrl-C doesn't close it) asks the stage server for its state every second,
+   and restarts its phones by itself when it sees the new run. Opening another window next to it would double every phone
+   (8 apps on one emulator, all in one browser's connection pool). So wait until the stage server has been up for 2.5 s and
+   open a window only if no stage page has asked. (A second window that opens anyway retires the older one: stage.html.) */
+export const STAGE_SEEN_WAIT_MS = 2500;
+export async function stagePageOpen(server = stageServer, since = stageListenAt) {
+  if (!server) return false;
+  const wait = STAGE_SEEN_WAIT_MS - (Date.now() - since);
+  if (wait > 0) await sleep(wait);
+  return (Number(server.lastPollAt) || 0) >= since;
+}
+async function openStage() {
+  if (process.platform !== "darwin") return false;
+  if (!chromeInstalled()) { warn(`Google Chrome isn't installed; open ${stageUrl()} in any browser.`); return false; }
+  if (await stagePageOpen()) {
+    ok(`The stage window is already open (it is talking to this run): not opening another. It restarts its phones by itself; press 1 for the title.`);
+    return "already";
+  }
+  const profile = path.join(os.homedir(), ".receipts-demo", "chrome-stage");
+  mkdirSync(profile, { recursive: true });
+  const q = quietChromeProfile(profile);
+  if (q.startsWith("failed")) warn(`Couldn't turn off Chrome's password prompts for the stage profile (${q}). Turn off "Offer to save passwords" in that window's settings.`);
+  const r = spawnSync("open", ["-na", "Google Chrome", "--args", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+    `--app=${stageUrl()}`, "--window-position=0,0", "--window-size=1920,1080", "--start-maximized"], { stdio: "ignore" });
+  if (r.status !== 0) { warn(`Couldn't open Chrome for the stage. Open ${stageUrl()} yourself.`); return false; }
+  ok(`Chrome window for the stage (profile ${home(profile)}${q === "set" ? "; password and autofill prompts off" : ""}); press F on it for fullscreen, ? for the keys`);
+  return true;
+}
+async function openWindows(o, fam) {
   const opened = [];
-  if (openChrome(fam.party.owner, o.port, "80,40")) opened.push(fam.party.owner);
+  if (o.classic) { if (openChrome(fam.party.owner, o.port, "80,40")) opened.push(fam.party.owner); }
+  else { const s = await openStage(); if (s === "already") opened.push("stage (already open)"); else if (s) opened.push("stage"); }
   if (o.also && openChrome(o.also, o.port, "540,40")) opened.push(o.also);
   return opened;
 }
@@ -590,15 +1081,43 @@ function keepAwake() {
     ok("Mac kept awake while the demo runs (caffeinate)");
   } catch { warn("caffeinate isn't available; keep the Mac awake yourself."); }
 }
-function copyLivePhoto() {
+/* Where the photo for the live post goes: the Desktop, one click away in the file picker (DEMO_DESKTOP moves it, for tests). */
+const desktopDir = () => process.env.DEMO_DESKTOP || path.join(os.homedir(), "Desktop");
+/* The stand-in for the live post when there is no demo/gullick/live/workout.*: the generated Workout picture from the photo
+   manifest (the same calm art the rest of the feed uses), else the seed's built-in placeholder. So the presenter never has
+   to browse their own folders on the projector. */
+/* Every picture a stand-in can be (the first is the one to use): so a stand-in from an earlier run is still known as one. */
+async function standInWorkoutJpegs() {
+  const out = [], add = (dataUrl) => { if (/^data:image\/jpeg;base64,/.test(dataUrl || "")) out.push(Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64")); };
+  try {
+    const man = JSON.parse(readFileSync(path.join(process.env.DEMO_PHOTOS_BUILD || path.join(ROOT, "demo", "gullick", ".build"), "photos.json"), "utf8"));
+    for (const p of (man.art || {}).workout || []) add(p && p.photo);
+  } catch {}
+  try { add((await import("./seed.mjs")).FALLBACK_JPEG); } catch {}
+  return out;
+}
+let livePhotoIsStandIn = false;
+async function copyLivePhoto() {
+  livePhotoIsStandIn = false;
   let names = [];
-  try { names = readdirSync(PATHS.live); } catch { return null; }
+  try { names = readdirSync(PATHS.live); } catch {}
   let pick = null;
   for (const ext of ["jpg", "jpeg", "png", "heic", "heif"]) { pick = names.find((n) => n.toLowerCase() === "workout." + ext); if (pick) break; }
-  if (!pick) { info(dim("No live photo yet (demo/gullick/live/workout.jpg); pick any photo when you post.")); return null; }
-  const src = path.join(PATHS.live, pick), ext = path.extname(pick).slice(1).toLowerCase();
-  const desktop = path.join(os.homedir(), "Desktop");
+  const desktop = desktopDir();
   try { mkdirSync(desktop, { recursive: true }); } catch {}
+  if (!pick) {
+    const dest = path.join(desktop, "receipts-workout.jpg");
+    const all = await standInWorkoutJpegs(), jpeg = all[0] || null;
+    let mine = false; // the file there is our own stand-in (not a photo the presenter put there by hand)
+    try { const have = readFileSync(dest); mine = all.some((b) => have.equals(b)); } catch {}
+    if (existsSync(dest) && !mine) { ok(`Live photo: ${home(dest)} (already there; demo/gullick/live/workout.jpg would replace it)`); return dest; }
+    if (!jpeg) { warn("No live photo (demo/gullick/live/workout.jpg) and no stand-in picture: pick any photo when you post."); return null; }
+    try { writeFileSync(dest, jpeg); } catch (e) { warn(`Couldn't put a stand-in live photo on the Desktop (${e.message}); pick any photo when you post.`); return null; }
+    livePhotoIsStandIn = true;
+    warn(`No live photo yet: a STAND-IN Workout picture is at ${home(dest)}. For a real one, save it as demo/gullick/live/workout.jpg.`);
+    return dest;
+  }
+  const src = path.join(PATHS.live, pick), ext = path.extname(pick).slice(1).toLowerCase();
   // Chrome can't open HEIC photos, so those are turned into a JPEG (sips comes with macOS)
   if ((ext === "heic" || ext === "heif") && process.platform === "darwin") {
     const dest = path.join(desktop, "receipts-workout.jpg");
@@ -613,36 +1132,68 @@ function copyLivePhoto() {
 }
 
 /* ------------------------------------------------------------------ 11. READY */
-function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = false, serverUp = true }) {
+function readDay1Json() { try { return JSON.parse(readFileSync(PATHS.day1, "utf8")); } catch { return null; } }
+function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = false, serverUp = true, stage = false, photos = null, live = null, day1 = null }) {
   const owner = memberByKey(fam, fam.party.owner) || fam.members[0];
   const url = `http://${HOST}:${o.port}/`;
-  const line = "─".repeat(64);
+  const line = "─".repeat(72);
+  const d1 = readDay1Json();
+  const portsArg = PORTS.set ? ` -- --ports ${PORTS.set}` : "";
   say("\n" + green(line));
-  say(green(bold(`  READY  ${reset ? "(reset) " : ""}Receipts demo: ${fam.party.name} (${fam.party.code})`)));
-  say(`  App        ${cyan(url)}${serverUp ? "" : yellow("  (not running: start it with npm run demo)")}`);
-  say(`  Sign in    ${cyan(startUrl(o.port, owner.key))}`);
-  say(dim("             signs in and resets this browser's demo state; ?as=<member> for anyone else"));
-  say(`  Account    ${bold(emailOf(fam, owner))}   password ${bold(fam.login.password)}`);
+  const when = clockOffset ? `   rehearsal: the app's clock says ${new Date(Date.now() + clockOffset).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : "";
+  say(green(bold(`  READY  ${reset ? "(reset) " : ""}Receipts demo: ${fam.party.name} (${fam.party.code})`)) + dim(when));
+  if (stage) {
+    say(`  Stage      ${cyan(stageUrl())}${serverUp ? "" : yellow("  (not running: start it with npm run demo)")}`);
+    say(dim("             → Space PageDown next · ← back · 1-4 scene · F fullscreen · Z zoom · I invite Mom · R restart phones · ? keys"));
+    const names = { [o.port]: owner.name, [PORTS.phones[0]]: "Mom", [PORTS.phones[1]]: "Grandma", [PORTS.phones[2]]: "Day 1 (signed out)" };
+    say(`  Phones     ${[o.port, ...PORTS.phones].map((p) => `${names[p]} ${cyan(`:${p}`)}`).join(dim(" · "))}`);
+  } else {
+    say(`  App        ${cyan(url)}${serverUp ? "" : yellow("  (not running: start it with npm run demo)")}`);
+  }
+  if (d1 && d1.account) {
+    const tasks = d1.tasks && d1.tasks.description ? `, Suggested task list "${d1.tasks.description}"` : "";
+    say(`  Day 1      sign up as ${bold(d1.account.email)} ${dim("(Create account; password = family.json login.password)")}`);
+    say(dim(`             party "${(d1.party && d1.party.name) || fam.party.name}", ${d1.account.name}, ${d1.account.colorButton || "a colour"}${tasks}`));
+    if (day1 === null && !reset) say(yellow("             (the Day-1 account wasn't cleared; see the Day 1 line above)"));
+  }
+  say(`  Sign in    ${cyan(startUrl(o.port, owner.key))}` + dim(`  ${emailOf(fam, owner)}; ?as=<member> for anyone else`));
+  if (photos) say(`  Photos     ${cyan(`http://${HOST}:${PORTS.upload}/`)}` + dim("  upload page; \"Use in the running demo\" reseeds (wipes a rehearsal)"));
   if (opened.length) say(`  Windows    ${opened.join(", ")} (Chrome app window${opened.length > 1 ? "s" : ""}, own profile under ~/.receipts-demo)`);
-  if (livePhoto) say(`  Live photo ${home(livePhoto)}`);
-  const notes = noteLines(liveNotesOf(summary));
+  if (livePhoto) say(`  Live photo ${home(livePhoto)}` + (livePhotoIsStandIn ? yellow("  STAND-IN picture (no demo/gullick/live/workout.jpg yet)") : dim("  (the Workout you post on stage)")));
+  if (live) {
+    let wait = 180;
+    try { wait = Math.round((Number(JSON.parse(readFileSync(path.join(ROOT, "demo", "gullick", "live.json"), "utf8")).day1.momWaitMs) || 180000) / 1000); } catch {}
+    say(`  Live bot   ${green("on")}` + dim(`: reacts to Ollie's post (~15 s), the void and the ballot (then someone posts); Day 1: the family joins when Mom does, or at "Everyone's in" (or after ${wait} s)`));
+  }
+  else if (live === false) say(`  Live bot   ${yellow("off")}` + dim(`  (run it: ${PORTS.set ? `DEMO_PORT_SET=${PORTS.set} ` : ""}npm run demo:live)`));
+  let notes = noteLines(liveNotesOf(summary));
+  if (stage) notes = notes.map((n) => (/^Bell:/.test(n) ? "Bell: clear when the stage's phones start; it lights up as the family reacts to Ollie's live post." : n));
   if (notes.length) { say("  Live notes"); notes.forEach((n) => say("    - " + n)); }
   else if (!summary) say(yellow("  (no seed summary found in demo/.logs/seed-summary.json)"));
-  say(dim(`  Logs       demo/.logs/  (emulators.log, seed-summary.json)`));
-  if (reset) say(dim("  Close the old demo window (Cmd-W); the fresh one is signed in with clean state."));
-  else say(bold("  Ctrl-C stops everything") + " (server, emulators, caffeinate).");
+  if (stage) {
+    say(bold("  Show") + dim("  1 Title (talk) → 2 Day 1: Create account, Start a party, Suggested task list, Create party, Skip, Invite;"));
+    say(dim("        → 'Mom joins' opens the link on Mom's phone, tap Join the party; the family follows, Grandma posts first"));
+    say(dim("        → 3 Five weeks later: Ollie posts a Workout (photo) · Standings › Posts › void Matthew's fake · Cast your ballot"));
+    say(dim("        · Standings / profile  → 4 Coming next"));
+  }
+  say(dim(`  Reset      npm run demo:reset${portsArg}  (another terminal; the stage restarts every phone by itself)`));
+  say(dim(`  Logs       ${rel(PATHS.logs)}/  (emulators.log, seed-summary.json)`));
+  if (reset && stage) say(dim("  The stage restarts every phone by itself: family signed in again, the Day-1 phone signed out."));
+  else if (reset) say(dim("  Close the old demo window (Cmd-W); the fresh one is signed in with clean state."));
+  else say(bold("  Ctrl-C stops everything") + " (stage, phones, photo page, family bot, emulators, caffeinate).");
   say(green(line));
 }
 
 /* ------------------------------------------------------------------ the three modes */
 async function fullRun(o, fam) {
   installStopHandlers();
-  say(bold(`Receipts live demo: ${fam.party.name}`) + dim(`  (sdk ${o.sdk}, port ${o.port})`));
+  say(bold(`Receipts live demo: ${fam.party.name}`) + dim(`  (sdk ${o.sdk}, port ${o.port}${PORTS.set ? `, port set ${PORTS.set}: firestore ${PORTS.firestore}, auth ${PORTS.auth}, files in ${rel(PATHS.site)} and ${rel(PATHS.logs)}` : ""})`));
   step("Preflight");
-  await preflight(o, { emulators: true, ports: [EMU_PORTS.firestore, EMU_PORTS.auth, ...OTHER_EMU_PORTS, o.port] });
+  await preflight(o, { emulators: true, ports: [EMU_PORTS.firestore, EMU_PORTS.auth, ...OTHER_EMU_PORTS, o.port, ...stagePorts(o)] });
+  const uploadFree = await uploadPortFree();
   step("Photos");
   await makePhotos();
-  step("Build (demo/.site)");
+  step(`Build (${rel(PATHS.site)})`);
   await buildSite(o);
   step("Emulators");
   await startEmulators();
@@ -650,24 +1201,83 @@ async function fullRun(o, fam) {
   step("Seed");
   const realAtSeed = Date.now();
   const summary = await seed(o);
+  seededFor = new Date(o.now ? Date.parse(o.now) : realAtSeed).toISOString();
+  if (o.rehearse) rehearsalFor = new Date(o.now).toISOString();
   if (o.rehearse) {
     shiftAppClock(PATHS.site, Date.parse(o.now) - realAtSeed);
     ok(`Rehearsal: the app's clock starts at ${new Date(o.now).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (${(clockOffset / 3600000).toFixed(1)} h ahead)`);
   }
-  step("Server");
-  await serve(o);
+  step("Day 1");
+  const day1 = await prepareDayOne();
+  step("Servers");
+  const startOverrides = o.classic ? null : { actseenHours: STAGE_ACTSEEN_HOURS };
+  wireStageState();
+  writeControlFile(o);
+  await serve(o, { control: controlRoutes(o), startOverrides });
+  await serveStage(o, { startOverrides }); // 7b: the phone servers and the stage
+  const photos = await servePhotoPage(uploadFree);
+  step("Live family");
+  liveBot.enabled = o.live;
+  const live = o.live ? !!(await startLive("start")) : false;
+  if (live) ok("Family bot watching GLKFM and new Day-1 parties (its lines start with live:)");
+  else if (!o.live) info(dim("--no-live: no family bot (run npm run demo:live yourself)"));
   step("Finishing touches");
-  const opened = o.open ? openWindows(o, fam) : [];
+  const opened = o.open ? await openWindows(o, fam) : [];
   if (!o.open) info(dim("--no-open: no Chrome window opened"));
   keepAwake();
-  const livePhoto = copyLivePhoto();
-  printReady(o, fam, { summary, opened, livePhoto });
+  const livePhoto = await copyLivePhoto();
+  printReady(o, fam, { summary, opened, livePhoto, stage: true, photos, live, day1 });
+  showReady = true;
+  watchAppDay();
+}
+/* A demo left running from the day before (or a rehearsal whose clock has run on into another day) shows the wrong
+   "today" and maybe the wrong week: say so loudly, once, in the demo's terminal. A reset (npm run demo:reset) tells this
+   process its new seed time and the check starts over. */
+const appDay = { timer: null, warned: false };
+export function appDayProblem(seedIso, appNowMs) {
+  const seeded = new Date(seedIso), app = new Date(appNowMs);
+  if (!Number.isFinite(seeded.getTime()) || app.toDateString() === seeded.toDateString()) return null;
+  const day = (d) => d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+  return `The phones' date is now ${day(app)}, but the family was seeded for ${day(seeded)}: "today" and maybe "this week" no longer match the script.`;
+}
+function watchAppDay() {
+  clearInterval(appDay.timer);
+  appDay.timer = setInterval(() => {
+    if (appDay.warned || stopping || !seededFor) return;
+    const problem = appDayProblem(seededFor, Date.now() + clockOffset);
+    if (!problem) return;
+    appDay.warned = true;
+    say(yellow(bold(`\n  ${stamp()} ${problem}`)));
+    say(yellow(clockOffset
+      ? `  This is a rehearsal (the app's clock runs ${(clockOffset / 3600000).toFixed(1)} h ahead). For the show: Ctrl-C, then npm run demo on the morning itself.`
+      : `  Reseed for today: npm run demo:reset${PORTS.set ? " -- --ports " + PORTS.set : ""} (in another terminal).`));
+  }, 60000);
+  appDay.timer.unref();
+}
+async function uploadPortFree() {
+  const holders = listeners().get(PORTS.upload);
+  if (holders && holders.length) { warn(`Port ${PORTS.upload} (photo upload page) is in use by ${[...new Set(holders)].join(", ")}: the demo runs without its own photo page.`); return false; }
+  if (!(await canBind(PORTS.upload))) { warn(`Port ${PORTS.upload} (photo upload page) is in use: the demo runs without its own photo page.`); return false; }
+  ok(`Port ${PORTS.upload} free (photo upload page)`);
+  return true;
 }
 
+/* How far a rehearsal's clock may run past the rehearsed time before --reset refuses (the screens no longer look like
+   "Monday morning": the status bar, "2 h ago", the day). */
+export const REHEARSAL_STALE_MS = 4 * 3600000;
+export function staleRehearsal({ offset, rehearsalFor, now = Date.now() }) {
+  if (!offset) return null;
+  const app = now + offset, target = Date.parse(rehearsalFor || "");
+  if (!Number.isFinite(target)) return null;
+  const drift = app - target;
+  if (drift <= REHEARSAL_STALE_MS && new Date(app).toDateString() === new Date(target).toDateString()) return null;
+  return { app, target, drift };
+}
 async function resetMode(o, fam) {
-  say(bold(`Resetting the running demo: ${fam.party.name}`));
+  say(bold(`Resetting the running demo: ${fam.party.name}`) + dim(PORTS.set ? `  (port set ${PORTS.set})` : ""));
+  if (!o.portGiven) { const c = readControlFile(); if (c && Number.isInteger(c.port) && c.port !== o.port) { o.port = c.port; info(dim(`The running demo serves Ollie's phone on port ${o.port} (demo/.logs control file).`)); } }
   const [fsUp, authUp] = await Promise.all([canConnect(EMU_PORTS.firestore), canConnect(EMU_PORTS.auth)]);
-  if (!fsUp || !authUp) fail(`No running demo emulators found (firestore ${HOST}:${EMU_PORTS.firestore} ${fsUp ? "up" : "down"}, auth ${HOST}:${EMU_PORTS.auth} ${authUp ? "up" : "down"}).\n  Start the demo with: npm run demo`);
+  if (!fsUp || !authUp) fail(`No running demo emulators found (firestore ${HOST}:${EMU_PORTS.firestore} ${fsUp ? "up" : "down"}, auth ${HOST}:${EMU_PORTS.auth} ${authUp ? "up" : "down"}).\n  Start the demo with: npm run demo${PORTS.set ? " -- --ports " + PORTS.set : ""}`);
   // The Firestore clear endpoint now and then answers 499/500 while it is busy, so try a few times. If it never works the
   // reseed still replaces the party (seed.mjs removes documents it didn't write) and keeps existing accounts as they are.
   const wipe = async (what, url) => {
@@ -682,21 +1292,58 @@ async function resetMode(o, fam) {
     }
     warn(`Couldn't clear the ${what} emulator (${why}); reseeding over it (the seed replaces the party's documents).`);
   };
-  let serverUp = false, offset = 0;
+  let serverUp = false, offset = 0, health = {};
   try {
     const r = await fetch(`http://${HOST}:${o.port}/__health`, { signal: AbortSignal.timeout(2000) });
     const h = r.ok ? await r.json() : {};
     serverUp = h.app === "receipts-demo";
     offset = Number(h.clockOffset) || 0;
+    health = h;
   } catch {}
+  const fmtApp = (t) => new Date(t).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+  const stale = staleRehearsal({ offset, rehearsalFor: health.rehearsalFor });
+  if (stale && !o.keepRehearsal && !o.now) {
+    fail(`The running demo is a REHEARSAL whose clock has run on: the phones say ${fmtApp(stale.app)} (${(offset / 3600000).toFixed(1)} h ahead of the real clock); it was rehearsing ${fmtApp(stale.target)}.\n` +
+      `  A reset would reseed for ${fmtApp(stale.app)}, not for the show. Nothing was changed.\n` +
+      `  For the show: Ctrl-C the running demo, then npm run demo (on the morning itself), or npm run demo:rehearse (the night before).\n` +
+      `  To reseed this rehearsal anyway: npm run demo:reset -- --keep-rehearsal`);
+  }
+  if (offset) warn(bold(`This demo is a REHEARSAL: the app's clock runs ${(offset / 3600000).toFixed(1)} h ahead (the phones say ${fmtApp(Date.now() + offset)}). On the show day, Ctrl-C it and run npm run demo.`));
+  clockOffset = offset; // for the READY line; this process never serves the app
   // a rehearsal (--rehearse) runs the app ahead of the real clock: reseed for the app's "now", not the real one
   if (offset && !o.now) { o.now = new Date(Date.now() + offset).toISOString(); info(`Rehearsal running: reseeding for the app's clock, ${new Date(o.now).toLocaleString("en-US")}`); }
+  // 1. the running demo pauses its family bot, so it never reacts to the wipe and the reseed
+  const begin = serverUp ? await tellRunningDemo(o, "/__reset-begin") : null;
+  if (begin && begin.ok) ok(`The running demo paused its family bot${begin.liveStopped ? "" : " (it wasn't running)"}`);
+  else if (serverUp) info(dim("The running demo has no reset routes (started by an older run.mjs?); the stage is restarted the old way."));
+  // 2. wipe and reseed, 3. the Day-1 account
   await wipe("Firestore", `http://${HOST}:${EMU_PORTS.firestore}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`);
   await wipe("Auth", `http://${HOST}:${EMU_PORTS.auth}/emulator/v1/projects/${PROJECT}/accounts`);
-  const summary = await seed(o);
-  // the open window's listeners lost access while the data was gone; a fresh window signs in again with clean state
-  const opened = serverUp && o.open ? openWindows(o, fam) : [];
-  printReady(o, fam, { summary, opened, reset: true, serverUp });
+  let summary, day1 = null;
+  try {
+    summary = await seed(o);
+    day1 = await prepareDayOne();
+  } catch (e) {
+    if (begin && begin.ok) await tellRunningDemo(o, "/__reset-done"); // never leave the running demo paused
+    throw e;
+  }
+  const livePhoto = await copyLivePhoto(); // a live photo replaced on the photo page since the demo started
+  // 4. the running demo: new generation (the stage restarts every phone: signed in again, clean state; the Day-1 phone
+  // signed out) and the family bot starts again from a clean slate
+  let stage = false, live = null;
+  const seededNow = new Date(o.now ? Date.parse(o.now) : Date.now()).toISOString();
+  const done = begin && begin.ok ? await tellRunningDemo(o, "/__reset-done?seededFor=" + encodeURIComponent(seededNow)) : null;
+  if (done && done.ok) {
+    stage = !o.classic; live = !!done.live;
+    ok(`Stage: every phone is restarting (generation ${done.generation})${done.live ? "; the family bot is watching again" : ""}`);
+  } else {
+    if (begin && begin.ok) warn(`The running demo didn't confirm the reset (${(done && (done.error || done.status)) || "no answer"}); restarting the stage's phones directly.`);
+    stage = !o.classic && serverUp && (await stageRestartPhones());
+    if (stage) ok("Stage: every phone is restarting");
+  }
+  // the open window's listeners lost access while the data was gone; a fresh window signs in again with clean state.
+  const opened = serverUp && o.open && !stage ? await openWindows({ ...o, classic: true }, fam) : [];
+  printReady(o, fam, { summary, opened, livePhoto, reset: true, serverUp, stage, live, day1 });
 }
 
 async function dryServe(o, fam) {
@@ -704,7 +1351,7 @@ async function dryServe(o, fam) {
   say(bold("Dry run: build demo/.site and serve it (no emulators, no seed, no Chrome)"));
   step("Preflight");
   await preflight({ ...o }, { emulators: false, ports: [o.port] });
-  step("Build (demo/.site)");
+  step(`Build (${rel(PATHS.site)})`);
   await buildSite(o);
   step("Server");
   await serve(o);
@@ -715,6 +1362,7 @@ async function dryServe(o, fam) {
 async function main() {
   const o = parseArgs(process.argv.slice(2));
   if (o.help) { say(HELP); return; }
+  usePortSet(o.ports);
   mkdirSync(PATHS.logs, { recursive: true });
   const fam = readFamily();
   if (!memberByKey(fam, fam.party.owner)) fail(`The party owner ${JSON.stringify(fam.party.owner)} isn't one of the members in ${rel(PATHS.family)}`);

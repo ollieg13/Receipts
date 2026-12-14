@@ -1,0 +1,163 @@
+{
+  "about": "The live family (scripts/demo/live.mjs): what the other family members do on their own while the presenter drives Ollie's phone. Every write is made as that member, through the real security rules, in the app's own shapes, stamped with the app's clock. Each trigger fires once per thing the presenter does; every step checks the situation again when its turn comes and skips itself if it no longer fits (post deleted, void taken back, someone already reacted). afterMs counts from the moment the bot sees the presenter's action. 'on' picks the post a step goes to: 'post' (the post that triggered it, the default), 'fake' (Matthew's fake run) or 'ollieLatest' (Ollie's newest post this week, so his bell lights up). Reactions must be one of the app's five: ❤️ 🔥 👏 😂 💪. Comments and the appeal are at most 240 characters, like the app's own fields.",
+  "party": "GLKFM",
+  "freshMs": 180000,
+  "ollieLivePost": {
+    "about": "Ollie posts anything new this week (the live Workout). The family piles in over about 15 seconds; Matthew and Grandma comment, so Ollie's bell lights up.",
+    "member": "ollie",
+    "steps": [
+      {
+        "afterMs": 2500,
+        "member": "grandma",
+        "react": "❤️"
+      },
+      {
+        "afterMs": 4500,
+        "member": "mom",
+        "react": "🔥"
+      },
+      {
+        "afterMs": 6500,
+        "member": "matthew",
+        "comment": "Enjoy first place while it lasts. It's only Monday."
+      },
+      {
+        "afterMs": 8500,
+        "member": "dad",
+        "react": "💪"
+      },
+      {
+        "afterMs": 10000,
+        "member": "joe",
+        "react": "😂"
+      },
+      {
+        "afterMs": 11500,
+        "member": "keilah",
+        "react": "👏"
+      },
+      {
+        "afterMs": 13000,
+        "member": "mollie",
+        "react": "❤️"
+      },
+      {
+        "afterMs": 14500,
+        "member": "grandma",
+        "comment": "Look at you go! Proud of you, sweetheart."
+      }
+    ]
+  },
+  "fakeVoided": {
+    "about": "Ollie voids Matthew's fake 26-mile run (Standings > Posts). Matthew protests under the fake, Nick answers, and Matthew complains on Ollie's own post.",
+    "postId": "w0_matthew_fake",
+    "steps": [
+      {
+        "afterMs": 3000,
+        "member": "matthew",
+        "on": "fake",
+        "comment": "Objection! It was a VERY long hallway."
+      },
+      {
+        "afterMs": 6000,
+        "member": "nick",
+        "on": "fake",
+        "comment": "Busted."
+      },
+      {
+        "afterMs": 9000,
+        "member": "matthew",
+        "on": "ollieLatest",
+        "comment": "Abuse of power. I'm telling Grandma."
+      }
+    ]
+  },
+  "voteDecided": {
+    "about": "Ollie's ballot finishes the penalty vote for Joe. Joe answers on the result card (the app's one comment per penalty, shown to everyone on the Penalty tab), then Grandma comments on Ollie's post.",
+    "target": "joe",
+    "steps": [
+      {
+        "afterMs": 3500,
+        "member": "joe",
+        "appeal": {
+          "Rake the leaves at Grandma's": "Fine. But I'm borrowing Dad's leaf blower.",
+          "*": "Fine. I'll do it. Under protest."
+        }
+      },
+      {
+        "afterMs": 7500,
+        "member": "grandma",
+        "on": "ollieLatest",
+        "comment": "Joe, the rakes are in the shed. I'll make lemonade."
+      }
+    ]
+  },
+  "ambient": {
+    "about": "After Ollie's ballot decides the penalty vote ('after': 'vote'; 'post' = after Ollie's live post instead), one family member who is not on stage posts a photo, so the feeds keep moving while the presenter shows the standings. Not after the post: a whole new card at the top of Standings > Posts would move Matthew's fake under the presenter's finger as they tap Void. The first candidate that keeps the top three and the sole last place exactly as they are (and is within the task's limit) posts; if none fits, nothing is posted. 'shot' (optional) is a shot id from the photo manifest; otherwise the generated art for the task's kind is used. At most one ambient post per Ollie post (and per minGapMs). Set enabled to false to turn it off.",
+    "enabled": true,
+    "after": "vote",
+    "afterMs": 12000,
+    "minGapMs": 600000,
+    "candidates": [
+      {
+        "member": "mollie",
+        "task": "t_read",
+        "caption": "Coffee and a chapter before work"
+      },
+      {
+        "member": "dad",
+        "task": "t_dishes",
+        "caption": "Breakfast dishes. All of them."
+      },
+      {
+        "member": "tracy",
+        "task": "t_yoga",
+        "caption": "Stretching before the school run"
+      }
+    ],
+    "steps": [
+      {
+        "afterMs": 3000,
+        "member": "nick",
+        "react": "❤️"
+      },
+      {
+        "afterMs": 5500,
+        "member": "olivia",
+        "react": "👏"
+      }
+    ]
+  },
+  "day1": {
+    "about": "Day 1 (demo/gullick/day1.json): the presenter signs up (day1.account.email) and starts a party. When the invitee (Mom) joins it from her phone, day1.joiners join one by one (each as themselves, exactly the way the app joins) and Grandma posts the first photo. The stage's \"Everyone's in\" step (stage.json beat 'bot': 'day1') also starts them, 3 s after it shows, if Mom hasn't joined by then; and if neither happened momWaitMs after the party appeared, the rest of the family joins anyway (Mom stays the presenter's beat). Any new party whose owner is not a family member counts as Day 1 (\"Try a demo team\" parties don't); an owner email other than day1.account.email (a typo on stage) is only mentioned in the log. Only parties made during this run or less than recentPartyMs ago count. If the party has no tasks, Grandma first adds fallbackTask to it (as the app's Add task does).",
+    "momWaitMs": 180000,
+    "recentPartyMs": 1800000,
+    "fallbackTask": {
+      "name": "Walk 30 minutes",
+      "points": 8,
+      "cat": "Fitness",
+      "freq": {
+        "type": "day",
+        "limit": 1
+      },
+      "kind": "walk"
+    },
+    "afterFirstPost": [
+      {
+        "afterMs": 2500,
+        "member": "dad",
+        "react": "❤️"
+      },
+      {
+        "afterMs": 4500,
+        "member": "tracy",
+        "react": "👏"
+      },
+      {
+        "afterMs": 7000,
+        "member": "mollie",
+        "comment": "Grandma wins Day 1. Obviously."
+      }
+    ]
+  }
+}

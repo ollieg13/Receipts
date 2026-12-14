@@ -33,7 +33,11 @@
     "demo:photos": "python3 scripts/demo/photos.py",
     "demo:seed": "node scripts/demo/seed.mjs",
     "demo:reset": "node scripts/demo/run.mjs --reset",
-    "demo:rehearse": "node scripts/demo/run.mjs --rehearse"
+    "demo:rehearse": "node scripts/demo/run.mjs --rehearse",
+    "demo:photos-page": "node scripts/demo/intake.mjs",
+    "demo:live": "node scripts/demo/live.mjs",
+    "demo:day1-reset": "node scripts/demo/day1.mjs --reset",
+    "test:demo-show": "node scripts/demo/test-show.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",

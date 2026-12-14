@@ -1,0 +1,852 @@
+<!doctype html>
+<!--
+  The stage for the live demo (served by scripts/demo/stage.mjs; the words live in demo/gullick/stage.json).
+  Live phones side by side, each an <iframe> of the real app on its own origin (own sign-in, own localStorage), all on the
+  same local emulators. Keys: Right/Space/PageDown next, Left/PageUp back, 1-4 scene, F fullscreen, Z zoom (Z again: back),
+  R restart this scene's phones (Shift+R from scratch; in Day 1 also frees the Day-1 email), I send the Day-1 invite,
+  C captions, B blank, T restart the timer, ? help. In a phone scene, letters/digits/Space act after 450 ms and a burst of
+  them (typing meant for a phone) is ignored. Esc closes help and zoom; in fullscreen it is held for the page (keyboard lock).
+  Inside a phone (scripts/demo/demo-bridge.js): PageDown/PageUp, Ctrl+Shift+Right/Left, Ctrl+Shift+1-4, Ctrl+Shift+Z.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Receipts · live demo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%233ddc6a' d='M5 2.5h14v19l-2.4-1.7-2.4 1.7-2.2-1.7-2.2 1.7-2.4-1.7L5 21.5z'/%3E%3Cpath fill='none' stroke='%230b0e13' stroke-width='1.6' stroke-linecap='round' d='M8.5 8h7M8.5 11.5h7M8.5 15h4.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<style>
+  :root {
+    --bg: #05070a; --panel: #0e1218; --panel-2: #151a22; --line: rgb(255 255 255 / 0.08); --line-2: rgb(255 255 255 / 0.14);
+    --text: #f4f6f9; --text-2: #a6b0bf; --text-3: #6f7a8b; --accent: #3ddc6a; --accent-ink: #0b0e13; --warn: #f3b442; --danger: #ff6b6b;
+    --ease: cubic-bezier(0.2, 0, 0, 1); --u: 1;
+    --font: "Archivo", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+  body { background: radial-gradient(110% 85% at 50% 45%, #10161f 0%, #090c11 55%, #05070a 100%); user-select: none; -webkit-user-select: none; }
+  body.idle { cursor: none; }
+  .logo { fill: var(--accent); flex: none; }
+  .logo .ln { fill: none; stroke: var(--accent-ink); stroke-width: 1.6; stroke-linecap: round; }
+  .no-anim, .no-anim * { transition: none !important; }
+
+  /* ---- header ---- */
+  #top { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 104px); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    padding: 0 calc(var(--u) * 44px); z-index: 5; transition: opacity 450ms var(--ease); }
+  .mark { display: flex; align-items: center; gap: calc(var(--u) * 10px); }
+  .mark .logo { width: calc(var(--u) * 30px); height: calc(var(--u) * 30px); }
+  .mark b { font-weight: 800; font-style: italic; font-stretch: 78%; font-size: calc(var(--u) * 30px); letter-spacing: -0.01em; line-height: 1; }
+  .center { text-align: center; min-width: 0; }
+  #scene-name { font-size: calc(var(--u) * 30px); font-weight: 700; letter-spacing: -0.015em; line-height: 1.1; }
+  #rail { display: flex; justify-content: center; gap: calc(var(--u) * 22px); list-style: none; margin: calc(var(--u) * 12px) 0 0; padding: 0; white-space: nowrap; }
+  #rail li { display: flex; align-items: center; gap: calc(var(--u) * 8px); font-size: calc(var(--u) * 16px); color: var(--text-3); transition: color 300ms var(--ease); }
+  #rail li::before { content: ""; width: calc(var(--u) * 8px); height: calc(var(--u) * 8px); border-radius: 50%; background: currentColor; opacity: 0.6; transition: all 300ms var(--ease); }
+  #rail li.done { color: var(--text-2); }
+  #rail li.done::before { background: var(--accent); opacity: 1; }
+  #rail li.now { color: var(--text); font-weight: 600; }
+  #rail li.now::before { background: var(--accent); opacity: 1; box-shadow: 0 0 0 calc(var(--u) * 4px) rgb(61 220 106 / 0.2); }
+  .right { display: flex; justify-content: flex-end; align-items: center; gap: calc(var(--u) * 10px); font-size: calc(var(--u) * 15px); color: var(--text-2); letter-spacing: 0.02em; }
+  .live { display: inline-flex; align-items: center; gap: calc(var(--u) * 8px); padding: calc(var(--u) * 7px) calc(var(--u) * 14px); border: 1px solid var(--line-2); border-radius: 999px; }
+  .live i { width: calc(var(--u) * 8px); height: calc(var(--u) * 8px); border-radius: 50%; background: var(--accent); }
+  body.offline .live i { background: var(--danger); }
+  body.kind-title #top { opacity: 0; pointer-events: none; }
+  body.kind-cards #top .center, body.kind-cards #top .right { opacity: 0; }
+  body.zoomed #top, body.zoomed #caption { opacity: 0 !important; }
+
+  /* ---- phones ---- */
+  #phones { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .phone { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: auto;
+    transition: transform 750ms var(--ease), opacity 500ms var(--ease), visibility 0s; will-change: transform; }
+  .phone.off { opacity: 0; visibility: hidden; pointer-events: none; transition: transform 750ms var(--ease), opacity 380ms var(--ease), visibility 0s linear 380ms; }
+  .device { position: absolute; left: 0; top: 0; padding: 14px; border-radius: 66px; transform-origin: 0 0; transition: transform 750ms var(--ease);
+    background: #0a0b0e; box-shadow: 0 0 0 1.5px #2c313b, inset 0 0 0 1.5px #1a1e25, 0 60px 120px -40px rgb(0 0 0 / 0.85), 0 24px 48px -24px rgb(0 0 0 / 0.7); }
+  .device::before { content: ""; position: absolute; right: -4px; top: 210px; width: 4px; height: 104px; border-radius: 0 3px 3px 0; background: #22262f; }
+  .device::after { content: ""; position: absolute; left: -4px; top: 180px; width: 4px; height: 62px; border-radius: 3px 0 0 3px; background: #22262f; box-shadow: 0 84px 0 #22262f; }
+  .screen { position: relative; overflow: hidden; border-radius: 52px; background: #0b0e13; isolation: isolate; }
+  .sb { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 3px 30px 0 36px; background: #0b0e13; color: #f4f6f9;
+    font: 600 15px/1 var(--ui); letter-spacing: -0.01em; transition: background-color 300ms var(--ease), color 300ms var(--ease); }
+  .sb svg { display: block; fill: currentColor; }
+  .sb .ic { display: flex; align-items: center; gap: 6px; }
+  .phone iframe { display: block; border: 0; background: #0b0e13; }
+  .cover { position: absolute; left: 0; right: 0; bottom: 0; display: grid; place-items: center; background: #0b0e13; color: #f4f6f9; opacity: 0; pointer-events: none; transition: opacity 400ms var(--ease); }
+  .cover.on { opacity: 1; pointer-events: auto; }
+  /* a phone that waits for its moment in this scene (stage.json "hold": "invite"): a lock screen over the app */
+  .cover .lock { display: none; }
+  .cover.hold { opacity: 1; pointer-events: auto; place-items: start center; color: #f4f6f9 !important;
+    background: radial-gradient(130% 75% at 50% 0%, #1b2736 0%, #0e141c 55%, #080b0f 100%) !important; }
+  .cover.hold .brand { display: none; }
+  .cover.hold .lock { display: flex; flex-direction: column; align-items: center; margin-top: 92px; }
+  .lock .lt { font: 250 104px/1 var(--ui); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+  .lock .ld { margin-top: 12px; font: 500 21px/1.2 var(--ui); color: rgb(244 246 249 / 0.78); }
+  .lock .ln { margin-top: 28px; font: 500 16px/1.3 var(--ui); color: rgb(244 246 249 / 0.6); }
+  .lock .ln:empty { display: none; }
+  .cover .brand { display: flex; align-items: center; gap: 12px; }
+  .cover .logo { width: 40px; height: 40px; }
+  .cover b { font-weight: 800; font-style: italic; font-stretch: 78%; font-size: 34px; letter-spacing: -0.01em; }
+  .label { position: absolute; left: 0; text-align: center; transition: top 750ms var(--ease), width 750ms var(--ease); white-space: nowrap; }
+  .label b { display: block; font-size: calc(var(--u) * 24px); font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
+  .label span { display: block; margin-top: calc(var(--u) * 4px); font-size: calc(var(--u) * 16px); color: var(--text-2); line-height: 1.2; }
+  .label span:empty { display: none; }
+
+  /* the invite travelling from the Day-1 phone to Mom's */
+  #flow { position: absolute; left: 0; top: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 10px);
+    opacity: 0; transition: opacity 500ms var(--ease), transform 750ms var(--ease); pointer-events: none; }
+  #flow.on { opacity: 1; }
+  #flow .k { font-size: calc(var(--u) * 13px); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); font-weight: 600; }
+  #flow .line { position: relative; height: 2px; background: linear-gradient(90deg, transparent, var(--accent)); border-radius: 2px; }
+  #flow .line::after { content: ""; position: absolute; right: -2px; top: -5px; border: 6px solid transparent; border-left: 8px solid var(--accent); border-right: 0; }
+  #flow .code { font: 600 calc(var(--u) * 17px)/1 var(--mono); color: var(--text); padding: calc(var(--u) * 8px) calc(var(--u) * 12px); border-radius: calc(var(--u) * 10px); background: var(--panel-2); border: 1px solid var(--line-2); }
+
+  /* ---- lower-third caption ---- */
+  #caption { position: absolute; left: 50%; bottom: calc(var(--u) * 26px); z-index: 4; display: flex; align-items: stretch; gap: calc(var(--u) * 14px); max-width: 86vw;
+    padding: calc(var(--u) * 13px) calc(var(--u) * 24px) calc(var(--u) * 13px) calc(var(--u) * 16px); border-radius: calc(var(--u) * 14px); background: rgb(14 18 24 / 0.9);
+    border: 1px solid var(--line); box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.8); font-size: calc(var(--u) * 23px); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    opacity: 0; transform: translate(-50%, 10px); transition: opacity 380ms var(--ease), transform 450ms var(--ease); pointer-events: none; }
+  #caption.on { opacity: 1; transform: translate(-50%, 0); }
+  #caption i { flex: none; width: calc(var(--u) * 4px); border-radius: 2px; background: var(--accent); }
+
+  /* ---- title and coming-next cards ---- */
+  .card-scene { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 5vw;
+    opacity: 0; visibility: hidden; transform: translateY(calc(var(--u) * 18px)); transition: opacity 450ms var(--ease), transform 600ms var(--ease), visibility 0s linear 450ms; }
+  .card-scene.on { opacity: 1; visibility: visible; transform: none; transition: opacity 650ms var(--ease) 120ms, transform 750ms var(--ease) 120ms, visibility 0s; }
+  .card-scene.on .st { animation: rise 800ms var(--ease) both; animation-delay: calc(var(--i, 0) * 90ms + 160ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(calc(var(--u) * 22px)); } to { opacity: 1; transform: none; } }
+  .t-mark { display: flex; align-items: center; gap: calc(var(--u) * 28px); }
+  .t-mark .logo { width: calc(var(--u) * 118px); height: calc(var(--u) * 118px); }
+  .t-mark b { font-size: calc(var(--u) * 156px); font-weight: 800; font-style: italic; font-stretch: 78%; letter-spacing: -0.02em; line-height: 1; }
+  .t-pitch { margin: calc(var(--u) * 34px) 0 0; font-size: calc(var(--u) * 42px); font-weight: 500; letter-spacing: -0.015em; text-align: center; line-height: 1.2; }
+  .t-lines { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 56px); width: min(90vw, calc(var(--u) * 1480px)); margin-top: calc(var(--u) * 84px);
+    padding-top: calc(var(--u) * 40px); border-top: 1px solid var(--line); }
+  .t-lines h3 { margin: 0; font-size: calc(var(--u) * 15px); font-weight: 650; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+  .t-lines p { margin: calc(var(--u) * 14px) 0 0; font-size: calc(var(--u) * 25px); line-height: 1.42; color: var(--text-2); }
+  .foot { position: absolute; bottom: calc(var(--u) * 44px); left: 0; right: 0; text-align: center; font-size: calc(var(--u) * 17px); color: var(--text-3); letter-spacing: 0.04em; }
+  #card-cards .foot { font-size: calc(var(--u) * 30px); font-weight: 600; color: var(--text); letter-spacing: -0.01em; bottom: calc(var(--u) * 64px); }
+  .n-head { margin: 0; font-size: calc(var(--u) * 60px); font-weight: 750; letter-spacing: -0.025em; line-height: 1.05; }
+  .n-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 24px); width: min(92vw, calc(var(--u) * 1480px)); margin-top: calc(var(--u) * 60px); }
+  .n-card { background: var(--panel); border: 1px solid var(--line); border-radius: calc(var(--u) * 22px); padding: calc(var(--u) * 32px) calc(var(--u) * 32px) calc(var(--u) * 34px); }
+  .n-card svg { width: calc(var(--u) * 36px); height: calc(var(--u) * 36px); fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .n-card h3 { margin: calc(var(--u) * 22px) 0 0; font-size: calc(var(--u) * 28px); font-weight: 650; letter-spacing: -0.012em; line-height: 1.15; }
+  .n-card p { margin: calc(var(--u) * 10px) 0 0; font-size: calc(var(--u) * 19px); line-height: 1.45; color: var(--text-2); }
+
+  /* ---- presenter controls (not scaled: they are for the presenter) ---- */
+  #bar { position: fixed; left: 50%; bottom: 16px; z-index: 50; display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 16px; font: 500 14px/1 var(--ui);
+    background: rgb(20 25 32 / 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line-2); box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.7);
+    opacity: 0; transform: translate(-50%, calc(100% + 24px)); transition: opacity 260ms var(--ease), transform 300ms var(--ease); cursor: default; }
+  #bar.show { opacity: 1; transform: translate(-50%, 0); }
+  #bar button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; min-width: 36px; padding: 0 10px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+  #bar button:hover { background: rgb(255 255 255 / 0.08); }
+  #bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #bar button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #bar .sep { width: 1px; height: 22px; background: var(--line-2); margin: 0 4px; }
+  #bar .where { min-width: 250px; padding: 0 8px; display: flex; flex-direction: column; gap: 4px; }
+  #bar .where b { font-weight: 600; font-size: 14px; }
+  #bar .where span { font-size: 12px; color: var(--text-2); }
+  #bar .timer { font: 600 15px/1 var(--mono); padding: 0 8px; color: var(--text); font-variant-numeric: tabular-nums; }
+  #bar .timer small { font-weight: 400; font-size: 12px; color: var(--text-3); }
+  #bar .timer.over { color: var(--warn); }
+  #bar #b-invite { background: var(--accent); color: var(--accent-ink); font-weight: 650; padding: 0 14px; white-space: nowrap; flex: none; }
+  #bar #b-invite:hover { filter: brightness(1.08); }
+  #bar .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin: 0 8px 0 4px; }
+  body.offline #bar .dot { background: var(--danger); }
+  [hidden] { display: none !important; }
+
+  #toast { position: fixed; left: 50%; top: 18px; z-index: 60; transform: translate(-50%, -12px); opacity: 0; padding: 10px 16px; border-radius: 12px; font: 500 14px/1.3 var(--ui);
+    background: rgb(20 25 32 / 0.95); border: 1px solid var(--line-2); box-shadow: 0 16px 32px -12px rgb(0 0 0 / 0.7); transition: opacity 250ms var(--ease), transform 300ms var(--ease); pointer-events: none; max-width: 80vw; }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+  #warn { position: fixed; right: 16px; top: 16px; z-index: 55; padding: 8px 12px; border-radius: 10px; font: 500 13px/1.3 var(--ui); color: #ffd7d7; background: rgb(80 20 24 / 0.9); border: 1px solid rgb(255 107 107 / 0.4); }
+
+  #help { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+  #help.on { opacity: 1; visibility: visible; transition: opacity 200ms var(--ease), visibility 0s; }
+  #help .panel { width: min(680px, 92vw); max-height: 90vh; overflow: auto; padding: 28px 32px; border-radius: 20px; background: #10141b; border: 1px solid var(--line-2); font: 400 15px/1.45 var(--ui); color: var(--text-2); user-select: text; -webkit-user-select: text; }
+  #help h2 { margin: 0 0 14px; font: 700 20px/1.2 var(--ui); color: var(--text); }
+  #help h3 { margin: 22px 0 8px; font: 600 12px/1 var(--ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
+  #help table { border-collapse: collapse; width: 100%; }
+  #help td { padding: 5px 0; vertical-align: top; }
+  #help td:first-child { width: 220px; color: var(--text); white-space: nowrap; }
+  #help kbd { display: inline-block; min-width: 22px; padding: 2px 6px; margin-right: 3px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; font: 600 12px/1.3 var(--ui); text-align: center; color: var(--text); background: #171c24; }
+  #help .ok { color: var(--accent); } #help .bad { color: var(--warn); }
+
+  #blank { position: fixed; inset: 0; z-index: 80; background: #000; opacity: 0; visibility: hidden; transition: opacity 400ms var(--ease), visibility 0s linear 400ms; }
+  #blank.on { opacity: 1; visibility: visible; transition: opacity 400ms var(--ease), visibility 0s; }
+  #fatal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: var(--bg); font: 400 16px/1.5 var(--ui); }
+  #fatal .panel { max-width: 640px; padding: 32px; }
+  #fatal h2 { margin: 0 0 8px; font-size: 22px; }
+  #fatal pre { white-space: pre-wrap; color: var(--warn); font: 13px/1.5 var(--mono); }
+  #fatal button { margin-top: 12px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+</style>
+</head>
+<body class="kind-title">
+<header id="top">
+  <div class="mark" id="mark"></div>
+  <div class="center"><div id="scene-name"></div><ol id="rail"></ol></div>
+  <div class="right"><span class="live"><i></i>Live</span></div>
+</header>
+<section class="card-scene" id="card-title" aria-label="Title"></section>
+<section class="card-scene" id="card-cards" aria-label="Coming next"></section>
+<div id="phones"><div id="flow"><span class="k">Invite link</span><div class="line"></div><span class="code"></span></div></div>
+<div id="caption" role="status" aria-live="polite"><i></i><span></span></div>
+
+<div id="bar" role="toolbar" aria-label="Presenter controls">
+  <button id="b-prev" type="button" title="Back (Left, PageUp)" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="where"><b id="w-scene"></b><span id="w-beat"></span></div>
+  <button id="b-next" type="button" title="Next (Right, Space, PageDown)" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="sep"></div>
+  <span class="timer" id="timer" title="Starts at the first step; T restarts it">0:00</span>
+  <button id="b-invite" type="button" hidden title="Open the invite link on Mom's phone (I)">Send invite</button>
+  <div class="sep"></div>
+  <button id="b-reload" type="button" title="Restart the phones in this scene (R)" aria-label="Restart phones"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+  <button id="b-zoom" type="button" title="Zoom a phone (Z)" aria-label="Zoom"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8v6M8 11h6"/></svg></button>
+  <button id="b-fs" type="button" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="b-help" type="button" title="Keys and status (?)" aria-label="Help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2-2.4 3.7M12 17h.01"/></svg></button>
+  <span class="dot" title="Demo server"></span>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="warn" hidden></div>
+<div id="help" aria-hidden="true"><div class="panel" id="help-panel"></div></div>
+<div id="blank"></div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const LOGO = '<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5h14v19l-2.4-1.7-2.4 1.7-2.2-1.7-2.2 1.7-2.4-1.7L5 21.5z"/><path class="ln" d="M8.5 8h7M8.5 11.5h7M8.5 15h4.5"/></svg>';
+  const ICONS = {
+    phone: '<rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.5 18.5h3"/><circle cx="17.6" cy="5.4" r="2.4" fill="currentColor" stroke="none" style="color:var(--accent)"/>',
+    qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><path d="M14 14h2.8v2.8H14zM19.6 14v.01M14 20.5h.01M17 20.5h3.5v-3"/>',
+    key: '<circle cx="8" cy="12" r="3.8"/><path d="M11.8 12h8.7M17.3 12v3.2M20.5 12v2.4"/>',
+    widgets: '<rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2"/><rect x="13.3" y="3.5" width="7.2" height="7.2" rx="2"/><rect x="3.5" y="13.3" width="17" height="7.2" rx="2"/>',
+    spark: '<path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+    vote: '<path d="M4 13.5h16v7H4z"/><path d="M7.5 13.5V4h9v9.5"/><path d="M9.8 8.7l1.6 1.6 3-3.2"/>',
+    dot: '<circle cx="12" cy="12" r="4"/>',
+  };
+  const SB_ICONS = '<svg width="18" height="11" viewBox="0 0 18 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>' +
+    '<svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 2.2c2.3 0 4.4.9 5.9 2.4l1.1-1.1A9.9 9.9 0 0 0 8 .6 9.9 9.9 0 0 0 1 3.5l1.1 1.1A8.3 8.3 0 0 1 8 2.2zm0 3.2c1.4 0 2.7.6 3.7 1.5l1.1-1.1A6.7 6.7 0 0 0 8 3.8c-1.9 0-3.6.7-4.8 2l1.1 1.1c1-1 2.3-1.5 3.7-1.5zM8 8.6c-.6 0-1.1.2-1.5.6L8 10.7l1.5-1.5c-.4-.4-.9-.6-1.5-.6z"/></svg>' +
+    '<svg width="27" height="12" viewBox="0 0 27 12"><rect x="0.5" y="0.5" width="22" height="11" rx="3.2" fill="none" stroke="currentColor" stroke-opacity="0.45"/><rect x="2" y="2" width="17" height="8" rx="2"/><path d="M24.2 4v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill-opacity="0.45"/></svg>';
+  const BEZEL = 14, SB_H = 34, SS_KEY = "receipts-stage:v1";
+  let DW = 418, DH = 906, cfg = null, scenes = [], capT = 0;
+  const phones = [], byKey = new Map(), byOrigin = new Map();
+  const st = {
+    scene: 0, beat: 0, entered: false, zoom: null, hover: null, lastFocus: null, help: false, blank: false, captions: true,
+    t0: 0, capText: null, generation: null, serverCode: null, bridgeCode: null, inviteSent: null, clockOffset: 0, fails: 0, online: true,
+    retired: false,
+  };
+  let saved = {};
+  try { saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}") || {}; } catch { saved = {}; }
+  const save = () => {
+    try {
+      sessionStorage.setItem(SS_KEY, JSON.stringify({ scene: st.scene, beat: st.beat, t0: st.t0, captions: st.captions, generation: st.generation,
+        bridgeCode: st.bridgeCode, inviteSent: st.inviteSent, day1Started: true }));
+    } catch {}
+  };
+
+  /* ------------------------------------------------------------ one stage per browser
+     A second stage window in the same Chrome profile (npm run demo run again while the old window stayed open) would run
+     every phone twice: twice the emulator load, and both windows' apps in one connection pool. The newest window wins:
+     the older one stops its phones and says so. */
+  const BORN = Date.now(), ME = Math.random().toString(36).slice(2);
+  function claimStage() {
+    let bc = null;
+    try { bc = new BroadcastChannel("receipts-stage"); } catch { return; }
+    bc.onmessage = (e) => {
+      const d = e.data || {};
+      if (d.type !== "hello" || d.id === ME || st.retired) return;
+      if (d.born > BORN || (d.born === BORN && String(d.id) > ME)) retire();
+    };
+    bc.postMessage({ type: "hello", id: ME, born: BORN });
+  }
+  function retire() {
+    st.retired = true;
+    clearTimeout(startTimer); startQueue = [];
+    for (const ph of phones) { clearTimeout(ph.coverT); try { ph.iframe.src = "about:blank"; } catch {} }
+    const d = document.createElement("div");
+    d.id = "fatal";
+    d.innerHTML = '<div class="panel"><h2>A newer stage window took over</h2><p>This window has stopped its phones so the two don\'t compete. Close it with Cmd-W.</p><button type="button">Use this window instead</button></div>';
+    d.querySelector("button").addEventListener("click", () => location.reload());
+    document.body.appendChild(d);
+  }
+
+  /* ------------------------------------------------------------ setup */
+  async function init() {
+    claimStage();
+    try {
+      const r = await fetch("/__stage.json", { cache: "no-store" });
+      const j = await r.json().catch(() => ({ error: "The answer wasn't JSON (HTTP " + r.status + ")" }));
+      if (!r.ok || j.error) throw new Error(j.error || "HTTP " + r.status);
+      cfg = j;
+    } catch (e) {
+      return fatal("The stage couldn't load its settings.", (e && e.message) || String(e));
+    }
+    scenes = cfg.scenes;
+    DW = cfg.device.width + 2 * BEZEL;
+    DH = cfg.device.height + (cfg.statusBar ? SB_H : 0) + 2 * BEZEL;
+    $("mark").innerHTML = LOGO + "<b>" + esc((cfg.title && cfg.title.wordmark) || "Receipts") + "</b>";
+    buildCards();
+    buildPhones();
+    if (typeof saved.captions === "boolean") st.captions = saved.captions;
+    if (saved.bridgeCode) st.bridgeCode = saved.bridgeCode;
+    if (saved.inviteSent) st.inviteSent = saved.inviteSent;
+    if (saved.t0) st.t0 = saved.t0;
+    let si = Number(saved.scene) || 0, bi = Number(saved.beat) || 0;
+    const q = new URLSearchParams(location.search);
+    if (q.get("scene")) { si = Math.max(0, Number(q.get("scene")) - 1) || 0; bi = 0; }
+    bind();
+    go(si, bi, "init");
+    poll();
+    setInterval(tick, 500);
+    tick();
+  }
+
+  function buildCards() {
+    const t = cfg.title || {}, n = cfg.comingNext || {};
+    let i = 0;
+    $("card-title").innerHTML =
+      '<div class="t-mark st" style="--i:' + i++ + '">' + LOGO + "<b>" + esc(t.wordmark || "Receipts") + "</b></div>" +
+      (t.pitch ? '<p class="t-pitch st" style="--i:' + i++ + '">' + esc(t.pitch) + "</p>" : "") +
+      (Array.isArray(t.lines) && t.lines.length ? '<div class="t-lines">' + t.lines.map((l) => '<div class="st" style="--i:' + i++ + '"><h3>' + esc(l.k) + "</h3><p>" + esc(l.v) + "</p></div>").join("") + "</div>" : "") +
+      (t.footer ? '<div class="foot st" style="--i:' + (i + 1) + '">' + esc(t.footer) + "</div>" : "");
+    i = 0;
+    $("card-cards").innerHTML =
+      '<h2 class="n-head st" style="--i:' + i++ + '">' + esc(n.heading || "Coming next") + "</h2>" +
+      '<div class="n-cards">' + (n.cards || []).map((c) => '<article class="n-card st" style="--i:' + i++ + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[c.icon] || ICONS.dot) +
+        "</svg><h3>" + esc(c.title) + "</h3><p>" + esc(c.body) + "</p></article>").join("") + "</div>" +
+      (n.footer ? '<div class="foot st" style="--i:' + (i + 1) + '">' + esc(n.footer) + "</div>" : "");
+  }
+
+  function buildPhones() {
+    const root = $("phones");
+    const generationKnown = saved.generation != null, first = [];
+    for (const def of cfg.phones) {
+      const el = document.createElement("div");
+      el.className = "phone off";
+      el.dataset.key = def.key;
+      el.innerHTML =
+        '<div class="device"><div class="screen" style="width:' + cfg.device.width + "px;height:" + (cfg.device.height + (cfg.statusBar ? SB_H : 0)) + 'px">' +
+        (cfg.statusBar ? '<div class="sb"><span class="t">9:41</span><span class="ic">' + SB_ICONS + "</span></div>" : "") +
+        '<iframe width="' + cfg.device.width + '" height="' + cfg.device.height + '" style="width:' + cfg.device.width + "px;height:" + cfg.device.height + 'px" ' +
+        'allow="clipboard-read; clipboard-write; autoplay; fullscreen" title="' + esc(def.label) + '\'s phone"></iframe>' +
+        '<div class="cover on" style="top:' + (cfg.statusBar ? SB_H : 0) + 'px"><div class="brand">' + LOGO + "<b>Receipts</b></div>" +
+        '<div class="lock"><div class="lt">9:41</div><div class="ld"></div><div class="ln"></div></div></div></div></div>' +
+        '<div class="label"><b>' + esc(def.label) + "</b><span>" + esc(def.sub) + "</span></div>";
+      root.appendChild(el);
+      const ph = {
+        def, el, device: el.querySelector(".device"), iframe: el.querySelector("iframe"), cover: el.querySelector(".cover"), sb: el.querySelector(".sb"),
+        time: el.querySelector(".sb .t"), label: el.querySelector(".label"), sub: el.querySelector(".label span"),
+        lockTime: el.querySelector(".lock .lt"), lockDate: el.querySelector(".lock .ld"), lockNote: el.querySelector(".lock .ln"),
+        on: false, pos: null, ready: false, startedAt: 0, baseParty: undefined, shownIn: new Set(), coverT: 0, top: "",
+        fresh: /[?&]fresh=/.test(def.startUrl),
+      };
+      el.addEventListener("mouseenter", () => { st.hover = def.key; });
+      el.addEventListener("mouseleave", () => { if (st.hover === def.key) st.hover = null; });
+      ph.device.addEventListener("dblclick", () => toggleZoom(def.key));
+      phones.push(ph);
+      byKey.set(def.key, ph);
+      byOrigin.set(def.origin, ph);
+      // A reload of the stage page must not wipe the account just made on the Day-1 phone: after its first fresh start
+      // in this window it opens the app as it is. A reset (or R with Shift) starts it fresh again.
+      const soft = ph.fresh && saved.day1Started && generationKnown;
+      first.push({ ph, url: soft ? def.origin + "/" : def.startUrl });
+    }
+    startPhones(first);
+  }
+
+  /* ------------------------------------------------------------ phones */
+  function startPhone(ph, url) {
+    if (st.retired) return;
+    ph.ready = false; ph.startedAt = Date.now(); ph.baseParty = undefined; ph.shownIn.clear();
+    ph.startedFresh = ph.fresh && url === ph.def.startUrl;
+    // a family member signing in is ready once the party is on screen (the app shows "Start a party" while it loads);
+    // anything else (the Day-1 phone, an invite link) once the app has drawn something you can use
+    ph.expectShell = !!ph.def.member && url === ph.def.startUrl;
+    ph.cover.classList.add("on");
+    clearTimeout(ph.coverT);
+    ph.coverT = setTimeout(() => ph.cover.classList.remove("on"), ph.expectShell ? 30000 : 8000); // no word: show what's there
+    ph.iframe.src = url;
+  }
+  /* Several apps opening the party at once (about 4 MB each from one emulator) slow each other down, so phones start one
+     after another: the ones on screen first. */
+  let startQueue = [], startTimer = 0;
+  function startPhones(list) {
+    const now = scenes[st.scene] && scenes[st.scene].kind === "phones" ? scenes[st.scene].phones.map((p) => p.key) : [];
+    const rank = (x) => { const i = now.indexOf(x.ph.def.key); return i < 0 ? 99 : i; };
+    startQueue = startQueue.filter((q) => !list.some((x) => x.ph === q.ph)).concat(list).sort((a, b) => rank(a) - rank(b));
+    clearTimeout(startTimer);
+    const step = () => {
+      const next = startQueue.shift();
+      if (!next) return;
+      startPhone(next.ph, next.url);
+      next.ph.cover.classList.add("on");
+      if (startQueue.length) startTimer = setTimeout(step, 900);
+    };
+    for (const q of startQueue) { q.ph.cover.classList.add("on"); }
+    step();
+  }
+  const hardUrl = (ph) => ph.def.startUrl;
+  const softUrl = (ph) => (ph.fresh ? ph.def.origin + "/" : ph.def.startUrl);
+  async function restartScene(hard) {
+    const s = scenes[st.scene];
+    if (s.kind !== "phones") return toast("No phones in this scene");
+    // Shift+R with the Day-1 phone on screen: Day 1 from the very start. The demo deletes the Day-1 account and its party
+    // first (POST /__stage/day1-reset), so the same email can sign up again; then the phones restart from scratch.
+    const day1Too = hard && cfg.invite && s.phones.some((p) => p.key === cfg.invite.fromPhone);
+    if (day1Too) {
+      st.bridgeCode = null; st.inviteSent = null; st.serverCode = null; save(); render();
+      toast("Day 1 from the start: freeing the Day-1 email…");
+      let r = null;
+      try {
+        const res = await fetch("/__stage/day1-reset", { method: "POST", signal: AbortSignal.timeout(20000) });
+        r = await res.json().catch(() => ({ ok: false, error: "HTTP " + res.status }));
+        if (!res.ok) r.ok = false;
+      } catch (e) { r = { ok: false, error: (e && e.message) || String(e) }; }
+      startPhones(s.phones.map((sp) => { const ph = byKey.get(sp.key); return { ph, url: hardUrl(ph) }; }));
+      layout(true); render();
+      return toast(r && r.ok !== false ? "Day 1 from the start: the email is free again, phones restarting"
+        : "Phones restarting, but the Day-1 email may still be taken (" + esc((r && r.error) || "no answer") + "): use Log in, or npm run demo:day1-reset");
+    }
+    startPhones(s.phones.map((sp) => { const ph = byKey.get(sp.key); return { ph, url: hard ? hardUrl(ph) : softUrl(ph) }; }));
+    toast(hard ? "Phones restarting from scratch" : "Phones restarting");
+  }
+  function restartAll() {
+    st.bridgeCode = null; st.inviteSent = null; st.zoom = null; st.t0 = 0; // a reset is a new run-through: the timer starts again
+    startPhones(phones.map((ph) => ({ ph, url: hardUrl(ph) })));
+    layout(true); render(); save();
+  }
+
+  function onStatus(ph, d) {
+    // the page that was there before a restart, still saying goodbye (not the iframe's load event: that also waits for
+    // the app's web fonts, which can take long or never come without internet)
+    if (d.born ? d.born < ph.startedAt - 250 : Date.now() - ph.startedAt < 700) return;
+    if (!ph.ready && (ph.expectShell ? d.shell : d.ready)) { ph.ready = true; clearTimeout(ph.coverT); ph.cover.classList.remove("on"); }
+    if (ph.sb && typeof d.top === "string" && d.top !== ph.top) {
+      ph.top = d.top;
+      const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(d.top.replace(/\s/g, ""));
+      if (m) {
+        const lum = (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255;
+        const ink = lum > 0.6 ? "#0b1220" : "#f4f6f9";
+        ph.sb.style.backgroundColor = d.top; ph.sb.style.color = ink;
+        ph.cover.style.backgroundColor = d.top; ph.cover.style.color = ink; // the next restart's cover matches the app
+      }
+    }
+    // The Day-1 phone's new party, for the invite (the demo's own state, when it has one, wins). After a fresh start any
+    // party it opens is new; after a plain reload only a party it didn't have before counts (an old rehearsal's code is stale).
+    if (cfg.invite && ph.def.key === cfg.invite.fromPhone && d.ready) {
+      const code = /^[A-Z0-9]{5}$/.test(d.party || "") ? d.party : "";
+      if (ph.baseParty === undefined) ph.baseParty = ph.startedFresh ? "" : code;
+      const isNew = code && code !== ph.baseParty && !(cfg.party && code === cfg.party.code);
+      if (isNew && code !== st.bridgeCode) { st.bridgeCode = code; save(); render(); if (st.help) setHelp(true); }
+    }
+  }
+  const currentCode = () => st.serverCode || st.bridgeCode || null;
+  function invitePath(code) {
+    const inv = cfg.invite;
+    return String(inv.joinPath).split("{code}").join(encodeURIComponent(code)).split("{name}").join(encodeURIComponent(inv.fromName || ""));
+  }
+  function sendInvite(auto) {
+    const inv = cfg.invite, ph = inv && byKey.get(inv.phone);
+    if (!ph) return toast("No invitee phone on this stage (day1.json invitee)");
+    const code = currentCode();
+    if (!code) return toast("No Day-1 party yet. Create it on the Day-1 phone first.");
+    if (auto && st.inviteSent === code) return;
+    st.inviteSent = code;
+    startPhone(ph, ph.def.origin + invitePath(code));
+    toast(esc(inv.inviteeName || ph.def.label) + "'s phone is opening the invite to " + esc(code));
+    layout(true); render(); save();
+  }
+
+  /* ------------------------------------------------------------ layout */
+  function metrics() {
+    const W = window.innerWidth, H = window.innerHeight;
+    const u = Math.max(0.45, Math.min(W / 1920, H / 1080));
+    return { W, H, u, top: 104 * u, bottom: 100 * u, LH: 70 * u };
+  }
+  function layout(animate) {
+    if (!cfg) return;
+    const m = metrics();
+    document.documentElement.style.setProperty("--u", String(m.u));
+    const scene = scenes[st.scene], want = new Map();
+    if (scene.kind === "phones") {
+      const list = scene.phones;
+      if (st.zoom && list.some((p) => p.key === st.zoom)) {
+        const s = Math.min((m.H - 36 * m.u - m.LH) / DH, (m.W - 80 * m.u) / DW);
+        want.set(st.zoom, { s, x: (m.W - DW * s) / 2, y: 18 * m.u });
+      } else {
+        const areaTop = m.top, areaH = m.H - m.top - m.bottom;
+        const maxSize = Math.max(...list.map((p) => p.size));
+        const hasFlow = cfg.invite && list.some((p) => p.key === cfg.invite.phone) && list.some((p) => p.key === cfg.invite.fromPhone);
+        const gap = (hasFlow ? 230 : list.length > 2 ? 96 : 140) * m.u;
+        let base = (areaH - m.LH) / (DH * maxSize);
+        const sumW = (b) => list.reduce((a, p) => a + DW * b * p.size, 0) + gap * (list.length - 1);
+        const maxW = m.W - 96 * m.u;
+        if (sumW(base) > maxW) base *= (maxW - gap * (list.length - 1)) / (sumW(base) - gap * (list.length - 1));
+        base = Math.min(base, 1.7 / maxSize);
+        let x = (m.W - sumW(base)) / 2;
+        const cy = areaTop + (areaH - m.LH) / 2;
+        for (const p of list) { const s = base * p.size; want.set(p.key, { s, x, y: cy - (DH * s) / 2 }); x += DW * s + gap; }
+      }
+    }
+    for (const ph of phones) place(ph, want.get(ph.def.key), animate, m, scene);
+    placeFlow(want, m, scene);
+  }
+  function place(ph, pos, animate, m, scene) {
+    if (!pos) {
+      if (ph.on) {
+        ph.on = false;
+        ph.el.classList.add("off");
+        if (ph.pos) ph.el.style.transform = "translate(" + ph.pos.x + "px," + (ph.pos.y + 28 * m.u) + "px)";
+      }
+      return;
+    }
+    ph.shownIn.add(scene.key);
+    const sp = scene.phones.find((p) => p.key === ph.def.key);
+    const sub = sp && sp.sub != null ? sp.sub : ph.def.sub;
+    if (ph.sub.textContent !== sub) ph.sub.textContent = sub;
+    const entering = !ph.on;
+    const set = (p, dy) => {
+      ph.el.style.transform = "translate(" + p.x + "px," + (p.y + dy) + "px)";
+      ph.el.style.width = DW * p.s + "px";
+      ph.el.style.height = DH * p.s + m.LH + "px";
+      ph.device.style.transform = "scale(" + p.s + ")";
+      ph.label.style.top = DH * p.s + 14 * m.u + "px";
+      ph.label.style.width = DW * p.s + "px";
+    };
+    if (entering || !animate) {
+      ph.el.classList.add("no-anim");
+      set(pos, entering && animate ? 36 * m.u : 0);
+      void ph.el.offsetWidth;
+      ph.el.classList.remove("no-anim");
+    }
+    ph.on = true;
+    ph.el.classList.remove("off");
+    set(pos, 0);
+    ph.pos = pos;
+  }
+  function placeFlow(want, m, scene) {
+    const flow = $("flow"), inv = cfg.invite;
+    const a = inv && want.get(inv.fromPhone), b = inv && want.get(inv.phone);
+    const on = !!(a && b && !st.zoom && st.inviteSent && scene.kind === "phones");
+    flow.classList.toggle("on", on);
+    if (!a || !b) return;
+    const left = a.x + DW * a.s, w = Math.max(40, b.x - left);
+    const pad = 22 * m.u;
+    flow.style.width = w - 2 * pad + "px";
+    flow.style.transform = "translate(" + (left + pad) + "px," + (a.y + (DH * a.s) / 2 - 40 * m.u) + "px)";
+    flow.querySelector(".line").style.width = w - 2 * pad + "px";
+    flow.querySelector(".code").textContent = st.inviteSent ? "join=" + st.inviteSent : "";
+  }
+
+  /* ------------------------------------------------------------ scenes and beats */
+  function go(si, bi, how) {
+    si = Math.max(0, Math.min(scenes.length - 1, si | 0));
+    const beats = scenes[si].beats;
+    bi = Math.max(0, Math.min(beats.length - 1, bi | 0));
+    const changed = si !== st.scene || !st.entered;
+    if (!st.t0 && how !== "init") st.t0 = Date.now();
+    const from = st.entered ? st.scene : -1;
+    st.scene = si; st.beat = bi; st.entered = true;
+    if (changed) {
+      st.zoom = null;
+      if (from >= 0) {
+        for (const key of scenes[si].restartOnEnter || []) {
+          const ph = byKey.get(key);
+          if (ph && [...ph.shownIn].some((k) => k !== scenes[si].key)) startPhone(ph, hardUrl(ph));
+        }
+        takeKeysBack();
+      }
+    }
+    const beat = beats[bi];
+    if (how === "next" && beat.action === "invite") sendInvite(true);
+    layout(how !== "init");
+    render();
+    save();
+    if (how !== "init") fetch("/__stage/beat", { method: "POST", body: JSON.stringify({ scene: scenes[si].key, beat: beat.id }) }).catch(() => {});
+  }
+  function next() {
+    const beats = scenes[st.scene].beats;
+    if (st.beat < beats.length - 1) go(st.scene, st.beat + 1, "next");
+    else if (st.scene < scenes.length - 1) go(st.scene + 1, 0, "next");
+    else toast("That's the end of the show");
+  }
+  function prev() {
+    if (st.beat > 0) go(st.scene, st.beat - 1, "prev");
+    else if (st.scene > 0) go(st.scene - 1, scenes[st.scene - 1].beats.length - 1, "prev");
+  }
+  function takeKeysBack() {
+    const a = document.activeElement;
+    if (a && a.tagName === "IFRAME") { try { a.blur(); } catch {} try { window.focus(); } catch {} }
+  }
+
+  function render() {
+    if (!cfg) return;
+    const scene = scenes[st.scene], beat = scene.beats[st.beat];
+    document.body.classList.remove("kind-title", "kind-cards", "kind-phones");
+    document.body.classList.add("kind-" + scene.kind);
+    document.body.classList.toggle("zoomed", !!st.zoom);
+    $("card-title").classList.toggle("on", scene.kind === "title");
+    $("card-cards").classList.toggle("on", scene.kind === "cards");
+    $("scene-name").textContent = scene.kind === "phones" ? scene.name : "";
+    const rail = $("rail");
+    const railHtml = scene.kind === "phones" && scene.beats.length > 1
+      ? scene.beats.map((b, i) => '<li class="' + (i < st.beat ? "done" : i === st.beat ? "now" : "") + '">' + esc(b.label) + "</li>").join("") : "";
+    if (rail.innerHTML !== railHtml) rail.innerHTML = railHtml;
+    const cap = $("caption"), text = st.captions && scene.kind === "phones" ? beat.caption || "" : "";
+    if (text !== st.capText) { // out with the old line, then in with the new one
+      const span = cap.querySelector("span"), had = cap.classList.contains("on");
+      st.capText = text;
+      cap.classList.remove("on");
+      clearTimeout(capT);
+      capT = setTimeout(() => { span.textContent = text; cap.classList.toggle("on", !!text); }, had ? 280 : 0);
+    }
+    $("w-scene").textContent = st.scene + 1 + " · " + scene.name;
+    $("w-beat").textContent = scene.beats.length > 1 ? beat.label + "  (" + (st.beat + 1) + " of " + scene.beats.length + ")" : "";
+    applyHolds(scene);
+    const inv = cfg.invite, btn = $("b-invite");
+    const showInvite =!!(inv && scene.kind === "phones" && scene.phones.some((p) => p.key === inv.phone) && scene.phones.some((p) => p.key === inv.fromPhone) && currentCode());
+    btn.hidden = !showInvite;
+    if (showInvite) btn.textContent = (st.inviteSent === currentCode() ? "Send again to " : "Send invite to ") + (inv.inviteeName || "Mom");
+  }
+
+  /* Day 1: Mom's phone stays locked until the invite goes out (stage.json "hold": "invite"), so the audience doesn't see
+     her already in a five-week-old "Gullick Family" while Ollie creates it from scratch. sendInvite() opens the link
+     under the cover in the same step, so the party never shows in between. */
+  function applyHolds(scene) {
+    for (const ph of phones) {
+      const sp = scene.kind === "phones" ? scene.phones.find((p) => p.key === ph.def.key) : null;
+      const hold = !!(sp && sp.hold === "invite" && !st.inviteSent);
+      if (ph.cover.classList.contains("hold") === hold) continue;
+      ph.cover.classList.toggle("hold", hold);
+      if (ph.lockNote) ph.lockNote.textContent = hold ? sp.holdNote || "" : "";
+    }
+  }
+
+  /* ------------------------------------------------------------ zoom, help, toast, blank */
+  function toggleZoom(key) {
+    const scene = scenes[st.scene];
+    if (scene.kind !== "phones") return;
+    if (st.zoom && (!key || key === st.zoom)) st.zoom = null;
+    else {
+      const inScene = (k) => k && scene.phones.some((p) => p.key === k);
+      const hero = scene.phones.reduce((a, p) => (p.size > a.size ? p : a), scene.phones[0]).key;
+      st.zoom = inScene(key) ? key : inScene(st.hover) ? st.hover : inScene(st.lastFocus) ? st.lastFocus : hero;
+    }
+    layout(true); render();
+  }
+  let toastT = 0;
+  function toast(html) {
+    const t = $("toast");
+    t.innerHTML = html;
+    t.classList.add("on");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => t.classList.remove("on"), 2800);
+  }
+  function setHelp(on) {
+    st.help = on;
+    if (on) $("help-panel").innerHTML = helpHtml();
+    $("help").classList.toggle("on", on);
+    $("help").setAttribute("aria-hidden", on ? "false" : "true");
+  }
+  function helpHtml() {
+    const k = (...keys) => keys.map((x) => "<kbd>" + esc(x) + "</kbd>").join("");
+    const code = currentCode();
+    const row = (a, b) => "<tr><td>" + a + "</td><td>" + b + "</td></tr>";
+    return "<h2>Stage keys</h2><table>" +
+      row(k("→", "Space", "PageDown"), "Next step") + row(k("←", "PageUp"), "Back") +
+      row(k("1", "2", "3", "4"), scenes.map((s, i) => i + 1 + " " + esc(s.name)).join(" · ")) +
+      row(k("F"), "Fullscreen on and off") +
+      row(k("Z"), "Zoom the phone under the mouse (or the last one clicked); " + k("Z") + " again to go back") +
+      row(k("R"), "Restart the phones in this scene (" + k("Shift", "R") + " from scratch; in Day 1 it also frees the Day-1 email: Day 1 from the very start)") +
+      row(k("I"), "Open the invite link on Mom's phone (Day 1)") +
+      row(k("C"), "Captions on and off") + row(k("B") + " " + k("."), "Blank screen") + row(k("T"), "Restart the timer") + row(k("?"), "This help") +
+      row("In a phone scene", "letters, digits and Space act after half a second; typing (keys in quick succession) is ignored, with a hint: click into the phone first") +
+      "</table><h3>When a phone has the keyboard</h3><table>" +
+      row(k("PageDown") + " " + k("PageUp"), "Next and back (a clicker works everywhere)") +
+      row(k("Ctrl", "Shift", "→"), "Next (" + k("Ctrl", "Shift", "←") + " back, " + k("Ctrl", "Shift", "1") + "…" + k("4") + " scenes, " + k("Ctrl", "Shift", "Z") + " zoom)") +
+      row("Click the dark background", "Gives the keys back to the stage") +
+      "</table><h3>Status</h3><table>" +
+      row("Day-1 party", code ? '<span class="ok">' + esc(code) + "</span>" + (st.serverCode ? " (from the demo)" : " (from the Day-1 phone)") : '<span class="bad">not created yet</span>') +
+      row("Day-1 fresh start", cfg.freshSupported ? '<span class="ok">ready</span>' : '<span class="bad">start.html has no ?fresh=1; the Day-1 phone opens the app as it is</span>') +
+      row("Demo server", st.online ? '<span class="ok">connected</span>' : '<span class="bad">not answering</span>') +
+      row("Phones", phones.map((p) => esc(p.def.label) + " " + '<span style="color:var(--text-3)">' + esc(p.def.origin.replace("http://", "")) + "</span>").join(" · ")) +
+      "</table>";
+  }
+  function setBlank(on) { st.blank = on; $("blank").classList.toggle("on", on); }
+  function toggleFullscreen() {
+    const kb = navigator.keyboard;
+    if (document.fullscreenElement) { try { if (kb && kb.unlock) kb.unlock(); } catch {} document.exitFullscreen().catch(() => {}); }
+    else {
+      document.documentElement.requestFullscreen().then(() => {
+        // a short Esc then reaches the stage (zoom back, close help) instead of dropping out of fullscreen on the projector;
+        // F leaves fullscreen, and so does holding Esc (Chrome says so at the top)
+        try { if (kb && kb.lock) kb.lock(["Escape"]).catch(() => {}); } catch {}
+      }, () => toast("Fullscreen isn't allowed here. Use View › Enter Full Screen."));
+    }
+  }
+  function fatal(headline, detail) {
+    const d = document.createElement("div");
+    d.id = "fatal";
+    d.innerHTML = '<div class="panel"><h2>' + esc(headline) + "</h2><pre>" + esc(detail) + '</pre><p>Is <code>npm run demo</code> still running? Fix demo/gullick/stage.json if it says so above.</p><button type="button">Try again</button></div>';
+    d.querySelector("button").addEventListener("click", () => location.reload());
+    document.body.appendChild(d);
+  }
+
+  /* ------------------------------------------------------------ timer, clock, server state */
+  const fmt = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  let lastClock = "";
+  function tick() {
+    if (!cfg) return;
+    const total = scenes.reduce((a, s) => a + (s.budgetSec || 0), 0) * 1000;
+    const upTo = scenes.slice(0, st.scene + 1).reduce((a, s) => a + (s.budgetSec || 0), 0) * 1000;
+    const el = $("timer"), elapsed = st.t0 ? Date.now() - st.t0 : 0;
+    el.innerHTML = esc(fmt(elapsed)) + (total ? " <small>/ " + esc(fmt(total)) + "</small>" : "");
+    el.classList.toggle("over", !!(st.t0 && upTo && elapsed > upTo));
+    const d = new Date(Date.now() + (st.clockOffset || 0));
+    const clock = ((d.getHours() + 11) % 12) + 1 + ":" + String(d.getMinutes()).padStart(2, "0");
+    if (clock !== lastClock) {
+      lastClock = clock;
+      const date = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+      for (const ph of phones) {
+        if (ph.time) ph.time.textContent = clock;
+        if (ph.lockTime) { ph.lockTime.textContent = clock; ph.lockDate.textContent = date; }
+      }
+    }
+  }
+  async function poll() {
+    if (st.retired) return; // a newer stage window took over: stop asking (run.mjs counts the pages that ask)
+    try {
+      const r = await fetch("/__stage/state", { cache: "no-store" });
+      const s = await r.json();
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      st.fails = 0;
+      setOnline(true);
+      const gen = String(s.boot || 0) + ":" + String(s.generation); // a new run of the demo counts as a reset too
+      if (st.generation === null) {
+        st.generation = gen;
+        if (saved.generation != null && saved.generation !== gen) restartAll(); // reset while this page was away
+      } else if (gen !== st.generation) {
+        st.generation = gen;
+        restartAll();
+        toast("The demo was reset: every phone is starting again");
+      }
+      const code = s.day1 && s.day1.code ? s.day1.code : null;
+      if (code !== st.serverCode) { st.serverCode = code; render(); if (st.help) setHelp(true); }
+      if ((Number(s.clockOffset) || 0) !== st.clockOffset) { st.clockOffset = Number(s.clockOffset) || 0; lastClock = ""; tick(); }
+      save();
+    } catch {
+      if (++st.fails >= 3) setOnline(false);
+    }
+    setTimeout(poll, (cfg && cfg.pollMs) || 1000);
+  }
+  function setOnline(on) {
+    if (on === st.online) return;
+    st.online = on;
+    document.body.classList.toggle("offline", !on);
+    const w = $("warn");
+    w.hidden = on;
+    w.textContent = on ? "" : "The demo server isn't answering. Is npm run demo still running?";
+  }
+
+  /* ------------------------------------------------------------ input */
+  function bind() {
+    window.addEventListener("resize", () => layout(false));
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("message", (e) => {
+      const d = e.data;
+      if (!d || typeof d !== "object" || d.source !== cfg.bridge.source) return;
+      const ph = byOrigin.get(e.origin);
+      if (!ph || e.source !== ph.iframe.contentWindow) return;
+      if (d.type === "status") onStatus(ph, d);
+      else if (d.type === "focus") st.lastFocus = ph.def.key;
+      else if (d.type === "command") {
+        const c = String(d.command || "");
+        if (c === "next") next();
+        else if (c === "prev") prev();
+        else if (/^scene:\d$/.test(c)) go(Number(c.slice(6)) - 1, 0, "jump");
+        else if (c === "zoom") toggleZoom(ph.def.key);
+      }
+    });
+    // a click in a phone gives it the keyboard; remember which one (for Z)
+    window.addEventListener("blur", () => setTimeout(() => {
+      const a = document.activeElement;
+      const ph = a && a.tagName === "IFRAME" ? phones.find((p) => p.iframe === a) : null;
+      if (ph) st.lastFocus = ph.def.key;
+    }, 0));
+    const bar = $("bar");
+    let barT = 0, idleT = 0;
+    const showBar = () => {
+      bar.classList.add("show");
+      clearTimeout(barT);
+      barT = setTimeout(function hide() { if (bar.matches(":hover")) barT = setTimeout(hide, 1200); else bar.classList.remove("show"); }, 2600);
+    };
+    window.addEventListener("mousemove", (e) => {
+      document.body.classList.remove("idle");
+      clearTimeout(idleT);
+      idleT = setTimeout(() => document.body.classList.add("idle"), 2600);
+      if (e.clientY > window.innerHeight - Math.max(110, 150 * metrics().u)) showBar();
+    });
+    const click = (id, fn) => $(id).addEventListener("click", (e) => { e.currentTarget.blur(); fn(); });
+    click("b-prev", prev); click("b-next", next); click("b-invite", () => sendInvite(false));
+    click("b-reload", () => restartScene(false)); click("b-zoom", () => toggleZoom(null)); click("b-fs", toggleFullscreen); click("b-help", () => setHelp(!st.help));
+    $("help").addEventListener("click", (e) => { if (e.target === $("help")) setHelp(false); });
+    $("blank").addEventListener("click", () => setBlank(false));
+  }
+  /* Typing meant for a phone, while the stage has the keyboard (the presenter didn't click into the phone first), must not
+     fire hotkeys: "ollie@example.com" would blank the screen at "." and "Gullick Family" would skip a beat at the space and
+     leave fullscreen at "F". So in a phone scene a printable key (letter, digit, space, punctuation) acts only after
+     HOTKEY_DELAY_MS, and only if no other printable key came within TYPE_GAP_MS around it; a burst is dropped with a hint.
+     Arrows, PageDown/PageUp (the clicker) and Esc act at once, everywhere. */
+  const TYPE_GAP_MS = 600, HOTKEY_DELAY_MS = 450;
+  let lastPrintable = 0, pendingKey = null, typingHintAt = 0;
+  function onKey(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return; // the browser's own shortcuts stay the browser's
+    if (st.retired) return;
+    // letters follow the Shift key, not Caps Lock: Caps Lock + R must not be Shift+R (which deletes the Day-1 account)
+    const k = /^[a-z]$/i.test(e.key) ? (e.shiftKey ? e.key.toUpperCase() : e.key.toLowerCase()) : e.key;
+    if (st.blank && k !== "F" && k !== "f") { e.preventDefault(); setBlank(false); return; }
+    const scene = scenes[st.scene];
+    if (k.length === 1 && !e.repeat && scene && scene.kind === "phones") {
+      e.preventDefault();
+      const now = Date.now(), burst = now - lastPrintable < TYPE_GAP_MS;
+      lastPrintable = now;
+      if (burst) {
+        if (pendingKey) { clearTimeout(pendingKey); pendingKey = null; }
+        if (now - typingHintAt > 4000) { typingHintAt = now; toast("Typing? Click into the phone first: the stage has the keyboard."); }
+        return;
+      }
+      clearTimeout(pendingKey);
+      pendingKey = setTimeout(() => { pendingKey = null; hotkey(k, null); }, HOTKEY_DELAY_MS);
+      return;
+    }
+    hotkey(k, e);
+  }
+  function hotkey(k, e) {
+    const repeat = !!(e && e.repeat), stop = () => { if (e) e.preventDefault(); };
+    if (k === "ArrowRight" || k === "PageDown" || k === " " || k === "Spacebar") { stop(); if (!repeat) next(); return; }
+    if (k === "ArrowLeft" || k === "PageUp") { stop(); if (!repeat) prev(); return; }
+    if (/^[1-9]$/.test(k)) { const i = Number(k) - 1; if (i < scenes.length) { stop(); go(i, 0, "jump"); } return; }
+    if (k === "Escape") { if (st.help) setHelp(false); else if (st.zoom) toggleZoom(null); return; }
+    if (k === "?" || k === "/" || k === "h" || k === "H") { stop(); setHelp(!st.help); return; }
+    if (repeat) return;
+    switch (k) {
+      case "f": case "F": stop(); toggleFullscreen(); break;
+      case "z": case "Z": stop(); toggleZoom(null); break;
+      case "r": restartScene(false); break;
+      case "R": restartScene(true); break;
+      case "i": case "I": sendInvite(false); break;
+      case "c": case "C": st.captions = !st.captions; render(); save(); toast(st.captions ? "Captions on" : "Captions off"); break;
+      case "b": case "B": case ".": setBlank(!st.blank); break;
+      case "t": case "T": st.t0 = 0; save(); tick(); toast("Timer restarts at the next step"); break;
+      default: break;
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

@@ -10,14 +10,17 @@
 // calendar days. Week w (negative) is the ISO week that starts on day 7*w. The seed is deterministic for a given `now`.
 //
 // The library half (isoWeekKey, planFamily, seedFamily) has no side effects at import time.
+import { portSet, setPaths } from "./ports.mjs";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const DEFAULT_FAMILY_PATH = resolve(ROOT, "demo/gullick/family.json");
-export const DEFAULT_PHOTOS_PATH = resolve(ROOT, "demo/gullick/.build/photos.json");
-export const SUMMARY_PATH = resolve(ROOT, "demo/.logs/seed-summary.json");
+// DEMO_PHOTOS_BUILD (also read by scripts/demo/photos.py) points both at another build folder, e.g. for a test
+export const DEFAULT_PHOTOS_PATH = process.env.DEMO_PHOTOS_BUILD ? resolve(process.env.DEMO_PHOTOS_BUILD, "photos.json") : resolve(ROOT, "demo/gullick/.build/photos.json");
+export const SUMMARY_PATH = setPaths().summary; // demo/.logs/seed-summary.json for port set 0 (scripts/demo/ports.mjs)
+const PORTS = portSet();
 
 /** A 96x96 grey placeholder JPEG, used for every picture when there is no photo manifest (so tests run without python). */
 export const FALLBACK_JPEG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA4KCw0LCQ4NDA0QDw4RFiQXFhQUFiwgIRokNC43NjMuMjI6QVNGOj1OPjIySGJJTlZYXV5dOEVmbWVabFNbXVn/2wBDAQ8QEBYTFioXFypZOzI7WVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVn/wAARCABgAGADASIAAhEBAxEB/8QAGQABAQEBAQEAAAAAAAAAAAAAAAMCAQQG/8QAJBABAAIBAgUFAQAAAAAAAAAAAAEDAhExEiEyUXEEIkFCsYH/xAAWAQEBAQAAAAAAAAAAAAAAAAAAAQL/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwD7oBpAAAAAAAAAAAAAAAGMrMMd8oBsYi3CftH9bAAAAAAABi2eGvKQRut19uO3zPdEFQVqt4OU9P4kCPdu6lROtfjkqjQAAAAxdGtWTYDwCttXBzjp/ElZAbqrmye2MbyC/p40r8yq5EaRERtDqNAAAAAAObp5UYT3jwqAlFGEd58ypEREaRGkOgAAAAAAAAAAAAAAAAP/2Q==";
@@ -29,8 +32,16 @@ const MIN = 60000, HOUR = 3600000, DAY = 86400000;
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const PARTY_KEYS = ["name", "code", "createdAt", "ownerId", "mode", "theme", "themeGenCount", "punishmentPool", "customTasks", "demo", "demoSeeded", "deleted", "deletedAt"];
 const POST_KEYS = ["memberId", "memberName", "avatarSeed", "avatarColor", "taskId", "taskName", "points", "category", "note", "thumb", "weekKey", "ts"];
-const LIMITS = { photo: 200000, thumb: 24000, avatar: 30000 };
+const LIMITS = { photo: 200000, thumb: 24000, avatar: 30000, video: 700000 }; // video: the rules' cap for footage.video
 const AVATAR_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+const JPEG_URI = "data:image/jpeg;base64,";
+const VIDEO_RE = /^data:video\/(mp4|webm|quicktime);base64,[A-Za-z0-9+/=]+$/;
+/** a manifest picture the app and the rules accept: JPEG data URIs within the limits */
+const goodPic = (e) => !!e && typeof e.photo === "string" && typeof e.thumb === "string" && e.photo.startsWith(JPEG_URI) && e.thumb.startsWith(JPEG_URI)
+  && e.photo.length <= LIMITS.photo && e.thumb.length <= LIMITS.thumb;
+/** a manifest clip (scripts/demo/photos.py "videos"): stored like the app stores penalty video proof, poster as the photo */
+const goodClip = (v) => !!v && typeof v.video === "string" && v.video.length <= LIMITS.video && VIDEO_RE.test(v.video)
+  && typeof v.poster === "string" && v.poster.startsWith(JPEG_URI) && v.poster.length <= LIMITS.photo;
 
 /* ----------------------------------------------------------------------------------------------------------------
    The app's own week key (podium-or-penalty.html, isoWeekKey): the LOCAL calendar date, ISO-week maths in UTC.
@@ -357,14 +368,24 @@ export function planFamily({ family, now, photos }) {
   const lastCaps = {};
   const lastVariant = {};
   const manifest = photos && typeof photos === "object" ? photos : null;
+  // real photos of each kind (photos.py "pool"), taken in turn per person and kind, so neighbouring posts differ
+  const poolOf = (kind) => (manifest && manifest.pool && Array.isArray(manifest.pool[kind]) ? manifest.pool[kind].filter(goodPic) : []);
+  const poolTurn = {};
   const artFor = (kind, memberKey) => {
+    const pool = poolOf(kind);
+    if (pool.length) {
+      const lk = memberKey + "|" + kind;
+      const turn = poolTurn[lk] = lk in poolTurn ? poolTurn[lk] + 1 : hashStr(lk) % pool.length;
+      const v = turn % pool.length;
+      return { photo: pool[v].photo, thumb: pool[v].thumb, art: false, src: "pool", variant: v };
+    }
     const list = manifest && manifest.art && Array.isArray(manifest.art[kind]) && manifest.art[kind].length ? manifest.art[kind] : null;
-    if (!list) return { photo: FALLBACK_JPEG, thumb: FALLBACK_JPEG, art: true, variant: -1 };
+    if (!list) return { photo: FALLBACK_JPEG, thumb: FALLBACK_JPEG, art: true, src: "placeholder", variant: -1 };
     const lk = memberKey + "|" + kind;
     let v = Math.floor(artRng() * list.length);
     if (list.length > 1 && v === lastVariant[lk]) v = (v + 1 + Math.floor(artRng() * (list.length - 1))) % list.length;
     lastVariant[lk] = v;
-    return { photo: list[v].photo, thumb: list[v].thumb, art: true, variant: v };
+    return { photo: list[v].photo, thumb: list[v].thumb, art: true, src: "art", variant: v };
   };
   const shotKind = (shotId) => {
     const all = [...family.thisWeek.posts, ...family.lastWeekend.posts];
@@ -375,9 +396,11 @@ export function planFamily({ family, now, photos }) {
   };
   const shotPicture = (shotId, memberKey) => {
     const s = manifest && manifest.shots && manifest.shots[shotId];
-    if (s && s.photo && s.thumb) return { photo: s.photo, thumb: s.thumb, art: s.source !== "photo" };
+    if (goodPic(s)) { const src = s.source === "photo" || s.source === "pool" ? s.source : "art"; return { photo: s.photo, thumb: s.thumb, art: src === "art", src }; }
     return artFor(shotKind(shotId), memberKey);
   };
+  /** a penalty proof's clip from the manifest ("videos", linked by penaltyHistory[].proof.video), or null */
+  const clipFor = (id) => { const v = id && manifest && manifest.videos && manifest.videos[id]; return goodClip(v) ? v : null; };
   for (const p of posts) {
     if (p.src === "scripted") p.note = p.caption || "";
     else {
@@ -511,14 +534,15 @@ export function planFamily({ family, now, photos }) {
     const decider = pick(punRng, members.filter((m) => m.key !== h.target));
     const proof = h.proof || {};
     const footageTs = proof.day != null && proof.time ? C.at(proof.day, proof.time) : C.atMin(d0 + 7 + rint(punRng, 1, 3), rint(punRng, 900, 1140)) + rint(punRng, 0, 59) * 1000;
-    const pic = proof.shot ? shotPicture(proof.shot, h.target) : artFor(proof.kind || "clean", h.target);
+    const clip = clipFor(proof.video); // a clip wins over the still; its poster is the photo, as when the app posts a video
+    const pic = clip ? { photo: clip.poster, video: clip.video, src: "video" } : proof.shot ? shotPicture(proof.shot, h.target) : artFor(proof.kind || "clean", h.target);
     const doc = {
       phase: "final", targetId: tgt.uid, targetName: tgt.name, avatarSeed: tgt.avatarSeed ?? null, avatarColor: tgt.avatarColor ?? null,
       score: ptsOf(h.target, h.wk), round: 1, runoff: false,
       openedBy: M[h.openedBy].name, openedAt, decidedBy: decider.name, decidedAt, votingSince,
       nominations, ballots, results, options,
       winner: { key: winOpt.key, text: winOpt.text, count: results[winKey] },
-      footage: footageTs <= latestTs ? { by: tgt.uid, name: tgt.name, note: proof.note || "", photo: pic.photo, ts: footageTs } : null,
+      footage: footageTs <= latestTs ? { by: tgt.uid, name: tgt.name, note: proof.note || "", photo: pic.photo, ...(pic.video ? { video: pic.video } : {}), ts: footageTs } : null,
       appeal: h.appeal ? { text: h.appeal, by: tgt.name, ts: decidedAt + rint(punRng, 40, 200) * MIN } : null,
     };
     if (doc.appeal && doc.appeal.ts > latestTs) doc.appeal = null;
@@ -614,11 +638,17 @@ export function planFamily({ family, now, photos }) {
   const customTasks = tasks.map((t) => ({ id: t.id, name: t.name, points: t.points, cat: t.cat ?? null, addedBy: t.addedBy ? uidOf(t.addedBy) : null, freq: t.freq ? { type: t.freq.type, limit: t.freq.limit } : null }));
   const partyDoc = { name: P.name, code, createdAt, ownerId: owner.uid, mode: "personal", theme: "", themeGenCount: 0, punishmentPool: pool.slice(), customTasks, demoSeeded: true };
   docs.push({ path: PP, data: partyDoc });
-  const avatars = (manifest && manifest.avatars) || {};
+  // profile photos (photos.py "avatars"): every member who has a valid one gets it; a bad one is skipped with a note
+  const avatars = {};
+  for (const [k, v] of Object.entries((manifest && manifest.avatars) || {})) {
+    if (!M[k]) continue;
+    if (typeof v === "string" && v.length <= LIMITS.avatar && AVATAR_RE.test(v)) avatars[k] = v;
+    else notes.push(`The profile photo for ${k} in the photo manifest isn't a small JPEG; ${k} keeps the drawn avatar.`);
+  }
   for (const m of members) {
     const md = { name: m.name, avatarSeed: m.avatarSeed ?? null, avatarColor: m.avatarColor ?? null, joinedAt: joinedAt[m.key], bio: m.bio || "" };
     if (m.title) md.equip = { title: m.title };
-    if (typeof avatars[m.key] === "string" && avatars[m.key]) md.avatarPhoto = avatars[m.key];
+    if (avatars[m.key]) md.avatarPhoto = avatars[m.key];
     docs.push({ path: `${PP}/members/${m.uid}`, data: md });
     docs.push({ path: `users/${m.uid}/parties/${code}`, data: { code, name: P.name, mine: m.uid === owner.uid } });
   }
@@ -724,7 +754,8 @@ export function planFamily({ family, now, photos }) {
   check("finished votes: increasing timeline, >= 7 nominations, 13 ballots, unique winner", finals.every((v, j) => v.openedAt < v.votingSince && v.votingSince < v.decidedAt && (j === 0 || v.decidedAt > finals[j - 1].decidedAt)
     && Object.keys(v.nominations).length >= 7 && Object.keys(v.ballots).length === 13 && Object.values(v.ballots).every((b) => b.length)
     && Object.entries(v.results).every(([k, n]) => k === v.winner.key || n < v.winner.count)));
-  check("finished votes have proof photos", finals.every((v) => v.footage && v.footage.photo.startsWith("data:image/") && v.footage.photo.length <= LIMITS.photo));
+  check("finished votes have proof photos (and valid clips)", finals.every((v) => v.footage && v.footage.photo.startsWith("data:image/") && v.footage.photo.length <= LIMITS.photo
+    && (!("video" in v.footage) || (v.footage.video.length <= LIMITS.video && VIDEO_RE.test(v.footage.video)))));
 
   /* ---------------- summary ---------------- */
   const weekKeys = [...history.map((h) => h.wk), curWeek];
@@ -741,6 +772,15 @@ export function planFamily({ family, now, photos }) {
     bell += (comments[p.id] || []).filter((c) => c.authorId !== owner.uid && c.ts > bellSince).length;
   }
   const pinned = finals.filter((v) => v.footage && v.footage.ts > now - 72 * HOUR).map((v) => v);
+  const picturesNote = () => {
+    if (!manifest) return "Pictures: no photo manifest (npm run demo:photos), so every post shows a grey placeholder.";
+    const scripted = posts.filter((p) => p.src === "scripted"), older = posts.filter((p) => p.src !== "scripted");
+    const own = scripted.filter((p) => p.pic.src === "photo").length, borrowed = scripted.filter((p) => p.pic.src === "pool").length;
+    const clips = finals.filter((v) => v.footage && v.footage.video).map((v) => v.targetName);
+    return `Pictures: ${own} of ${scripted.length} scripted posts have their own photo${borrowed ? ` (${borrowed} more borrow a pool photo)` : ""}, `
+      + `${older.filter((p) => p.pic.src === "pool").length} of ${older.length} older posts use pool photos, ${Object.keys(avatars).length} of ${members.length} profile photos`
+      + `${clips.length ? `; ${clips.join(" and ")}'s penalty proof${clips.length > 1 ? "s are clips" : " is a clip"}` : ""}.`;
+  };
   const ownerTune = posts.filter((p) => p.m === ownerKey && p.wk === curWeek && p.src === "tune");
   const order = board(curWeek).filter((r) => r.pts > 0).map((r) => `${r.name} ${r.pts}`).join(", ");
   const liveNotes = [
@@ -752,6 +792,7 @@ export function planFamily({ family, now, photos }) {
     pinned.length ? `${pinned.map((v) => `${v.targetName}'s proof for "${v.winner.text}"`).join(", ")} is pinned at the top of the feed until ${fmtDateTime(pinned[0].footage.ts + 72 * HOUR)}.` : "No penalty proof is pinned to the top of the feed right now (it stays pinned 72 h after it was posted).",
     `Bell: ${bell} reactions/comments on ${owner.name}'s posts in the last ${BELL_HOURS} hours (seed time; the badge shows 9+ above 9).`,
     `Story rings: ${recent.size} people posted a photo in the last 24 hours.`,
+    picturesNote(),
     ...notes,
   ].filter(Boolean);
   const summary = {
@@ -768,7 +809,8 @@ export function planFamily({ family, now, photos }) {
       reactions: Object.values(reactions).reduce((s, m) => s + Object.values(m).reduce((a, e) => a + Object.keys(e).length, 0), 0),
       reactionDocs: Object.keys(reactions).length, comments: Object.values(comments).reduce((s, l) => s + l.length, 0), commentDocs: Object.keys(comments).length,
       punishments: Object.keys(punishments).length, members: members.length, docs: docs.length, accounts: accounts.length,
-      photoPosts: posts.filter((p) => p.shot && !p.pic.art).length, artPosts: posts.filter((p) => p.pic.art).length,
+      photoPosts: posts.filter((p) => p.pic.src === "photo").length, poolPosts: posts.filter((p) => p.pic.src === "pool").length, artPosts: posts.filter((p) => p.pic.art).length,
+      avatarPhotos: Object.keys(avatars).length, videoProofs: finals.filter((v) => v.footage && v.footage.video).length,
     },
     photoManifest: manifest ? "used" : "missing (placeholder pictures)",
     failedChecks: checks.filter((c) => !c.ok).map((c) => c.name),
@@ -793,7 +835,7 @@ function fmtDateTime(ts) { const d = new Date(ts); return d.toLocaleDateString("
 /* ======================================================================================================================
    seedFamily: writes the plan into the emulators.
    ====================================================================================================================== */
-export async function seedFamily({ env, now = Date.now(), familyPath = DEFAULT_FAMILY_PATH, photosPath = DEFAULT_PHOTOS_PATH, createAuth = true, authHost = "127.0.0.1:9099", projectId = "demo-receipts", log = () => {}, prune = true } = {}) {
+export async function seedFamily({ env, now = Date.now(), familyPath = DEFAULT_FAMILY_PATH, photosPath = DEFAULT_PHOTOS_PATH, createAuth = true, authHost = "127.0.0.1:" + PORTS.auth, projectId = "demo-receipts", log = () => {}, prune = true } = {}) {
   const family = JSON.parse(readFileSync(familyPath, "utf8"));
   let photos = null;
   if (photosPath && existsSync(photosPath)) {
@@ -877,7 +919,7 @@ async function main(argv) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (tz !== "America/Los_Angeles") say(`Note: this machine's time zone is ${tz}; week keys and times follow it (the browser must use the same zone).`);
   const { initializeTestEnvironment } = await import("@firebase/rules-unit-testing");
-  const env = await initializeTestEnvironment({ projectId: "demo-receipts", firestore: { host: "127.0.0.1", port: 8088 } });
+  const env = await initializeTestEnvironment({ projectId: "demo-receipts", firestore: { host: "127.0.0.1", port: PORTS.firestore } });
   let s;
   try {
     s = await seedFamily({ env, now: args.now, createAuth: args.auth, log: say });

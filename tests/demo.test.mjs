@@ -7,10 +7,23 @@ import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { readFileSync, existsSync } from "node:fs";
 import { createClient, until, sleep, renderEverything, markupProblems } from "./harness.mjs";
 import { seedFamily, planFamily, DEFAULT_FAMILY_PATH, DEFAULT_PHOTOS_PATH, FALLBACK_JPEG } from "../scripts/demo/seed.mjs";
+import { portSet } from "../scripts/demo/ports.mjs";
+const PORTS = portSet(); // DEMO_PORT_SET=<k> runs this next to a live demo (scripts/demo/ports.mjs)
+
+// This test reseeds (and so wipes) the emulators it talks to. If a demo is being served on this port set right now, it is
+// sharing those emulators: refuse instead of wiping it mid-rehearsal. (Under `npm test` the emulators are the test's own.)
+try {
+  const r = await fetch(`http://127.0.0.1:${PORTS.app}/__health`, { signal: AbortSignal.timeout(800) });
+  const h = r.ok ? await r.json().catch(() => null) : null;
+  if (h && h.app === "receipts-demo") {
+    console.error(`tests/demo.test.mjs would wipe the demo running on port set ${PORTS.set} (http://127.0.0.1:${PORTS.app}/). Stop it first, or run DEMO_PORT_SET=8 npm run test:demo-show.`);
+    process.exit(2);
+  }
+} catch { /* nothing is serving the demo on this set: go ahead */ }
 
 const env = await initializeTestEnvironment({
   projectId: "demo-receipts",
-  firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8"), host: "127.0.0.1", port: 8088 },
+  firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8"), host: "127.0.0.1", port: PORTS.firestore },
 });
 
 let passed = 0, failed = 0;
