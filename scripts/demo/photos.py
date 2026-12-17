@@ -28,6 +28,8 @@ Manifest, version 1 (readers that predate pool/videos simply ignore them):
   avatars: {member: "data:image/jpeg;base64,..."}                                   192 px, <= 30000 chars
   pool:    {kind: [{photo, thumb, file, variant, key}]}                             photo <= 90000 chars
   videos:  {V01: {video, poster, thumb, file, secs, bytes, start, fps, key}}        video <= 520000 chars, poster <= 40000
+Next to it, film/<shot>.jpg: the two photos the stage's film shows across the whole screen (the fake post's, the last
+penalty's proof), nearly as big as they were taken, upright and re-encoded. Only from a photo of their own.
 Clips are made by a small Swift/AVFoundation helper this script compiles once (needs the Xcode command line tools);
 the same helper finds faces (Vision) for the avatar crop. Without it, clips are skipped and avatars use the upper third.
 """
@@ -100,12 +102,22 @@ LIVE_EXTS = (".jpg", ".jpeg", ".png", ".heic", ".heif")  # what run.mjs copies t
 JPEG_PREFIX = "data:image/jpeg;base64,"
 MP4_PREFIX = "data:video/mp4;base64,"
 AVATAR_RE = re.compile(r"^data:image/jpeg;base64,[A-Za-z0-9+/=]+$")
-ENCODER = 3  # bump to re-encode every photo and clip
+ENCODER = 4  # bump to re-encode every photo and clip
+
+# S28.jpg is a page of a play with racist dialogue, readable at full size: never on a screen. Its slot shows the other book
+# photo instead, a closer crop of it (Maddy's post shows S06 itself). Undo: STAND_INS = {}   (photos/S28.jpg stays where it is)
+# S29 (sleep supplements, brand names readable) and S19 (a person) don't show their task: the sleep chart and the park do.
+STAND_INS = {"S28": "S06", "S29": "S30", "S19": "S08"}
+
+# The part of a photo that is shown: left, top, right, bottom as fractions of the upright picture. S04: the lower half, with the whole
+# remote and without the bedding above it. The file in photos/ stays as it is.
+CROPS = {"S04": (1 / 3, 0.5, 1, 1)}
 
 PHOTO_MAX, THUMB_MAX, AVATAR_MAX, POOL_MAX = 200000, 24000, 30000, 90000
 POSTER_MAX = 40000
 VIDEO_URI_MAX = 520000   # the app's own clips keep poster + video <= 600000 (MEDIA_BUDGET); the rules allow 700000
 VIDEO_SECS, VIDEO_PX, VIDEO_FPS = 8.0, 480, 30  # the app on the hosted/emulator build: MAX_VIDEO_SECS 8, VIDEO_PX 480
+FILM_SIDE, FILM_QUALITY = 4096, 86  # the camera goes in on them: every pixel counts, and they never leave this Mac
 PHOTO_SIDES = (1080, 960, 840, 720)  # longest side: try the big one first, smaller ones only if the photo won't fit
 POOL_SIDES = (840, 720, 640)
 THUMB_PX, ART_THUMB_PX, AVATAR_PX, ART_PX, ART_VARIANTS = 264, 220, 192, 720, 6
@@ -159,7 +171,7 @@ KIND_STYLE = {
     "garage": (("🧰", "🔧"), (200, 0.06, 0.40)),
     "breakfast": (("🥞", "🍳"), (214, 0.18, 0.38)),
     "car": (("🚗", "🚙"), (198, 0.12, 0.42)),
-    "couch": (("🛋", "📺"), (32, 0.12, 0.42)),
+    "couch": (("📺", "🛏"), (32, 0.12, 0.42)),  # the truth about the fake run
 }
 LAST_RESORT_EMOJI = ("⭐", "✅")
 LIGHT_STEPS = (0.0, -0.03, 0.03, -0.015, 0.045, 0.015)  # per variant, so a kind's six pictures aren't identical
@@ -270,13 +282,17 @@ def make_plan(family):
         pool.append({"kind": k, "task": names.get(k, k), "count": max(0, min(POOL_CAP, int(c.get("count", 2)))),
                      "place": c.get("place") or "home", "shoot": c.get("shoot") or f"Anything that shows '{names.get(k, k)}'.",
                      "fans": [m["name"] for m in fans[:4]]})
+    last = (family.get("penaltyHistory") or [{}])[-1]
+    opening = ["S27", "S06", "S08"]  # the three posts the film opens with (scripts/demo/ad-copy.json, title)
+    film = [p.get("shot") for b in ("thisWeek", "lastWeekend") for p in (family.get(b) or {}).get("posts", []) if p.get("fake")][:1]
+    film += [(last.get("proof") or {}).get("shot")]
     av = family.get("avatars") or {}
     on_stage = set(av.get("onStage") or [family.get("party", {}).get("owner", "")])
     minimum = set(av.get("minimum") or [])
     avatars = [{"key": m["key"], "name": m["name"], "idea": (av.get("ideas") or {}).get(m["key"], ""),
                 "priority": 1 if m["key"] in on_stage else 2, "min": m["key"] in minimum} for m in members]
     return {"shots": shots, "kinds": kinds, "pool": pool, "videos": videos, "avatars": avatars, "live": live,
-            "members": [m["key"] for m in members], "warnings": warnings}
+            "film": list(dict.fromkeys([x for x in film if x] + opening)), "members": [m["key"] for m in members], "warnings": warnings}
 
 
 # ---------------------------------------------------------------------------------------------------- finding files
@@ -665,22 +681,25 @@ def to_srgb(img, icc):
 def open_upright(path, box):
     """The picture the right way up, in sRGB, without any metadata. 'box' lets JPEG decoding skip pixels we don't need."""
     path = Path(path)
+    part = CROPS.get(path.stem)
     with tempfile.TemporaryDirectory(prefix="receipts-photo-") as tmp:
         src = heic_to_jpeg(path, tmp) if path.suffix.lower() in HEIF_EXTS else path
         img = Image.open(src)
         if img.format == "JPEG":
-            img.draft("RGB", (box, box))
+            img.draft("RGB", (box * 2, box * 2) if part else (box, box))
         img.load()
         icc = img.info.get("icc_profile")
         img = ImageOps.exif_transpose(img)  # applies the EXIF orientation; the tag itself is never written out
         img = flatten(img)
+    if part:
+        img = img.crop(tuple(round(f * n) for f, n in zip(part, img.size * 2)))
     img = to_srgb(shrink(img, box), icc)
     img.info = {}
     return img
 
 
-def job_photo(path):
-    img = open_upright(path, PHOTO_SIDES[0])
+def job_photo(path, variant=0):
+    img = pool_variant(open_upright(path, PHOTO_SIDES[0] * 2 if variant else PHOTO_SIDES[0]), variant)
     photo, q, size = fit_photo(img)
     return {"photo": photo, "thumb": make_thumb(img, big=SHOT_THUMB_SIDES), "q": q, "size": list(size)}
 
@@ -1247,7 +1266,12 @@ def work_list(plan, inputs, cache, force):
         return s["sha1"]
 
     art = {k: key_of("art", ENCODER, k, font_sig(), ART_PX, ART_VARIANTS) for k in plan["kinds"]}
-    shots = {sid: (p, key_of("photo", ENCODER, sig(p))) for sid, p in inputs["shots"].items()}
+    shots = {sid: (p, key_of("photo", ENCODER, sig(p))) for sid, p in inputs["shots"].items() if sid not in STAND_INS}
+    variants = {}  # shot id -> which crop of another shot's photo it shows
+    for sid, other in STAND_INS.items():  # without the other photo: a pool photo or a drawn picture, as for any missing shot
+        if other in shots and any(s["id"] == sid for s in plan["shots"]):
+            variants[sid] = 1
+            shots[sid] = (shots[other][0], key_of("photo", ENCODER, sig(shots[other][0]), variants[sid]))
     pool = {k: [(p, v, key_of("pool", ENCODER, sig(p), v)) for p, v in pool_items(fs)] for k, fs in inputs["pool"].items()}
     avatars = {m: (p, key_of("avatar", ENCODER, sig(p))) for m, p in inputs["avatars"].items()}
     vplan = {v["id"]: v for v in plan["videos"]}
@@ -1255,7 +1279,7 @@ def work_list(plan, inputs, cache, force):
     layout = {"art": art, "shots": {k: v[1] for k, v in shots.items()}, "pool": {k: [x[2] for x in v] for k, v in pool.items()},
               "avatars": {k: v[1] for k, v in avatars.items()}, "videos": {k: v[1] for k, v in videos.items()},
               "plan": [(s["id"], s["kind"], s["variant"]) for s in plan["shots"]], "members": plan["members"]}
-    return {"files": files, "art": art, "shots": shots, "pool": pool, "avatars": avatars, "videos": videos,
+    return {"files": files, "art": art, "shots": shots, "variants": variants, "pool": pool, "avatars": avatars, "videos": videos,
             "contentKey": key_of("manifest", layout)}
 
 
@@ -1336,9 +1360,30 @@ def previous_pieces(prev):
     return out
 
 
+def film_stills(plan, inputs, force):
+    """film/<shot>.jpg for the stage's full-screen photos, made again when the photo is newer; one whose photo is gone goes too."""
+    out = BUILD / "film"
+    want = {f"{sid}.jpg": inputs["shots"][sid] for sid in plan["film"] if sid in inputs["shots"]}
+    for p in listdir(out):
+        if p.name not in want:
+            p.unlink()
+    for name, src in want.items():
+        dst = out / name
+        try:
+            if not force and dst.exists() and dst.stat().st_mtime >= Path(src).stat().st_mtime:
+                continue
+            out.mkdir(parents=True, exist_ok=True)
+            tmp = out / f".{name}.part"
+            tmp.write_bytes(jpeg_bytes(open_upright(src, FILM_SIDE), FILM_QUALITY))
+            os.replace(tmp, dst)
+        except Exception as e:  # the film then shows the app's own copy
+            print(f"film/{name}: not made ({type(e).__name__}: {e})")
+
+
 def build(plan, inputs, force):
     """Returns a result dict for the printout. Reuses earlier work whenever its inputs haven't changed."""
     t0 = time.time()
+    film_stills(plan, inputs, force)
     cache = {} if force else (read_json(cache_path()) or {})
     if cache.get("version") != 2:
         cache = {}
@@ -1362,7 +1407,7 @@ def build(plan, inputs, force):
     for kind, key in work["art"].items():
         need(key, ("art", kind))
     for sid, (p, key) in work["shots"].items():
-        need(key, ("photo", str(p)))
+        need(key, ("photo", str(p), work["variants"].get(sid, 0)))
     for k, items in work["pool"].items():
         for p, v, key in items:
             need(key, ("pool", str(p), v))
@@ -1469,6 +1514,10 @@ def kb(n):
     return f"{n / 1000:.0f} KB"
 
 
+def stand_in_notes(inputs):
+    return [f"{a}: {inputs['shots'][a].name} is never shown, {b} is in its place (STAND_INS in scripts/demo/photos.py)" for a, b in STAND_INS.items() if a in inputs["shots"]]
+
+
 def print_report(plan, inputs, show_shoot):
     """The full table: every slot, what is there, what it falls back to."""
     width = max(len(s["for"]) for s in plan["shots"]) if plan["shots"] else 20
@@ -1494,7 +1543,7 @@ def print_report(plan, inputs, show_shoot):
     n_pool = sum(len(v) for v in inputs["pool"].values())
     print(f"Pool: {n_pool} photos for {len(inputs['pool'])} of {len(plan['pool'])} kinds"
           + (f" ({', '.join(f'{k} {len(v)}' for k, v in inputs['pool'].items())})" if inputs["pool"] else ""))
-    for w in plan["warnings"] + inputs["notes"]:
+    for w in plan["warnings"] + stand_in_notes(inputs) + inputs["notes"]:
         print(f"  note: {w}")
 
 
@@ -1508,7 +1557,7 @@ def print_summary(plan, inputs, res):
         print(f"  WARNING: {what} could not be used ({err}); its slot shows a stand-in. Re-export it (JPEG, or an iPhone .mov) and run again.")
     for w in res.get("warnings", []):
         print(f"  warning: {w}")
-    for w in plan["warnings"] + inputs["notes"]:
+    for w in plan["warnings"] + stand_in_notes(inputs) + inputs["notes"]:
         print(f"  note: {w}")
     for k, how in sorted((res.get("crops") or {}).items()):
         print(f"  avatar {k}: cropped around the {how}")

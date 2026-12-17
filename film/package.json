@@ -1,0 +1,1 @@
+{"name":"receipts-film","private":true,"type":"module","description":"Renders the Receipts product film frame by frame (three.js, WebCodecs).","scripts":{"render":"node render.mjs"},"dependencies":{"mp4-muxer":"^5.2.2","opentype.js":"^2.0.2","three":"^0.187.0","wawoff2":"^2.0.1"}}

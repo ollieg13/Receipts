@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The site owner's window onto how Receipts is used and what breaks. Run it from this folder (see ADMIN.md):
+// The site owner's window onto how Receipts is used and what breaks. Run it from this folder (see docs/ADMIN.md):
 //   npm run admin -- report            one-page overview
 //   npm run admin -- dashboard         a page of charts and tables, saved as admin-dashboard.html and opened (never uploaded)
 //   npm run admin -- journey <person>  one person's visits, button by button
@@ -235,7 +235,7 @@ const COMMANDS = { report: cmdReport, dashboard: cmdDashboard, journey: cmdJourn
 export async function main(argv) {
   const o = parseArgs(argv), name = o._[0] || "report";
   if (name === "help" || o._[0] === "--help" || !COMMANDS[name]) {
-    console.log("Commands: " + Object.keys(COMMANDS).join(", ") + "\nOptions:  --days N  --minutes N  --emulator  --project <id>  --uid <id>  --yes  --all  --keep-expired\nSee ADMIN.md.");
+    console.log("Commands: " + Object.keys(COMMANDS).join(", ") + "\nOptions:  --days N  --minutes N  --emulator  --project <id>  --uid <id>  --yes  --all  --keep-expired\nSee docs/ADMIN.md.");
     return name === "help" || !argv.length ? 0 : 1;
   }
   const c = await connect({ emulator: o.emulator, project: o.project });

@@ -3,8 +3,10 @@
 //
 //   npm run demo                        photos, build, emulators, seed the Gullick Family, clear the Day-1 account, the app on
 //                                       four ports (Ollie, Mom, Grandma, the Day-1 phone), the stage, the photo upload page,
-//                                       the live family bot, and one Chrome window with the stage
-//   npm run demo -- --rehearse          the same, with the app's clock on next Monday 09:30
+//                                       the live family bot, and one Chrome window with the stage. Whatever day it is, the
+//                                       app's clock starts on a Monday at 09:30: the show is a Monday morning ("the app's clock")
+//   npm run demo -- --real-clock        the app on this Mac's own clock instead
+//   npm run demo -- --rehearse          the same for one fixed time (next Monday 09:30, or the time given)
 //   npm run demo -- --classic           one phone-sized window signed in as Ollie instead of the stage (the stage still runs)
 //   npm run demo -- --also mollie       plus a phone-sized window signed in as another family member
 //   npm run demo -- --ports 3           a second copy on port set 3 (scripts/demo/ports.mjs), next to a running demo
@@ -18,19 +20,21 @@
 // Every process this script starts is stopped when it stops (Ctrl-C, a crash, the terminal closing). It never kills
 // anything it didn't start.
 import { spawn, spawnSync, execFileSync } from "node:child_process";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, request as httpRequest } from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
 import {
   existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, rmSync, copyFileSync, readdirSync, statSync,
   openSync, closeSync, statfsSync, unlinkSync, readlinkSync,
 } from "node:fs";
 
 import { portSet, setPaths, emulatorConfig, portSetIndex } from "./ports.mjs";
-import { createStageServer, createEventFeed } from "./stage.mjs"; // the stage: live phones side by side (see "7b. the stage" below)
+import { createStageServer, createEventFeed, createPhotoBook, paced, avatarColor, PLAYER_STATES } from "./stage.mjs"; // the stage: live phones side by side (see "7b. the stage" below)
+import { roomSetup } from "./room.mjs"; // the interactive ad's room (the stage server holds it; the phones play in it, 7d)
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const PATHS = {
@@ -50,6 +54,11 @@ export const PATHS = {
   stage: path.join(ROOT, "demo", "gullick", "stage.json"),
   day1: path.join(ROOT, "demo", "gullick", "day1.json"),
   bridge: path.join(ROOT, "scripts", "demo", "demo-bridge.js"),
+  // following the film on the audience's phones (7d): the phone side, the film's script (its "phone" cues), the show's order
+  follow: path.join(ROOT, "scripts", "demo", "follow.js"),
+  adCopy: path.join(ROOT, "scripts", "demo", "ad-copy.json"),
+  player: path.join(ROOT, "scripts", "demo", "stage-player.js"),
+  awake: path.join(ROOT, "scripts", "demo", "awake.mp4"),
 };
 /* The running demo's control file (in its logs folder, only this user can read it): the token that npm run demo:reset
    sends to POST /__reset-begin and /__reset-done, so no web page can reset the demo. */
@@ -100,8 +109,11 @@ const home = (p) => (p.startsWith(os.homedir() + path.sep) ? "~" + p.slice(os.ho
 /* ------------------------------------------------------------------ arguments */
 const HELP = `Usage: node scripts/demo/run.mjs [options]   (npm run demo -- [options])
 
-  --rehearse [time]   practise tomorrow's demo tonight: seed for that time (default: next Monday 09:30) and run the
-                      app's clock from it, so every screen looks exactly as it will then (must be under 20 h ahead)
+  --real-clock        run the app on this Mac's clock. Without it the phones always start on a Monday at 09:30 (the latest
+                      one, or the next if it is under 20 h away), which is when the show plays: five weeks of history,
+                      this week's first posts, the vote still open. A reset puts the clock back to that Monday 09:30
+  --rehearse [time]   practise a demo at one fixed time: seed for it (default: next Monday 09:30) and run the app's clock
+                      from it, so every screen looks exactly as it will then (must be under 20 h ahead)
   --reset             (with a demo already running) wipe and reseed it, clear the Day-1 account; the stage restarts
                       every phone and the family bot starts over. Then exit. Same as npm run demo:reset. It refuses a
                       rehearsal whose clock has run on (more than 4 h past the rehearsed time, or another day)
@@ -118,12 +130,12 @@ const HELP = `Usage: node scripts/demo/run.mjs [options]   (npm run demo -- [opt
   --phone-ip <addr>   the Mac's address the phones should use (default: the Wi-Fi address)
   --ports <0-9>       port set (default 0): 1-9 run a second copy on other ports, e.g. next to a running demo
   --port <n>          port for Ollie's phone / the app (default 5055)
-  --now <ISO time>    seed as if it were this time (default: now)
+  --now <ISO time>    seed as if it were this time, with the app on this Mac's clock
   --sdk local|cdn     where the app loads Firebase from (default local: node_modules, no internet needed)
   -h, --help          this text`;
 
 export function parseArgs(argv) {
-  const o = { sdk: "local", also: null, open: true, classic: false, live: true, port: null, ports: portSetIndex(), reset: false, now: null, rehearse: false, dryServe: false, help: false, keepRehearsal: false, portGiven: false, phone: null, phoneExplicit: false, phoneIp: null };
+  const o = { sdk: "local", also: null, open: true, classic: false, live: true, port: null, ports: portSetIndex(), reset: false, now: null, rehearse: false, dryServe: false, help: false, keepRehearsal: false, portGiven: false, realClock: false, monday: false, phone: null, phoneExplicit: false, phoneIp: null };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i], v = null;
     const eq = a.indexOf("=");
@@ -148,6 +160,7 @@ export function parseArgs(argv) {
     else if (a === "--ports") o.ports = portSetIndex(value());
     else if (a === "--reset") o.reset = true;
     else if (a === "--now") o.now = value();
+    else if (a === "--real-clock") o.realClock = true;
     else if (a === "--rehearse") {
       o.rehearse = true;
       const n = v !== null ? v : argv[i + 1];
@@ -164,9 +177,11 @@ export function parseArgs(argv) {
   if (o.rehearse) {
     if (o.now === null) o.now = nextMondayMorning().toISOString();
     const ahead = Date.parse(o.now) - Date.now();
-    if (!(ahead > 0 && ahead < 20 * 3600000)) fail(`--rehearse needs a time from now to 20 hours ahead (the database only accepts posts up to a day ahead), not ${JSON.stringify(o.now)}`);
+    if (!(ahead > 0 && ahead < 20 * 3600000)) fail(`--rehearse needs a time from now to 20 hours ahead (the database only accepts posts up to a day ahead), not ${JSON.stringify(o.now)}. npm run demo alone always starts on a Monday at 09:30.`);
   }
   if (o.now !== null && !Number.isFinite(Date.parse(o.now))) fail(`--now must be a date and time, e.g. 2026-12-14T09:30, not ${JSON.stringify(o.now)}`);
+  if (o.realClock && o.rehearse) fail("--real-clock and --rehearse are opposites: pick one");
+  o.monday = !o.realClock && !o.rehearse && o.now === null; // the Monday clock (below); fullRun picks the Monday when it seeds
   return o;
 }
 
@@ -175,6 +190,31 @@ export function nextMondayMorning(from = new Date()) {
   const d = new Date(from.getFullYear(), from.getMonth(), from.getDate(), 9, 30, 0, 0);
   while (d.getDay() !== 1 || d <= from) d.setDate(d.getDate() + 1);
   return d;
+}
+
+/* ---- the Monday clock (the default): the Monday 09:30 the show is played on, for a Mac that says `from`. The coming one if
+   it is under 20 h away (Sunday evening, Monday before breakfast: the app's clock runs ahead, the database takes posts up to
+   a day ahead), else the latest one (the clock runs behind, at most 6 days and 4 hours; the demo's own copy of the rules
+   takes that, see demoRules). */
+const DAY_MS = 86400000;
+export const MONDAY_AHEAD_MS = 20 * 3600000;
+export function mondayMorning(from = new Date()) {
+  const d = nextMondayMorning(from);
+  if (d - from >= MONDAY_AHEAD_MS) d.setDate(d.getDate() - 7); // by the calendar: still 09:30 across a clock change
+  return d;
+}
+/* A reset keeps the Monday the demo started on; a demo left running for two weeks moves on to the latest one. */
+export function sameMonday(iso, from = new Date()) {
+  const t = Date.parse(iso || ""), age = from - t;
+  return Number.isFinite(t) && age > -MONDAY_AHEAD_MS && age < 13 * DAY_MS ? new Date(t) : mondayMorning(from);
+}
+/* The rules the Monday clock's emulator runs: firestore.rules itself, read now, with one number changed. A post may be dated
+   at most three days back there; here fifteen, so a Friday can be last Monday (and a demo can be reset for days). */
+const RULES_BACK_MS = String(3 * DAY_MS), DEMO_BACK_MS = String(15 * DAY_MS);
+export function demoRules(text = readFileSync(path.join(ROOT, "firestore.rules"), "utf8")) {
+  const parts = text.split(RULES_BACK_MS);
+  if (parts.length !== 2) fail(`firestore.rules has the three days a post may be backdated (${RULES_BACK_MS} ms) ${parts.length - 1} times, not once, so the demo can't put its clock on a Monday.\n  Update demoRules in scripts/demo/run.mjs, or run with --real-clock.`);
+  return `// Written by scripts/demo/run.mjs for the demo's emulator only: firestore.rules with posts dated up to 15 days back (not 3).\n${parts.join(DEMO_BACK_MS)}`;
 }
 
 /* ------------------------------------------------------------------ the family file */
@@ -451,17 +491,41 @@ export function postProcessSite(siteDir, { sdk = "local", firebaseDir = PATHS.fi
   writeFileSync(appJs, js.split(CDN_BASE).join(LOCAL_BASE));
   return { sdk };
 }
-/* --rehearse: run only the app's own code on a shifted clock (the Firebase SDK keeps the real one, so sign-in tokens
-   stay valid). app.js is one classic script, so wrapping it in a function that takes Date shadows Date for it alone. */
-let clockOffset = 0; // ms the app's clock runs ahead of the real one (--rehearse); the sign-in helper and --reset use it too
+/* The app's clock: only the app's own code runs on a shifted one (the Firebase SDK keeps the real one, so sign-in tokens stay
+   valid). app.js is one classic script, so wrapping it in a function that takes Date shadows Date for it alone. Wrapping it
+   again (a reset of the Monday clock) only changes the number. The stage's phones restart after a reset and load the new
+   one; a phone of the audience stays open, so a page on its own looks every 20 s. */
+let clockOffset = 0; // ms the app's clock runs ahead of the real one (behind: negative); the sign-in helper and --reset use it too
 let seededFor = null, rehearsalFor = null; // the app time the family was (last) seeded for; --rehearse: the rehearsed time (ISO)
+let mondayFor = null; // the Monday clock: the Monday 09:30 the show is on (ISO)
+const CLOCK_MARK = "/* the demo's clock (scripts/demo/run.mjs shiftAppClock) */", CLOCK_OFF = /\/\*off\*\/-?\d+\/\*off\*\//;
 export function shiftAppClock(siteDir, offsetMs) {
-  const appJs = path.join(siteDir, "app.js");
-  const js = readFileSync(appJs, "utf8");
-  if (!js.startsWith('"use strict";')) fail(`${rel(appJs)} no longer starts with "use strict"; --rehearse can't wrap it safely.`);
-  const clock = `(function () { const R = Date, OFF = ${Math.round(offsetMs)}; class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + OFF); } static now() { return R.now() + OFF; } } return D; })()`;
-  clockOffset = Math.round(offsetMs);
-  writeFileSync(appJs, `/* rehearsal clock (npm run demo -- --rehearse) */\n(function (Date) {\n${js}\n}).call(window, ${clock});\n`);
+  const appJs = path.join(siteDir, "app.js"), off = Math.round(offsetMs) || 0, num = `/*off*/${off}/*off*/`;
+  let js = readFileSync(appJs, "utf8");
+  if (js.startsWith(CLOCK_MARK)) {
+    const at = js.lastIndexOf("\n}).call(window, (function () {"), tail = js.slice(at);
+    if (at < 0 || !CLOCK_OFF.test(tail)) fail(`${rel(appJs)} has the demo's clock, but not where it was put; start the demo again.`);
+    js = js.slice(0, at) + tail.replace(CLOCK_OFF, num);
+  } else {
+    if (!js.startsWith('"use strict";')) fail(`${rel(appJs)} no longer starts with "use strict", so the demo can't give it its own clock safely.`);
+    js = `${CLOCK_MARK}\n(function (Date) {\n${js}\n}).call(window, (function () {
+  const R = Date;
+  let OFF = ${num};
+  class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + OFF); } static now() { return R.now() + OFF; } }
+  if (window.top === window && typeof fetch === "function") setInterval(() => {
+    if (document.hidden) return;
+    fetch("/__health").then((r) => r.json()).then((h) => { if (Number.isFinite(h.clockOffset)) OFF = h.clockOffset; }).catch(() => {});
+  }, 20000);
+  return D;
+})());\n`;
+  }
+  clockOffset = off;
+  writeFileSync(appJs, js);
+}
+/* The Monday clock, on a build that is seeded for o.now: the app's clock starts there. realAtSeed: this Mac's time then. */
+export function startMonday(o, realAtSeed) {
+  shiftAppClock(PATHS.site, Date.parse(o.now) - realAtSeed);
+  mondayFor = seededFor = new Date(o.now).toISOString();
 }
 async function buildSite(o) {
   // demo/.site is generated: start clean so files from an earlier run (or the other --sdk) don't linger
@@ -480,13 +544,22 @@ async function buildSite(o) {
 function sdkVersion() { try { return JSON.parse(readFileSync(path.join(PATHS.firebase, "package.json"), "utf8")).version; } catch { return "(local)"; } }
 
 /* ------------------------------------------------------------------ 4. emulators */
-async function startEmulators() {
-  const args = ["emulators:start", "--only", "auth,firestore", "--project", PROJECT];
-  if (PATHS.emuConfig) { // a port set above 0: its own firebase.json (same rules, other ports)
-    mkdirSync(path.dirname(PATHS.emuConfig), { recursive: true });
-    writeFileSync(PATHS.emuConfig, JSON.stringify(emulatorConfig(PORTS.set), null, 2) + "\n");
-    args.push("--config", PATHS.emuConfig);
+/* Writes the emulators' own firebase.json for port set k (and, for the Monday clock, the demo's copy of the rules next to
+   it); returns its path. (test-show.mjs starts its emulators from the same files.) */
+export function writeEmulatorConfig(k, { monday = false, file = setPaths(k).emuConfig } = {}) {
+  const cfg = emulatorConfig(k);
+  mkdirSync(path.dirname(file), { recursive: true });
+  if (monday) {
+    cfg.firestore.rules = path.join(path.dirname(file), "firestore.demo.rules");
+    writeFileSync(cfg.firestore.rules, demoRules());
   }
+  writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
+  return file;
+}
+async function startEmulators(o = {}) {
+  const args = ["emulators:start", "--only", "auth,firestore", "--project", PROJECT];
+  // set 0 on the real clock or a rehearsal: the repo's own firebase.json
+  if (PATHS.emuConfig || o.monday) args.push("--config", writeEmulatorConfig(PORTS.set, { monday: o.monday }));
   const [cmd, cmdArgs] = existsSync(PATHS.firebaseCli) ? [process.execPath, [PATHS.firebaseCli, ...args]] : ["npx", ["firebase", ...args]];
   const fd = openSync(PATHS.emuLog, "w");
   // Run from demo/.logs: firebase-tools still finds firebase.json (and firestore.rules) in the repo root, but writes its
@@ -498,16 +571,16 @@ async function startEmulators() {
   child.on("error", () => {});
   child.on("exit", (code, sig) => {
     if (stopping || phase !== "running") return;
-    say(red(`\nThe emulators stopped unexpectedly (${sig || "exit " + code}). Last lines of demo/.logs/emulators.log:`));
+    say(red(`\nThe emulators stopped unexpectedly (${sig || "exit " + code}). Last lines of ${rel(PATHS.emuLog)}:`));
     tail(safeRead(PATHS.emuLog), 15).forEach((l) => info(dim(l)));
     shutdown(1);
   });
   say(`    Starting auth (${EMU_PORTS.auth}) and firestore (${EMU_PORTS.firestore}); log: ${rel(PATHS.emuLog)}`);
-  const t0 = Date.now(), LIMIT = 60000;
+  const t0 = Date.now(), LIMIT = Math.max(120, Number(process.env.DEMO_EMU_WAIT_S) || 0) * 1000; // a Mac short of memory may need longer
   let lastPrint = 0;
   for (;;) {
     if (!running(child)) {
-      fail(`The emulators exited while starting (${child.signalCode || "exit " + child.exitCode}). Last lines of demo/.logs/emulators.log:\n` +
+      fail(`The emulators exited while starting (${child.signalCode || "exit " + child.exitCode}). Last lines of ${rel(PATHS.emuLog)}:\n` +
         tail(safeRead(PATHS.emuLog), 15).map((l) => "    " + l).join("\n"));
     }
     const [fsUp, authUp] = await Promise.all([canConnect(EMU_PORTS.firestore), canConnect(EMU_PORTS.auth)]);
@@ -515,7 +588,7 @@ async function startEmulators() {
     if (fsUp && authUp) { if (TTY) process.stdout.write("\r\x1b[K"); break; }
     if (Date.now() - t0 > LIMIT) {
       if (TTY) process.stdout.write("\n");
-      fail(`The emulators didn't open their ports within ${LIMIT / 1000} s. Last lines of demo/.logs/emulators.log:\n` + tail(safeRead(PATHS.emuLog), 15).map((l) => "    " + l).join("\n"));
+      fail(`The emulators didn't open their ports within ${LIMIT / 1000} s. Last lines of ${rel(PATHS.emuLog)}:\n` + tail(safeRead(PATHS.emuLog), 15).map((l) => "    " + l).join("\n"));
     }
     const line = `    waiting ${secs}s   auth ${authUp ? "up" : "…"}   firestore ${fsUp ? "up" : "…"}`;
     if (TTY) process.stdout.write("\r\x1b[K" + line);
@@ -591,6 +664,17 @@ export function fillStartPage(template, data) {
   return parts.join(json); // split/join, not replace(): a "$" in the data must stay a "$"
 }
 
+/* Text for a phone on the Wi-Fi goes out gzipped (a class scans at the same moment, and the app is some 900 KB of text): the
+   body to send, with its header set in head. The last results are kept, so thirty phones cost one squeeze. */
+const squeezed = new Map();
+function packed(req, head, body) {
+  if (!/^(text\/(?!event-stream)|application\/(json|javascript|manifest)|image\/svg)/.test(head["Content-Type"] || "") || Buffer.byteLength(body) < 1024 || !/\bgzip\b/.test(String(req.headers["accept-encoding"] || ""))) return body;
+  const key = createHash("sha1").update(body).digest("base64");
+  let z = squeezed.get(key);
+  if (!z) { z = gzipSync(body); if (squeezed.size > 40) squeezed.delete(squeezed.keys().next().value); squeezed.set(key, z); }
+  head["Content-Encoding"] = "gzip"; head.Vary = "Accept-Encoding";
+  return z;
+}
 /* firestorePort (stage phones, 7b): this origin's app talks to the Firestore emulator through that port instead of the
    emulator's own, so every phone on the stage gets its own browser connection pool (see phoneFirestorePort). */
 /* control (Ollie's port only): async (req, res, pathname, url) => true when it answered (the reset and live-bot routes, see
@@ -602,12 +686,14 @@ export function localHost(host) {
 }
 /* hosts: more Host header values to answer (the --phone gateway's address:port). authPort: like firestorePort, for Auth.
    rewrite(text, pathname): the --phone gateway's change to every HTML and JavaScript answer except the Firebase SDK. */
-export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, firestorePort = null, authPort = null, control = null, startOverrides = null, hosts = [], rewrite = null } = {}) {
+export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, firestorePort = null, authPort = null, control = null, startOverrides = null, hosts = [], rewrite = null, gzip = false } = {}) {
   siteDir = path.resolve(siteDir);
   const extraHosts = new Set(hosts.map((h) => String(h).toLowerCase()));
   const send = (req, res, status, type, body) => {
     if (rewrite && /^text\/(html|javascript)/.test(type) && !String(req.url || "").startsWith("/firebasejs/")) body = rewrite(Buffer.isBuffer(body) ? body.toString("utf8") : String(body), String(req.url || "/").split("?")[0]);
-    res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Length": Buffer.byteLength(body) });
+    const head = { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+    if (gzip) body = packed(req, head, body);
+    res.writeHead(status, { ...head, "Content-Length": Buffer.byteLength(body) });
     res.end(req.method === "HEAD" ? undefined : body);
   };
   const handle = (req, res) => {
@@ -633,7 +719,7 @@ export function createDemoServer({ siteDir = PATHS.site, familyFile = PATHS.fami
       let p;
       try { p = decodeURIComponent(url.pathname); } catch { return send(req, res, 400, "text/plain; charset=utf-8", "Bad address\n"); }
       if (p.includes("\0")) return send(req, res, 400, "text/plain; charset=utf-8", "Bad address\n");
-      if (p === "/__health") return send(req, res, 200, MIME[".json"], JSON.stringify({ app: "receipts-demo", ok: true, clockOffset, ...(seededFor ? { seededFor } : {}), ...(rehearsalFor ? { rehearsalFor } : {}) }) + "\n");
+      if (p === "/__health") return send(req, res, 200, MIME[".json"], JSON.stringify({ app: "receipts-demo", ok: true, clockOffset, ...(seededFor ? { seededFor } : {}), ...(rehearsalFor ? { rehearsalFor } : {}), ...(mondayFor ? { mondayFor } : {}) }) + "\n");
       if ((firestorePort || authPort) && p === "/firebase-config.js") { // 7b/7d: this phone's own way to the emulators
         const cfg = siteFirebaseConfig(siteDir);
         cfg.emulator = { ...(cfg.emulator || {}), ...(firestorePort ? { firestore: firestorePort } : {}), ...(authPort ? { auth: authPort } : {}) };
@@ -702,7 +788,9 @@ export function createTcpProxy(targetPort, host = HOST, allow = null) {
     client.setNoDelay(true); up.setNoDelay(true);
     open.add(client); open.add(up);
     const done = () => { client.destroy(); up.destroy(); open.delete(client); open.delete(up); };
-    for (const x of [client, up]) { x.on("error", done); x.on("close", done); }
+    for (const x of [client, up]) x.on("error", done);
+    client.on("close", done);
+    up.on("close", () => { open.delete(up); client.end(); setTimeout(done, 5000).unref(); }); // what it sent last is still on its way to the client
     client.pipe(up); up.pipe(client);
   });
   s.closeAllConnections = () => { for (const x of open) x.destroy(); open.clear(); };
@@ -735,9 +823,10 @@ async function serveStage(o, { startOverrides = null } = {}) {
     getState: () => (stageGetState || stageStateStub)(),
     onBeat: onStageBeat, onDay1Reset: day1ResetFromStage,
     // the lobby, the live event feed, Play (7e)
-    getPhone: () => ({ audienceUrl: phone ? phone.audienceUrl : null, audience: phone && phone.gw ? phone.gw.audience.size : 0 }),
+    getPhone: () => ({ audienceUrl: phone ? phone.audienceUrl : null, audience: phone && phone.gw ? phone.gw.audience.size : 0, ...(phone && phone.gw ? { room: phone.gw.room() } : {}) }),
     getEvents: () => liveFeed.list(), getFresh: stageFresh, livePhoto: livePhotoFile, onReset: () => resetFromStage(o),
-  });
+    ...(process.env.DEMO_PHOTOS_BUILD ? { files: { photos: path.join(process.env.DEMO_PHOTOS_BUILD, "photos.json") } } : {}),
+  }); // (it makes the room of the interactive ad, s.room: there with or without phones; the gateway's phones play in it)
   await listenOn(s, PORTS.stage, "stage");
   stageServers.push(s);
   stageServer = s; stageListenAt = Date.now();
@@ -764,12 +853,15 @@ function closeStageServers() {
                 terminal may be on the projector: the default run prints how to get it instead). Up to 6 devices. Its
                 chooser offers everyone: Ollie (you), any family member, or someone new who joins with the invite link.
                 It keeps the token as the cookie receipts_demo_phone. Exactly what --phone always was.
-     AUDIENCE   http://<mac>:5080/?a=<audience>  the QR code on the stage's lobby ("Scan to follow along live"; the stage
-                gets it as GET /__stage/state phone.audienceUrl and /__stage/qr.svg). Up to 20 devices. Its chooser
-                ("Follow along live") lists the family EXCEPT the owner (Ollie), with no "someone new" option, and the
-                gateway refuses (403) everything that would let it become Ollie or join a party, because the show's vote
-                count and points depend on that: /__start?as=<owner> or without ?as=, any /__start?fresh=..., any page with
-                ?join=. Its sign-in helper only knows the people it may be. Its Auth traffic is checked request by request
+     AUDIENCE   http://<mac>:5080/?a=<audience>  the QR code on the stage's lobby ("Scan to play"; the stage
+                gets it as GET /__stage/state phone.audienceUrl and /__stage/qr.svg). Up to 30 devices. Nobody picks anything:
+                the gateway deals each phone one of the family (dealer() below), and the first thing on it is the film's
+                first question, with the app loading and signing in behind it (audiencePage(), signInScript()). "Change"
+                (/__phone) is the chooser, "Who are you?": the family EXCEPT the owner (Ollie), with no "someone new" option;
+                /__start?as=<member> only notes the choice and goes to the app. The gateway refuses (403) everything that
+                would let it become Ollie or join a party, because the show's vote count and points depend on that:
+                /__start?as=<owner> or without ?as=, any /__start?fresh=..., any page with ?join=. Its sign-in script only
+                knows the one person it is. Its Auth traffic is checked request by request
                 (sign-in only with the email of a family member other than the owner; no sign-up, custom tokens, other
                 sign-in methods, account changes or emulator admin routes), and so is its Firestore traffic (no emulator
                 admin routes, no "owner" token, no ID token of the owner or of anyone outside the family). Cookie
@@ -782,10 +874,53 @@ function closeStageServers() {
    The app is the same build. The gateway only tells it where the emulators are (on a phone, 127.0.0.1 is the phone
    itself): firebase-config.js names the gateway's ports, and in the app's CSP (index.html), app.js and the sign-in helper
    "127.0.0.1" becomes the Mac's address, on the way out. Nothing on disk changes. Over plain http on a Wi-Fi address the
-   phone's browser has no clipboard or share sheet, so Invite shows the code instead; the rest works, the camera too. */
+   phone's browser has no clipboard or share sheet, so Invite shows the code instead; the rest works, the camera too.
+   FOLLOW ALONG (the second screen): an audience phone follows the film the stage plays, in sync, and can still use the app.
+   The gateway puts <script src="/__follow.js"></script> first in the body of the app's page for AUDIENCE devices only
+   (index.html and the address-without-extension fallback; never the chooser or the presenter's pages), so the phone's layer is
+   drawn before the app exists, and answers these routes, read-only but for /__follow/play, only to a device it let in (anyone
+   else: the same "scan the code" refusal):
+     GET /__follow.js          scripts/demo/follow.js (read on every request, no-store; 404 until it exists)
+     GET /__follow/cues.json   from scripts/demo/ad-copy.json, read on every request: {version: 1, steps: [{id, index,
+                               titles (only kind card | logo | chapter), phone}] in the show's order (stage-player.js),
+                               each cue as it is in the file (times like "tap:Void" and "room:fake", texts like {by, is} and
+                               {tokens}: the phone resolves them), room: {questions: {id: {kind, title, sub, photo?, react?,
+                               done?, hold?, made?, short?, options: [{key, text, short?}]}}, last: {title, sub, button,
+                               others}} (the questions' words; never which answer is right),
+                               me: {key, name} of who this device follows as (dealt, or its own choice: the cookie
+                               receipts_demo_follow), or null}
+     GET /__follow/signin.js   (the app's page, audience only) signs the app in as that person: signInScript() below
+     GET /__follow/awake.mp4   20 s of a black 16x16 picture WITH a silent sound track (scripts/demo/awake.mp4, made by
+                               scripts/demo/awake.swift): a phone that plays it doesn't lock. Byte ranges, as iPhones ask
+     GET /__follow/stream      text/event-stream: "event: show", data {state, step, total, scene, beat, label, elapsedMs,
+                               stepAtMs, at, now, gen, room} on connect and on every change of state, step, label or gen (the
+                               stage's player report is checked every 150 ms), ": ping" every 15 s. at: server ms the report
+                               came; now: server ms it was sent (the phone's clock offset); stepAtMs: the show time of the
+                               first report of this step (null when idle or resetting); gen: the stage's boot + generation
+                               (changes on a reset and on a new run of the demo); room: {following: open streams, reactions,
+                               comments: audience writes the gateway let through since this run started}. At most 2 per
+                               device, 8 per address and 40 in all (then 503). Closed with the gateway; never keeps the process up.
+   The stage gets room too (GET /__stage/state phone.room).
+   THE ROOM (the interactive ad): the audience's phones also play. The score is scripts/demo/room.mjs, one room for the stage
+   page (stage.mjs /__stage/room) and the phones:
+     the stream above          also "event: room", data RoomView, and (audience phones) "event: me", data MeView of this
+                               device: both at once, then after every change, each at most 8 a second, the latest wins
+     POST /__follow/play       {do: "answer", id, key} | {do: "tap", n} | {do: "here", on: bool} -> {ok, me}; ok false = it came
+                               too early or too late (or no such option). here: the page went to the back (locked, another
+                               app: on false, a beacon will do) or came to the front; the phone that lights up as last place
+                               is one whose owner can see it. AUDIENCE devices only (403), from the app's own page (another
+                               Origin: 403), a JSON object (400) of at most 1 KB (413), about 12 a second per device (429);
+                               anything but POST 405
+     GET  /__follow/photo/fake the photo of Matthew's fake post (the question "Real or fake?"); 404 without a photo manifest
+   A DEVICE is a random cookie (receipts_demo_device, HttpOnly, given with the audience link and with any page), not an
+   address: phones can share one. At most 8 devices per address (the Mac itself, for rehearsals: 40), so nobody stuffs the
+   ballot with cookies. A phone is "here" while it has a stream open (and 5 s after: a reconnect is no exit). The reactions and
+   comments the gateway lets through to Firestore are the room's number, nobody's points.
+   A NEW WI-FI ADDRESS while the demo runs (a hotspot, a new DHCP lease), or the first one after a start without any: unless
+   --phone-ip named it, the gateway goes there within seconds (followWifi), with the same tokens; the lobby's QR code follows. */
 export const PHONE_COOKIE = "receipts_demo_phone"; //       the presenter's devices
 export const AUDIENCE_COOKIE = "receipts_demo_audience"; // the audience's
-export const GATEWAY_LIMITS = { presenter: 6, audience: 20 }; // a family room; every audience phone holds Firestore streams
+export const GATEWAY_LIMITS = { presenter: 6, audience: 30 }; // a class; every audience phone holds Firestore streams (FOLLOW_LIMITS.total: its live one, with room for reconnects)
 const ipOf = (sock) => String((sock && sock.remoteAddress) || "").replace(/^::ffff:/, "");
 const PHONE_APP_SWAPS = [['auth.useEmulator("http://127.0.0.1:"', (a) => `auth.useEmulator("http://${a}:"`], ['fs.useEmulator("127.0.0.1",', (a) => `fs.useEmulator("${a}",`]];
 /* The text the gateway changes in app.js must be there exactly once, or the phone would quietly talk to itself. */
@@ -802,8 +937,8 @@ export function phoneRewriter(address) {
 const escHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function phonePage(title, inner) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>${escHtml(title)}</title>
-<style>body{font:17px/1.45 -apple-system,system-ui,sans-serif;background:#0b0e13;color:#f4f6f9;margin:0;padding:28px 20px 40px}main{max-width:480px;margin:auto}h1{font-size:24px;margin:0 0 6px}p{color:#aab3c0;margin:0 0 18px}
-ul{list-style:none;padding:0;margin:0 0 22px}li{margin:0 0 8px}a{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:#171c25;color:#f4f6f9;text-decoration:none;font-weight:600}a span{font-weight:400;color:#8b95a3;font-size:14px}a.me{background:#2f6df6}a.me span{color:#dbe6ff}h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#8b95a3;margin:26px 0 10px}</style>
+<style>body{font:17px/1.45 -apple-system,system-ui,sans-serif;background:#000;color:#f6f8fa;margin:0;padding:calc(env(safe-area-inset-top) + 30px) 20px 40px;-webkit-text-size-adjust:100%}main{max-width:480px;margin:auto}h1{font:italic 800 44px/.98 'Archivo','Avenir Next Condensed','Roboto Condensed','Arial Narrow',system-ui,sans-serif;font-stretch:75%;letter-spacing:-.018em;margin:0 0 12px;text-wrap:balance}p{color:#aab2bd;margin:0 0 18px}
+ul{list-style:none;padding:0;margin:0 0 22px}li{margin:0 0 8px}a{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:#14181e;color:#f6f8fa;text-decoration:none;font-weight:600}a span{font-weight:400;color:#8b95a3;font-size:14px}a.me{background:#3ddc6a;color:#06080a}a.me span{color:#0b3a1a}h2{font-size:15px;font-weight:600;color:#8b95a3;margin:26px 0 10px}</style>
 <main>${inner}</main></html>`;
 }
 /* The presenter's first page: who to be. */
@@ -816,13 +951,39 @@ export function phoneChooser(fam) {
 <ul>${link(owner, "me")}</ul><h2>Or as someone in the family</h2><ul>${others.map((m) => link(m)).join("")}</ul>
 <h2>Or as someone new</h2><ul><li><a href="/__start?fresh=1&amp;next=${encodeURIComponent(join)}">Join with the invite link<span>adds a person; npm run demo:reset undoes it</span></a></li></ul>`);
 }
-/* The audience's first page: follow along as one of the family (never the owner, never someone new). */
+/* Who a scanned phone is: one of the family, dealt, so that nobody has to choose before they can play. The one the fewest phones
+   here are; among those, first the ones the film has no part for: Mom and Grandma have phones on the stage, Nick washed the car,
+   and Joe and Matthew are the ones the room judges. Never the owner. taken: the keys of the phones that are here. */
+export function dealer(fam) {
+  const last = (a) => (Array.isArray(a) && a.length ? a[a.length - 1] : null) || {}, week = (fam.thisWeek && fam.thisWeek.posts) || [];
+  const judged = new Set([(fam.currentVote || {}).target, ...week.filter((p) => p && p.fake).map((p) => p.member)]), seen = new Set(["mom", "grandma", last(fam.penaltyHistory).target]);
+  const part = (m) => (judged.has(m.key) ? 2 : seen.has(m.key) ? 1 : 0);
+  const order = fam.members.filter((m) => m.key !== fam.party.owner).map((m, i) => ({ key: m.key, i, part: part(m) })).sort((a, b) => a.part - b.part || a.i - b.i);
+  return (taken = []) => { const n = (k) => taken.filter((x) => x === k).length; return order.reduce((best, m) => (n(m.key) < n(best.key) ? m : best), order[0]).key; };
+}
+/* "Change": the audience picks who they play as (one of the family, never the owner, never someone new).
+   The film's look (follow.js), each one in their colour in the app; system fonts and no script, so it is there at once. */
 export function audienceChooser(fam) {
   const owner = memberByKey(fam, fam.party.owner) || fam.members[0];
   const others = fam.members.filter((m) => m.key !== owner.key);
-  const link = (m) => `<li><a href="/__start?as=${encodeURIComponent(m.key)}">${escHtml(m.name)}<span>follow as</span></a></li>`;
-  return phonePage(`Follow ${fam.party.name} live`, `<h1>Follow along live</h1><p>${escHtml(fam.party.name)}, live from the stage. Pick someone in the family to follow along as: the same posts, reactions and standings as on the screen, as they happen. ${escHtml(owner.name)} is the one on stage.</p>
-<ul>${others.map(link).join("")}</ul><p>You can come back here any time to pick someone else.</p>`);
+  const tile = (m, i) => `<li style="--c:${avatarColor(m)};--i:${i}"><a href="/__start?as=${encodeURIComponent(m.key)}"><i aria-hidden="true">${escHtml([...m.name][0] || "")}</i>${escHtml(m.name)}</a></li>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#000000"><title>Receipts: play along</title>
+<style>*{box-sizing:border-box}html{background:#000;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:calc(env(safe-area-inset-top) + 22px) 18px calc(env(safe-area-inset-bottom) + 20px);font:400 17px/1.35 'Archivo',-apple-system,BlinkMacSystemFont,Roboto,system-ui,sans-serif;color:#f6f8fa;-webkit-font-smoothing:antialiased;background:radial-gradient(130% 46% at 50% 108%,rgba(61,220,106,.26),rgba(61,220,106,0) 72%) #000 no-repeat}
+main{width:100%;max-width:440px;margin:0 auto}
+.mk{display:flex;align-items:center;gap:8px;font-weight:650;letter-spacing:-.01em}.mk svg{width:19px;height:24px}
+h1{margin:16px 0 10px;white-space:nowrap;font:italic 800 min(62px,16vw)/.95 'Archivo','Avenir Next Condensed','Roboto Condensed','Arial Narrow',system-ui,sans-serif;font-stretch:75%;letter-spacing:-.022em}
+p{margin:0;color:#aab2bd;text-wrap:balance}
+ul{list-style:none;margin:22px 0 18px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+li{animation:in .5s cubic-bezier(.16,.84,.24,1) both;animation-delay:calc(var(--i)*28ms)}@keyframes in{from{opacity:0;transform:translateY(18px)}}
+a{display:flex;flex-direction:column;align-items:center;gap:8px;padding:13px 4px 11px;border-radius:18px;background:#14181e;color:#f6f8fa;text-decoration:none;font-weight:600;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent;transition:background .12s,transform .12s}
+a i{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#06080a;font:italic 800 29px/1 'Archivo','Avenir Next Condensed','Roboto Condensed','Arial Narrow',system-ui,sans-serif;font-stretch:75%;padding-right:2px}
+a:active,a:focus-visible{background:var(--c);color:#06080a;transform:scale(.97);outline:0}a:active i,a:focus-visible i{background:#06080a;color:var(--c)}
+@media(max-height:660px){h1{font-size:min(52px,14vw);margin-top:12px}ul{margin:14px 0 12px}a{padding:9px 4px 8px;gap:5px}a i{width:40px;height:40px;font-size:24px}}
+@media(prefers-reduced-motion:reduce){li{animation:none}}</style>
+<main><div class="mk"><svg viewBox="4 2 16 20" aria-hidden="true"><path fill="#3ddc6a" d="M5 2.5h14v19l-2.4-1.7-2.4 1.7-2.2-1.7-2.2 1.7-2.4-1.7L5 21.5z"/><path fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" d="M8.5 8h7M8.5 11.5h7M8.5 15h4.5"/></svg>Receipts</div>
+<h1>Who are you?</h1><p>Choose a name. Your answers are counted under it.</p>
+<ul>${others.map(tile).join("")}</ul><p>${escHtml(owner.name)} isn't listed: that phone is on the big screen.</p></main></html>`;
 }
 /* Why an audience device may not open this page (a sentence), or null. */
 export function audiencePageRefusal(url, fam) {
@@ -985,14 +1146,15 @@ const REFUSED = "audience-refused"; // no rule matches it: the emulator's own ru
    SDK retries the refused one for ever, its reactions queue behind it). So a write the audience may not make goes on to the
    emulator aimed at audience-refused/<its path> instead: the emulator's rules refuse it (PERMISSION_DENIED), the SDK drops it
    (the app undoes it and says it couldn't save) and the stream goes on. Every data field is written again from the JSON
-   that was checked. Returns the new body, or null when it comes out the same as it went in. */
-export function audienceWriteRewrite(req, body, { uids, project = PROJECT }) {
+   that was checked. Returns the new body, or null when it comes out the same as it went in. onWrite(write, doc): told of
+   every write it lets through (the follow-along room counts the reactions and comments). */
+export function audienceWriteRewrite(req, body, { uids, project = PROJECT, onWrite = null }) {
   if (!isWriteChannel(req) || !body || !body.length) return null;
   const form = channelForm(body);
   if (!form) return null; // audienceFirestoreRefusal refuses it first
   const fix = (w) => {
     const t = writeTarget(w), m = t && DOC_NAME.exec(t.name);
-    if (m && audienceMayWrite(m[2], uids)) return w;
+    if (m && audienceMayWrite(m[2], uids)) { if (onWrite) { try { onWrite(w, m[2]); } catch {} } return w; }
     const name = (m ? m[1] : `projects/${project}/databases/(default)/documents/`) + REFUSED + "/" + (m ? m[2] : "write").replace(/\//g, "~").slice(0, 900);
     if (!t) return { update: { name, fields: {} } };
     if (t.op === "update") return { ...w, update: { ...w.update, name } };
@@ -1038,6 +1200,308 @@ export function audienceFirestoreRefusal(req, { uids, body = null }) {
   }
   if (form && channel[1] === "Write") for (const d of form.data) if (d.msg.writes !== undefined && !Array.isArray(d.msg.writes)) return never;
   return null;
+}
+/* ---- follow along (the audience's second screen; see FOLLOW ALONG above) */
+export const FOLLOW_COOKIE = "receipts_demo_follow"; // who this browser follows as (a family member's key; not a secret)
+export const FOLLOW_TAG = '<script src="/__follow.js"></script>';
+export const SIGNIN_TAG = '<script src="/__follow/signin.js"></script>';
+const DARK_TAG = "<style>@keyframes demo-dark{0%,99%{background:#06080b}}body{animation:demo-dark 1.5s}</style>"; // the film is dark: no white page before its first question
+export const FOLLOW_LIMITS = { perDevice: 2, perAddress: 8, total: 40 }; // open streams per device and per address (devices per address too), and in all
+export const DEVICE_COOKIE = "receipts_demo_device"; // which phone this is in the room's score (random; phones can share an address)
+export const PLAY_LIMITS = { body: 1024, perSecond: 12, burst: 24 }; // POST /__follow/play: bytes; requests per device (an address with several: four times as many)
+export const PLAY_GAP_MS = 125; // "room" and "me" events: at most 8 a second each
+const DEVICE_GONE_MS = 5000; //    a phone without a stream for this long has left the room
+const DEVICE_FORGET_MS = 10 * 60000; // and after this long its place at its address is free again
+export const FOLLOW_PING_MS = 15000; // a ": ping" comment on every stream (keeps Wi-Fi routers and phones from idling it out)
+const FOLLOW_TITLE_KINDS = ["card", "logo", "chapter"]; // the film's titles a phone shows (a lower third is the stage's)
+/* The app's page for the audience: the phone's layer first (it has the film's question on screen while the app is still on its
+   way), then who this is (signInScript()), then the app. The fonts' stylesheet comes from the internet and would hold the first
+   picture up: the sign-in script asks for it afterwards. */
+export function audiencePage(html) {
+  let text = String(html);
+  if (text.includes(FOLLOW_TAG) || !/<body[^>]*>/i.test(text)) return text;
+  text = text.replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>\n?/, "");
+  return text.replace(/<body[^>]*>/i, (b) => `${DARK_TAG}\n${b}\n${FOLLOW_TAG}\n${SIGNIN_TAG}`);
+}
+/* The audience's rewrite: the phone rewrite (base), then the two scripts on the app's own page: index.html and the
+   address-without-extension fallback, judged on the path as the phone server reads it (decoded once). Not the sign-in
+   helper (/__start), not another page (404.html, privacy.html, ...), never JavaScript. */
+export function followRewriter(base) {
+  return (text, p) => {
+    const out = base ? base(text, p) : text;
+    const d = emulatorPath(p);
+    if (d === null || /^\/__start\/?$/.test(d)) return out;
+    return d === "/index.html" || !path.extname(d) ? audiencePage(out) : out;
+  };
+}
+/* GET /__follow/signin.js: what the sign-in helper (start.html) does, without a page of its own. It runs before the app: this
+   browser's demo state for the party is reset when it is a new person here, the same keys as in start.html; once the app has
+   started Firebase, it signs in as that person (or out of the last one first), and the app opens the party by itself. who:
+   {uid, email, password, code, actseenAt}. Runs in the phone's browser, so plain old JavaScript. */
+export function signInScript(who, fonts) {
+  const run = function (me, css) {
+    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
+    if (get("demo:as") !== me.uid) { // someone else, or nobody, was here
+      try {
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var k = localStorage.key(i) || "";
+          if (k === "rcpt:storyseen:" + me.code || k === "rcpt:seen:" + me.code || k.indexOf("rcpt:nudge:" + me.code + ":") === 0 || k.indexOf("rcpt:draft:") === 0 ||
+              k === "rcpt:invite" || k === "rcpt:invite-from" || k === "rcpt:parties:" + me.uid || k === "rcpt:parties") localStorage.removeItem(k);
+        }
+      } catch (e) {}
+      set("rcpt:welcomed:" + me.code, "1"); set("rcpt:lastParty:" + me.uid, me.code); set("rcpt:lastParty", me.code); set("rcpt:actseen:" + me.code, String(me.actseenAt));
+      set("demo:as", me.uid);
+    }
+    var tries = 0, left = 1200;
+    function signIn(auth) {
+      auth.signInWithEmailAndPassword(me.email, me.password).catch(function (e) { // a reset is wiping the accounts, the Wi-Fi blinked
+        if (++tries < 12) setTimeout(function () { signIn(auth); }, 500 * tries); else if (window.console) console.warn("sign-in: " + (e && e.message));
+      });
+    }
+    var look = setInterval(function () {
+      var fb = window.firebase;
+      if (!fb || !fb.apps || !fb.apps.length) { if (--left < 0) clearInterval(look); return; }
+      clearInterval(look);
+      var auth = fb.auth(), stop = auth.onAuthStateChanged(function (u) {
+        stop();
+        if (u && u.uid === me.uid) return;
+        if (u) auth.signOut().then(function () { signIn(auth); }, function () { signIn(auth); }); else signIn(auth);
+      });
+    }, 25);
+    if (css) document.addEventListener("DOMContentLoaded", function () { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = css; document.head.appendChild(l); });
+  };
+  return `"use strict";\n(${run})(${JSON.stringify(who).replace(/</g, "\\u003c")}, ${JSON.stringify(fonts || "")});\n`;
+}
+/* the app's own fonts stylesheet (index.html), for after the first picture */
+const fontsOf = (html) => (/<link rel="stylesheet" href="(https:\/\/fonts\.googleapis\.com[^"]*)"/.exec(String(html)) || [, ""])[1].replace(/&amp;/g, "&");
+/* The ids of the show's steps in the player's order (scripts/demo/stage-player.js buildShow: `{ id: "title", at: 0, ...`). */
+export function showStepIds(playerSrc) {
+  return [...String(playerSrc || "").matchAll(/\{\s*id:\s*"([A-Za-z0-9_-]+)",\s*at:\s*\d/g)].map((m) => m[1]);
+}
+/* GET /__follow/cues.json without "me": the film's public cues (ad-copy.json), one entry per step of the show, in the
+   order the player plays them (index = the step the stage reports); a step the film says nothing about has empty lists.
+   Only the titles a phone shows (card, logo, chapter) and the phone cues, as they are in the file (a time can be a number,
+   "cue", "tap:..." or "room:...", a text can be {by, is} with {tokens}: the phone resolves them), and the questions' words
+   (without the right answer); nothing else of it. */
+export function followCues({ copyFile = PATHS.adCopy, playerFile = PATHS.player, familyFile = PATHS.family } = {}) {
+  const copy = JSON.parse(readFileSync(copyFile, "utf8"));
+  const steps = copy && copy.steps && typeof copy.steps === "object" && !Array.isArray(copy.steps) ? copy.steps : {};
+  let order = showStepIds(safeRead(playerFile));
+  if (!order.length) order = Object.keys(steps); // the player's source changed shape: the film's own order (also the show's)
+  const own = (id) => (Object.prototype.hasOwnProperty.call(steps, id) && steps[id] && typeof steps[id] === "object" ? steps[id] : {});
+  return {
+    version: 1,
+    steps: order.map((id, index) => {
+      const s = own(id);
+      return {
+        id, index,
+        titles: (Array.isArray(s.titles) ? s.titles : []).filter((t) => t && typeof t === "object" && FOLLOW_TITLE_KINDS.includes(t.kind)),
+        phone: Array.isArray(s.phone) ? s.phone : [],
+      };
+    }),
+    room: { questions: followQuestions(copy, familyFile), last: Object.fromEntries(["title", "sub", "button", "others"].map((k) => [k, String((copy.room && copy.room.last && copy.room.last[k]) || "")])) },
+  };
+}
+/* the questions as a phone may know them beforehand: the words and the options (the ballot's from family.json) */
+function followQuestions(copy, familyFile) {
+  let fam = null;
+  try { fam = JSON.parse(readFileSync(familyFile, "utf8")); } catch {}
+  const { questions, penaltyOptions } = roomSetup(copy, fam), out = {};
+  for (const [id, q] of Object.entries(questions)) {
+    if (!q || typeof q !== "object") continue;
+    const options = q.from === "currentVote" ? penaltyOptions : Array.isArray(q.options) ? q.options : [];
+    out[id] = {
+      kind: q.kind === "taps" ? "taps" : "pick", title: String(q.title || ""), sub: String(q.sub || ""), ...(q.photo ? { photo: String(q.photo) } : {}), ...(q.react === true ? { react: true } : {}),
+      ...Object.fromEntries(["done", "hold", "made", "short"].filter((k) => typeof q[k] === "string" && q[k]).map((k) => [k, q[k]])),
+      options: options.map((o) => ({ key: String(o.key), text: String(o.text), ...(o.short ? { short: String(o.short) } : {}) })),
+    };
+  }
+  return out;
+}
+/* What an audience write the gateway let through adds to the room: "reaction" (a reaction set: an update that carries a
+   value; taking one back carries none), "comment" (a comment appended: arrayUnion), or null. */
+const hasValue = (v) => !!v && typeof v === "object" && !Array.isArray(v) && (v.mapValue ? Object.values((v.mapValue && v.mapValue.fields) || {}).some(hasValue) : Object.keys(v).length > 0);
+export function audienceWriteKind(w, doc) {
+  const t = writeTarget(w), d = String(doc || "");
+  if (!t) return null;
+  if (/^parties\/[^/]+\/reactions\/[^/]+$/.test(d)) {
+    const f = t.op === "update" && w.update.fields;
+    return f && typeof f === "object" && Object.values(f).some(hasValue) ? "reaction" : null;
+  }
+  if (/^parties\/[^/]+\/comments\/[^/]+$/.test(d)) {
+    const tr = t.op === "update" ? w.updateTransforms : t.op === "transform" ? w.transform.fieldTransforms : null;
+    return Array.isArray(tr) && tr.some((x) => x && typeof x === "object" && x.appendMissingElements) ? "comment" : null;
+  }
+  return null;
+}
+/* The same person's same emoji on the same post is one reaction, however often it is tapped on and off (the app's value is
+   only its time); a comment is its own words and id. */
+function audienceWriteKey(kind, w, doc) {
+  if (kind === "reaction") {
+    const what = Object.entries(w.update.fields).filter(([, v]) => hasValue(v)).map(([uid, v]) => [uid, v.mapValue ? Object.keys(v.mapValue.fields || {}).sort() : []]);
+    return `${kind}|${doc}|${JSON.stringify(what)}`;
+  }
+  return `${kind}|${doc}|${JSON.stringify(w.updateTransforms || (w.transform && w.transform.fieldTransforms))}`;
+}
+/* The follow-along hub of one gateway: the show as the phones see it, the open streams, the room's counts.
+   getShow() (may be async): {player, generation, boot} (the stage server's stageState()), or null (no stage). It is asked
+   every pollMs while a stream is open (every idlePollMs otherwise, so a new run still resets the counts). A run starts with
+   a new gen (boot + generation), the player going into "resetting" (Play; not a resume) or "playing" after idle/done.
+   play: the interactive ad's room (room.mjs), or null. The devices: dev = {id (the cookie), ip, key, name}; mayHold(ip)
+   -> how many devices and streams an address may have. */
+export function createFollowHub({ getShow = null, limits = FOLLOW_LIMITS, pollMs = 150, idlePollMs = 1000, pingMs = FOLLOW_PING_MS, play = null, playGapMs = PLAY_GAP_MS, goneMs = DEVICE_GONE_MS, mayHold = () => limits.perAddress || limits.total } = {}) {
+  const streams = new Set(), perDevice = new Map(), perAddress = new Map();
+  const devices = new Map(); // device id -> {id, ip, key, name, open: its streams, left: the timer that says it's gone, at}
+  const live = { key: null, gen: null, state: "idle", report: null, step: null, stepAtMs: null, polledAt: 0 };
+  const counts = { reactions: 0, comments: 0, seen: new Set() };
+  let timer = null, pinger = null, polling = null, stopped = false;
+  const int = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.round(Number(v))));
+  const text = (v, n) => (v === null || v === undefined || v === "" ? null : String(v).slice(0, n));
+  const room = () => ({ following: streams.size, reactions: counts.reactions, comments: counts.comments });
+  const newRun = () => { counts.reactions = 0; counts.comments = 0; counts.seen.clear(); };
+  const message = () => {
+    const r = live.report;
+    return {
+      state: live.state, step: r ? r.step : null, total: r ? r.total : null, scene: r ? r.scene : null, beat: r ? r.beat : null,
+      label: r ? r.label : null, elapsedMs: r ? r.elapsedMs : null, stepAtMs: live.stepAtMs, at: r ? r.at : null,
+      now: Date.now(), gen: live.gen || 0, room: room(),
+    };
+  };
+  const frame = (m) => `event: show\ndata: ${JSON.stringify(m)}\n\n`;
+  const less = (map, k) => { const n = (map.get(k) || 1) - 1; if (n > 0) map.set(k, n); else map.delete(k); };
+  const drop = (st) => {
+    if (!streams.delete(st)) return;
+    less(perDevice, st.who); less(perAddress, st.ip);
+    const d = st.dev && devices.get(st.dev);
+    if (!d || --d.open > 0) return;
+    if (stopped) { if (play) play.gone(d.id); return; }
+    if (play) play.up(d.id, false); // nothing reaches it right now
+    clearTimeout(d.left);
+    d.left = setTimeout(() => { if (!d.open && play) play.gone(d.id); }, goneMs); // a phone that comes right back never left
+    d.left.unref();
+  };
+  /* ---- the room (the interactive ad): the devices, what they send, what they see */
+  /* this device, known from now on; null when its address has too many already (one that has been away for long makes room) */
+  function device(dev) {
+    let d = devices.get(dev.id);
+    if (!d) {
+      const there = [...devices.values()].filter((x) => x.ip === dev.ip);
+      if (there.length >= mayHold(dev.ip)) {
+        const old = there.filter((x) => !x.open && Date.now() - x.at > DEVICE_FORGET_MS).sort((a, b) => a.at - b.at)[0];
+        if (!old) return null;
+        devices.delete(old.id);
+      }
+      devices.set(dev.id, (d = { id: dev.id, ip: dev.ip, open: 0, left: null, at: 0 }));
+    }
+    Object.assign(d, { ip: dev.ip, key: dev.key || null, name: dev.name || null, at: Date.now() });
+    return d;
+  }
+  /* POST /__follow/play: -> {ok, me}, or null (too many devices at this address) */
+  function playDo(dev, b) {
+    const d = device(dev);
+    if (!d || !play) return null;
+    if (b.do === "here") { play.up(d.id, b.on && d.open > 0); return { ok: true, me: play.me(d.id) }; } // the page came to the front, or left it
+    play.seen(d.id, { key: d.key, name: d.name });
+    if (!d.open) { clearTimeout(d.left); d.left = setTimeout(() => { if (!d.open) play.gone(d.id); }, goneMs); d.left.unref(); } // between two streams
+    const r = b.do === "tap" ? play.tap(d.id, b.n) : play.answer(d.id, b.id, b.key);
+    return { ok: r.ok, me: play.me(d.id) };
+  }
+  const roomFrame = () => `event: room\ndata: ${JSON.stringify(play.view())}\n\n`;
+  /* this device's own score, when it changed */
+  const meFrame = (st) => {
+    if (!st.dev) return "";
+    const j = JSON.stringify(play.me(st.dev));
+    if (j === st.me) return "";
+    st.me = j;
+    return `event: me\ndata: ${j}\n\n`;
+  };
+  const tellRoom = paced(() => { if (!streams.size || !play) return; const f = roomFrame(); for (const st of [...streams]) if (st.ready) write(st, f + meFrame(st)); }, playGapMs);
+  const offPlay = play ? play.on(tellRoom) : null;
+  const write = (st, chunk) => {
+    const res = st.res;
+    if (res.destroyed || res.writableEnded) return drop(st);
+    if (res.writableLength > 256 * 1024) { drop(st); res.destroy(); return; } // a phone that stopped reading
+    try { res.write(chunk); } catch { drop(st); res.destroy(); }
+  };
+  const broadcast = () => { if (!streams.size) return; const f = frame(message()); for (const st of [...streams]) if (st.ready) write(st, f); };
+  /* one look at the stage's show: a change of state, step, label or gen goes to every stream at once */
+  function observe(s) {
+    const p = s && s.player && typeof s.player === "object" ? s.player : null;
+    const gen = s && typeof s === "object" ? (Number(s.boot) || 0) + (Number(s.generation) || 0) : 0;
+    const state = p && PLAYER_STATES.includes(p.state) ? p.state : "idle";
+    const prev = live.state, genChanged = live.gen !== null && gen !== live.gen;
+    const report = p ? { step: int(p.step), total: int(p.total), scene: text(p.scene, 40), beat: text(p.beat, 40), label: text(p.label, 200), elapsedMs: int(p.elapsedMs), at: int(p.at) } : null;
+    // the player says step null while it gets ready (resetting) and when no run exists (total null), but the stage stores
+    // a null as 0 (stage.mjs playerReport): no step then, not the title
+    if (report && (state === "resetting" || report.total === 0)) report.step = null;
+    if (live.gen === null || genChanged || (state === "resetting" && prev !== "resetting" && prev !== "paused") || (state === "playing" && (prev === "idle" || prev === "done"))) newRun();
+    if (state === "idle" || state === "resetting" || genChanged) { live.step = null; live.stepAtMs = null; }
+    if (state !== "idle" && state !== "resetting" && report && report.step !== null && report.step !== live.step) { live.step = report.step; live.stepAtMs = report.elapsedMs; }
+    live.gen = gen; live.state = state; live.report = report;
+    const key = JSON.stringify([state, report && report.step, report && report.label, gen]);
+    if (key !== live.key) { live.key = key; broadcast(); }
+  }
+  function poll() {
+    if (polling || stopped) return polling || Promise.resolve();
+    live.polledAt = Date.now();
+    polling = (async () => {
+      let s;
+      try { s = typeof getShow === "function" ? await getShow() : null; } catch { return; } // the stage didn't answer: as it was
+      if (!stopped) observe(s || null);
+    })().finally(() => { polling = null; });
+    return polling;
+  }
+  function start() {
+    if (timer || stopped) return;
+    timer = setInterval(() => { if (streams.size || Date.now() - live.polledAt >= idlePollMs) poll(); }, pollMs);
+    pinger = setInterval(() => { for (const st of [...streams]) if (st.ready) write(st, ": ping\n\n"); }, pingMs);
+    timer.unref(); pinger.unref(); // never what keeps the demo's process up
+    poll();
+  }
+  /* GET /__follow/stream: false when it is full (the caller answers 503). The first message is the show as it is now: one
+     fresh look at the stage first (at most 300 ms), so a phone that joins mid-step starts from the right place. */
+  function stream(req, res, ip, dev = null) {
+    const who = dev ? dev.id : ip, n = perDevice.get(who) || 0, m = perAddress.get(ip) || 0;
+    if (stopped || n >= limits.perDevice || m >= mayHold(ip) || streams.size >= limits.total) return false;
+    const d = dev ? device(dev) : null;
+    if (dev && !d) return false;
+    const st = { res, ip, who, dev: d ? d.id : null, me: null, ready: false };
+    streams.add(st); perDevice.set(who, n + 1); perAddress.set(ip, m + 1);
+    if (d) { d.open++; clearTimeout(d.left); if (play) play.seen(d.id, { key: d.key, name: d.name }); }
+    res.on("close", () => drop(st));
+    res.on("error", () => drop(st));
+    try { req.socket.setNoDelay(true); req.socket.setKeepAlive(true, 20000); } catch {}
+    res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Accel-Buffering": "no" });
+    res.flushHeaders();
+    const first = () => { if (st.ready || !streams.has(st)) return; st.ready = true; write(st, "retry: 3000\n" + frame(message()) + (play ? roomFrame() + meFrame(st) : "")); };
+    const t = setTimeout(first, 300);
+    t.unref();
+    poll().then(() => { clearTimeout(t); first(); });
+    return true;
+  }
+  function stop() {
+    stopped = true;
+    clearInterval(timer); clearInterval(pinger); timer = pinger = null;
+    if (offPlay) offPlay();
+    tellRoom.stop();
+    for (const st of [...streams]) { drop(st); st.res.destroy(); }
+    for (const d of devices.values()) { clearTimeout(d.left); if (play) play.gone(d.id); }
+    devices.clear();
+  }
+  /* an audience write the gateway let through (audienceWriteRewrite onWrite); the same write sent again counts once */
+  function countWrite(w, doc) {
+    const kind = audienceWriteKind(w, doc);
+    if (!kind) return null;
+    const key = audienceWriteKey(kind, w, doc);
+    if (counts.seen.has(key)) return null;
+    if (counts.seen.size >= 20000) counts.seen.clear();
+    counts.seen.add(key);
+    counts[kind === "reaction" ? "reactions" : "comments"]++;
+    if (play) play.count(kind);
+    return kind;
+  }
+  const open = (id) => { const d = devices.get(id); return !!d && d.open > 0; }; // is this device's stream open
+  return { start, stop, stream, open, poll, observe, countWrite, room, message, play: playDo, get streams() { return streams.size; } };
 }
 /* One gateway port to an emulator. A presenter's connection is a plain TCP pass-through (bytes in, bytes out, as --phone
    always was); an audience device's goes through a small HTTP proxy that asks refusal(req, body) about every request
@@ -1102,8 +1566,14 @@ export function createGatewayProxy(targetPort, { roleOf, refusal = null, rewrite
 }
 /* startPhoneGateway: the three listeners. address: what the phones dial (the Mac's Wi-Fi address); bind: where to listen
    (default the same; the tests use 127.0.0.1). ports {app, firestore, auth}; targets {firestore, auth}: the emulators.
-   token: the presenter's; audienceToken: the audience's (none = no audience link). */
-export async function startPhoneGateway({ address, bind = address, ports, targets, token, audienceToken = null, fam = null, siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, startOverrides = null, maxDevices = GATEWAY_LIMITS.presenter, maxAudience = GATEWAY_LIMITS.audience, onLetIn = () => {} }) {
+   token: the presenter's; audienceToken: the audience's (none = no audience link). Follow along: getShow() (the stage
+   server's stageState(), see createFollowHub), followFile, cuesFile, playerFile (the files of the /__follow routes),
+   followLimits {perDevice, perAddress, total}, followPollMs, followPingMs. The interactive ad: room (the stage server's, see
+   room.mjs; none = the phones only follow), photos (stage.mjs createPhotoBook), goneMs, trustMac (false: the limits per address
+   count for the Mac's own windows too). */
+export async function startPhoneGateway({ address, bind = address, ports, targets, token, audienceToken = null, fam = null, siteDir = PATHS.site, familyFile = PATHS.family, startFile = PATHS.start, firebaseDir = PATHS.firebase, startOverrides = null, maxDevices = GATEWAY_LIMITS.presenter, maxAudience = GATEWAY_LIMITS.audience, onLetIn = () => {},
+  getShow = null, followFile = PATHS.follow, cuesFile = PATHS.adCopy, playerFile = PATHS.player, followLimits = FOLLOW_LIMITS, followPollMs = 150, followPingMs = FOLLOW_PING_MS,
+  room = null, photos = null, goneMs = DEVICE_GONE_MS, trustMac = true, awakeFile = PATHS.awake }) {
   if (!token || token.length < 16) throw new Error("the phone gateway needs a token");
   if (audienceToken !== null && (audienceToken.length < 16 || audienceToken === token)) throw new Error("the audience needs a token of its own");
   fam = fam || readFamily(familyFile);
@@ -1130,19 +1600,140 @@ export async function startPhoneGateway({ address, bind = address, ports, target
   const cfg = siteFirebaseConfig(siteDir);
   const firebase = { ...cfg, emulator: { ...(cfg.emulator || {}), firestore: ports.firestore, auth: ports.auth } };
   const hostHeader = `${address}:${ports.app}`.toLowerCase();
-  const serverOpts = { siteDir, familyFile, startFile, firebaseDir, firestorePort: ports.firestore, authPort: ports.auth, hosts: [hostHeader], rewrite: phoneRewriter(address) };
+  const serverOpts = { siteDir, familyFile, startFile, firebaseDir, firestorePort: ports.firestore, authPort: ports.auth, hosts: [hostHeader], rewrite: phoneRewriter(address), gzip: true };
   const inner = createDemoServer({ ...serverOpts, startOverrides: { ...(startOverrides || {}), firebase } });
-  // the audience's sign-in helper only knows the people an audience phone may be (not the owner: not even the email)
   const ownerKey = fam.party.owner;
   const crowd = fam.members.filter((m) => m.key !== ownerKey);
-  const innerAudience = createDemoServer({ ...serverOpts, startOverrides: { ...(startOverrides || {}), firebase, defaultMember: "", members: crowd.map((m) => ({ key: m.key, uid: m.uid, email: emailOf(fam, m), name: m.name })) } });
+  // the audience's app page carries the follow-along and sign-in scripts (the presenter's pages stay exactly as they were)
+  const innerAudience = createDemoServer({ ...serverOpts, rewrite: followRewriter(serverOpts.rewrite) });
   const handle = inner.listeners("request")[0], handleAudience = innerAudience.listeners("request")[0];
   const crowdEmails = new Set(crowd.map((m) => emailOf(fam, m).toLowerCase())), crowdUids = new Set(crowd.map((m) => m.uid));
   const reply = (res, status, body, headers = {}) => {
-    res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Length": Buffer.byteLength(body), ...headers });
+    const head = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", ...headers };
+    body = packed(res.req, head, body);
+    res.writeHead(status, { "Content-Length": Buffer.byteLength(body), ...head });
     res.end(body);
   };
   const scan = (h) => phonePage("Receipts demo", `<h1>${h}</h1><p>Scan the QR code on the stage screen (or the one in the terminal on the Mac) with this phone's camera. The phone has to be on the same Wi-Fi as the Mac.</p>`);
+  /* follow along: who each device follows as (a cookie of its own: dealt, or picked with "Change"), the hub, the routes */
+  const onMac = (ip) => ip === address || /^127\.|^::1$/.test(ip);
+  const mayHold = (ip) => (trustMac && onMac(ip) ? followLimits.total : followLimits.perAddress || followLimits.total);
+  const hub = createFollowHub({ getShow, limits: followLimits, pollMs: followPollMs, pingMs: followPingMs, play: room, goneMs, mayHold });
+  photos = photos || createPhotoBook({ familyFile });
+  const deal = dealer(fam), dealt = new Map(); // audience device id -> {key, at}
+  const plain = { "Content-Type": "text/plain; charset=utf-8" }, jsonType = { "Content-Type": "application/json; charset=utf-8" };
+  const mayFollowAs = (key, role) => { const m = key ? memberByKey(fam, String(key).trim().toLowerCase()) : null; return m && (role === "presenter" || m.key !== ownerKey) ? m : null; };
+  const meOf = (req, res, role) => { const m = mayFollowAs(cookieOf(req, FOLLOW_COOKIE), role) || mayFollowAs((dealt.get(res.device || deviceId(req)) || {}).key, role); return m ? { key: m.key, name: m.name } : null; };
+  /* the device's own cookie: read, or made (never over another Set-Cookie of the same answer) */
+  const addCookie = (res, c) => { const was = res.getHeader("Set-Cookie"); res.setHeader("Set-Cookie", [...(was === undefined ? [] : [].concat(was)), c]); };
+  const lasting = (name, v) => `${name}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`; // Lax: a link opened from another app brings them too, so a second scan is the same phone
+  const deviceId = (req) => { const v = cookieOf(req, DEVICE_COOKIE); return v && /^[A-Za-z0-9_-]{22}$/.test(v) ? v : null; };
+  const newDeviceId = () => randomBytes(16).toString("base64url");
+  const ensureDevice = (req, res) => { // res.device: the id this answer is giving it
+    const id = deviceId(req) || res.device || newDeviceId();
+    if (!deviceId(req) && !res.device) { res.device = id; addCookie(res, lasting(DEVICE_COOKIE, id)); }
+    return id;
+  };
+  /* who an audience device is: what its cookie says, else the one dealt to it, now if it has to be */
+  function seat(req, res) {
+    const id = ensureDevice(req, res), t = Date.now();
+    let me = meOf(req, res, "audience");
+    if (!me) {
+      const key = deal([...dealt].filter(([d, x]) => d !== id && (hub.open(d) || t - x.at < DEVICE_FORGET_MS)).map(([, x]) => x.key)), m = memberByKey(fam, key);
+      me = { key, name: m.name };
+      addCookie(res, lasting(FOLLOW_COOKIE, encodeURIComponent(key)));
+    }
+    if (dealt.size > 400) for (const [d, x] of dealt) if (!hub.open(d) && t - x.at > DEVICE_FORGET_MS) dealt.delete(d);
+    dealt.set(id, { key: me.key, at: t });
+    return { id, key: me.key, name: me.name };
+  }
+  const deviceOf = (req, res, ip) => ({ ...seat(req, res), ip });
+  /* how often a device (and an address: four times that) may POST: a bucket that fills with PLAY_LIMITS.perSecond */
+  const buckets = new Map();
+  const mayPost = (who, k = 1) => {
+    const t = performance.now();
+    if (buckets.size > 500) for (const [id, b] of buckets) if (t - b.t > 60000) buckets.delete(id);
+    const b = buckets.get(who) || { n: PLAY_LIMITS.burst * k, t };
+    b.n = Math.min(PLAY_LIMITS.burst * k, b.n + ((t - b.t) / 1000) * PLAY_LIMITS.perSecond * k); b.t = t;
+    buckets.set(who, b);
+    if (b.n < 1) return false;
+    b.n--; return true;
+  };
+  const noteStart = (req, res, url, role) => { // /__start: remember who this device is
+    if (req.method !== "GET" && req.method !== "HEAD") return;
+    const m = mayFollowAs(url.searchParams.get("as"), role);
+    if (m && !url.searchParams.has("fresh")) {
+      addCookie(res, lasting(FOLLOW_COOKIE, encodeURIComponent(m.key)));
+      if (role === "audience") dealt.set(ensureDevice(req, res), { key: m.key, at: Date.now() });
+    } else if (url.searchParams.has("fresh")) addCookie(res, `${FOLLOW_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`); // someone new (the presenter's): no one in the family
+  };
+  /* POST /__follow/play (see THE ROOM above) */
+  const playRoute = (req, res, ip, role) => {
+    const say = (status, obj, headers = {}) => { req.resume(); reply(res, status, JSON.stringify(obj) + "\n", { ...jsonType, ...headers }); };
+    const no = (status, error, headers) => say(status, { ok: false, error }, headers);
+    if (req.method !== "POST") return no(405, "POST only.", { Allow: "POST" });
+    if (role !== "audience") return no(403, "Only the audience's phones play.");
+    const site = req.headers["sec-fetch-site"], origin = req.headers.origin;
+    if ((site && site !== "same-origin") || (origin && String(origin).toLowerCase() !== `http://${hostHeader}`)) return no(403, "Only the app's own page can do this.");
+    if (!room) return no(404, "There is no room to play in.");
+    const id = deviceId(req);
+    if (!mayPost("ip " + ip, 4) || (id && !mayPost(id))) return no(429, "Too fast.", { "Retry-After": "1" });
+    const big = () => no(413, "Too big.", { Connection: "close" });
+    if (Number(req.headers["content-length"]) > PLAY_LIMITS.body) return big();
+    const parts = []; let n = 0, over = false;
+    req.on("data", (c) => { if (over) return; n += c.length; if (n > PLAY_LIMITS.body) { over = true; parts.length = 0; return big(); } parts.push(c); });
+    req.on("end", () => {
+      if (over) return;
+      let b = null;
+      try { b = JSON.parse(Buffer.concat(parts).toString("utf8")); } catch {}
+      const isTap = b && b.do === "tap" && Number.isInteger(b.n) && b.n > 0, isAnswer = b && b.do === "answer" && typeof b.id === "string" && typeof b.key === "string";
+      if (!isTap && !isAnswer && !(b && b.do === "here" && typeof b.on === "boolean")) return no(400, "Send {do: \"answer\", id, key}, {do: \"tap\", n} or {do: \"here\", on}.");
+      const r = hub.play(deviceOf(req, res, ip), b);
+      return r ? say(200, r) : no(429, "Too many phones at this address.", { "Retry-After": "30" });
+    });
+    req.on("error", () => res.destroy());
+  };
+  /* a small clip, with the byte ranges Safari insists on (it asks for bytes 0-1 first) */
+  const sendClip = (req, res, file) => {
+    let clip;
+    try { clip = readFileSync(file); } catch { return reply(res, 404, "Not found\n", plain); }
+    const head = { "Content-Type": "video/mp4", "Accept-Ranges": "bytes" }, m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || "").trim()), n = clip.length;
+    if (!m || (!m[1] && !m[2])) return reply(res, 200, clip, head);
+    const from = m[1] ? Number(m[1]) : Math.max(0, n - Number(m[2])), to = m[1] && m[2] ? Math.min(n - 1, Number(m[2])) : n - 1;
+    if (from > to || from >= n) return reply(res, 416, "", { ...head, "Content-Range": `bytes */${n}` });
+    return reply(res, 206, clip.subarray(from, to + 1), { ...head, "Content-Range": `bytes ${from}-${to}/${n}` });
+  };
+  const followRoute = (req, res, p, ip, role) => {
+    if (p === "/__follow/play") return playRoute(req, res, ip, role);
+    if (req.method !== "GET" && req.method !== "HEAD") return reply(res, 405, "Method not allowed\n", { ...plain, Allow: "GET, HEAD" });
+    if (p === "/__follow.js") {
+      let js;
+      try { js = readFileSync(followFile); } catch { return reply(res, 404, "Not found\n", plain); }
+      return reply(res, 200, js, { "Content-Type": "text/javascript; charset=utf-8" });
+    }
+    if (p === "/__follow/cues.json") {
+      let cues;
+      try { cues = followCues({ copyFile: cuesFile, playerFile, familyFile }); } catch { return reply(res, 500, JSON.stringify({ error: "The film's cues can't be read right now." }) + "\n", jsonType); }
+      return reply(res, 200, JSON.stringify({ ...cues, me: role === "audience" ? (({ key, name }) => ({ key, name }))(seat(req, res)) : meOf(req, res, role) }) + "\n", jsonType);
+    }
+    if (p === "/__follow/stream") {
+      if (req.method === "HEAD") return reply(res, 200, "", { "Content-Type": "text/event-stream; charset=utf-8" });
+      if (!hub.stream(req, res, ip, role === "audience" ? deviceOf(req, res, ip) : null)) return reply(res, 503, "Too many live connections right now. Try again in a moment.\n", { ...plain, "Retry-After": "5" });
+      return;
+    }
+    if (p === "/__follow/signin.js") {
+      if (role !== "audience") return reply(res, 404, "Not found\n", plain);
+      if (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin") return reply(res, 403, "Only the app's own page can do this.\n", plain); // it signs in: not for another page's <script>
+      const m = memberByKey(fam, seat(req, res).key);
+      return reply(res, 200, signInScript({ uid: m.uid, email: emailOf(fam, m), password: fam.login.password, code: fam.party.code, actseenAt: Date.now() + clockOffset - ACTSEEN_HOURS * 3600000 }, fontsOf(safeRead(path.join(siteDir, "index.html")))), { "Content-Type": "text/javascript; charset=utf-8" });
+    }
+    if (p === "/__follow/awake.mp4") return sendClip(req, res, awakeFile);
+    if (p === "/__follow/photo/fake") {
+      const jpeg = photos.fake();
+      return jpeg ? reply(res, 200, req.method === "HEAD" ? "" : jpeg, { "Content-Type": "image/jpeg" }) : reply(res, 404, "Not found\n", plain);
+    }
+    return reply(res, 404, "Not found\n", plain);
+  };
   const refused = (why) => phonePage("Receipts demo", `<h1>Not on an audience phone</h1><p>${escHtml(why)}</p><ul><li><a href="/__phone">Back to the family<span>pick someone</span></a></li></ul>`);
   const app = createServer((req, res) => {
     // only the literal address: a page on some other host name that resolves here (DNS rebinding) gets nothing
@@ -1158,7 +1749,9 @@ export async function startPhoneGateway({ address, bind = address, ports, target
     if (a !== null) {
       if (!same(a, audienceToken)) return reply(res, 401, scan("That link is out of date"));
       if (!letIn(ip, "audience")) return reply(res, 403, scan("Too many phones already"));
-      return reply(res, 302, "", { Location: "/__phone", "Set-Cookie": `${AUDIENCE_COOKIE}=${audienceToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800` });
+      addCookie(res, lasting(AUDIENCE_COOKIE, audienceToken));
+      if (roleOfIp(ip) === "audience") seat(req, res); // one of the family, from now on
+      return reply(res, 302, "", { Location: roleOfIp(ip) === "audience" ? "/" : "/__phone" }); // straight to the first question
     }
     let role = roleOfIp(ip);
     if (role !== "presenter" && same(cookieOf(req, PHONE_COOKIE), token) && letIn(ip, "presenter")) role = "presenter";
@@ -1172,20 +1765,30 @@ export async function startPhoneGateway({ address, bind = address, ports, target
       if (req.method !== "GET" && req.method !== "HEAD") return reply(res, 405, "Method not allowed\n", { "Content-Type": "text/plain; charset=utf-8", Allow: "GET, HEAD" });
       return reply(res, 200, role === "presenter" ? phoneChooser(fam) : audienceChooser(fam));
     }
+    if (p === "/__follow.js" || p === "/__follow" || p.startsWith("/__follow/")) return followRoute(req, res, p, ip, role); // let-in devices only; read-only but for /__follow/play
     if (p.startsWith("/__") && p !== "/__start" && p !== "/__start/" && p !== "/__health") return reply(res, 404, "Not found\n", { "Content-Type": "text/plain; charset=utf-8" });
+    const isStart = p === "/__start" || p === "/__start/";
     if (role === "audience") {
       const why = audiencePageRefusal(url, fam);
       if (why) return reply(res, 403, refused(why));
+      if (isStart) { // "Change": the app's page signs in as that person (signInScript)
+        if (req.method !== "GET" && req.method !== "HEAD") return reply(res, 405, "Method not allowed\n", { ...plain, Allow: "GET, HEAD" });
+        noteStart(req, res, url, role);
+        return reply(res, 302, "", { Location: "/" });
+      }
+      if (!path.extname(p) || p === "/index.html") seat(req, res); // a page (not its files, which load at the same time)
       return handleAudience(req, res);
     }
+    if (isStart) noteStart(req, res, url, role);
     handle(req, res);
   });
+  app.on("close", () => hub.stop());
   const isSignIn = (req) => String(req.method).toUpperCase() === "POST" && /\/v1\/accounts:signInWithPassword$/i.test(emulatorPath(req.url) || "");
   const roleOf = (sock) => roleOfIp(ipOf(sock));
   const firestore = createGatewayProxy(targets.firestore, {
     roleOf, needBody: firestoreNeedsBody, maxBody: 8 * 1024 * 1024, // every WebChannel POST is read (tokens, writes); a photo travels in its write
     refusal: (req, body) => audienceFirestoreRefusal(req, { uids: crowdUids, body }),
-    rewrite: (req, body) => audienceWriteRewrite(req, body, { uids: crowdUids }),
+    rewrite: (req, body) => audienceWriteRewrite(req, body, { uids: crowdUids, onWrite: (w, doc) => hub.countWrite(w, doc) }), // the room counts what goes through
   });
   const auth = createGatewayProxy(targets.auth, {
     roleOf, needBody: isSignIn,
@@ -1205,14 +1808,18 @@ export async function startPhoneGateway({ address, bind = address, ports, target
       servers.push(s);
     }
   } catch (e) {
+    hub.stop();
     for (const s of servers) { try { s.close(); } catch {} }
     throw e;
   }
+  hub.start();
   return {
-    servers, allowed, audience, address,
+    servers, allowed, audience, address, dealt,
     url: `http://${address}:${ports.app}/?t=${token}`,
     audienceUrl: audienceToken ? `http://${address}:${ports.app}/?a=${audienceToken}` : null,
-    close: () => Promise.all(servers.map((s) => new Promise((r) => { s.close(() => r()); if (s.closeAllConnections) s.closeAllConnections(); setTimeout(r, 1000); }))),
+    room: hub.room, // {following, reactions, comments} (the stage: GET /__stage/state phone.room)
+    follow: hub,
+    close: () => { hub.stop(); return Promise.all(servers.map((s) => new Promise((r) => { s.close(() => r()); if (s.closeAllConnections) s.closeAllConnections(); setTimeout(r, 1000); }))); },
   };
 }
 /* The tokens stay the same from run to run (demo/.logs/phone.json, readable by you only), so the QR codes keep working.
@@ -1253,6 +1860,8 @@ async function servePhone(o, fam, address, { startOverrides = null } = {}) {
       address, ports: { app: PORTS.mobile, firestore: PORTS.mobileFirestore, auth: PORTS.mobileAuth },
       targets: { firestore: EMU_PORTS.firestore, auth: EMU_PORTS.auth }, token: tokens.token, audienceToken: tokens.audience, fam, startOverrides,
       onLetIn: (ip, role) => { if (phase === "running") say(dim(`  ${stamp()} phone: ${ip} opened the ${role === "audience" ? "audience" : "presenter's"} link and is let in`)); },
+      getShow: () => (stageServer ? stageServer.stageState() : null), // follow along: the audience's phones follow the stage's player
+      ...(stageServer ? { room: stageServer.room, photos: stageServer.photos } : {}), // and play in the same room as the stage page
     });
   } catch (e) {
     if (o.phoneExplicit) throw e;
@@ -1268,6 +1877,51 @@ async function servePhone(o, fam, address, { startOverrides = null } = {}) {
   phone = { url: gw.url, audienceUrl: gw.audienceUrl, address, gw, showPresenter, qr: showPresenter ? (() => { try { return qrTerminal(gw.url); } catch { return null; } })() : null };
   ok(`Phone gateway on ${address}:${PORTS.mobile} (Firestore ${PORTS.mobileFirestore}, Auth ${PORTS.mobileAuth}): ${showPresenter ? "your phone (QR under READY) and " : ""}the audience (QR on the stage's lobby), only devices that open a link`);
   return phone;
+}
+/* The Mac's Wi-Fi address can change while the demo runs (a hotspot because the school's Wi-Fi blocks phones, a new DHCP
+   lease), or there was none when it started: the gateway would listen on an address that is gone, or not at all, and the
+   room would have no QR code that leads anywhere. Unless --phone-ip named the address, every 5 s: when the Mac has an
+   address and the gateway isn't on one of them, it goes there (the same tokens; the stage's lobby draws the new QR code by
+   itself, GET /__stage/state phone.audienceUrl). Phones that scanned the old code scan the new one. */
+export const WIFI_CHECK_MS = 5000, WIFI_TRIES = 5;
+/* One look: list() = the Mac's addresses, the best first; at() = the gateway's, or null; move(to) = go there, true when it is
+   up. An address that has just appeared may refuse at first: up to WIFI_TRIES looks for the same one. */
+export function wifiWatch({ list, at, move }) {
+  let busy = false, to = null, tries = 0;
+  return async () => {
+    if (busy) return false;
+    busy = true;
+    try {
+      const all = await list();
+      if (!all.length || all.includes(at())) { to = null; tries = 0; return false; }
+      if (all[0] !== to) { to = all[0]; tries = 0; }
+      if (tries >= WIFI_TRIES) return false;
+      tries++;
+      return !!(await move(to));
+    } finally { busy = false; }
+  };
+}
+function followWifi(o, fam, opts) {
+  let last = phone ? phone.address : null;
+  const look = wifiWatch({
+    list: async () => (stopping ? [] : (await import("./intake.mjs")).lanAddresses()),
+    at: () => (phone ? phone.address : null),
+    move: async (to) => {
+      if (phone) {
+        const old = phone;
+        phone = null; // no QR code on the lobby until the new one is up
+        await old.gw.close();
+        for (const s of old.gw.servers) { const i = stageServers.indexOf(s); if (i >= 0) stageServers.splice(i, 1); }
+      }
+      if (stopping || !(await servePhone(o, fam, to, opts))) return false;
+      warn(last ? `The Mac's Wi-Fi address changed (${last} → ${to}): the phone gateway moved there. Phones scan the new QR code (the stage's lobby shows it).`
+        : `The Mac is on a network now (${to}): phones can join, the stage's lobby shows the QR code.`);
+      last = to;
+      if (phone && phone.showPresenter) say(`  Your phone ${cyan(phone.url)}` + (phone.qr ? "\n" + phone.qr.split("\n").map((l) => "  " + l).join("\n") : ""));
+      return true;
+    },
+  });
+  setInterval(() => look().catch((e) => warn(`The phone gateway couldn't follow the Mac's Wi-Fi: ${e.message}`)), WIFI_CHECK_MS).unref();
 }
 
 /* ------------------------------------------------------------------ 7c. Day 1, the family bot, the photo page, reset routes
@@ -1366,9 +2020,10 @@ function wireStageState() {
   setStageState(() => ({ generation: show.generation, day1Code: day1Code(), clockOffset }));
 }
 /* The stage says which beat is showing (POST /__stage/beat). A beat with "bot": "day1" in stage.json ("Everyone's in")
-   brings the family into the Day-1 party on cue, if Mom's join hasn't already done it: so the family never arrives before
-   Mom however long the presenter talks (the bot's own momWaitMs is only the last resort). It waits BEAT_GRACE_MS first and
-   does nothing if the presenter went back to an earlier beat of that scene meanwhile (a double press on the clicker). */
+   brings the family into the Day-1 party on cue: at once when Mom is in (the film counts on it: "Dad. Grandma. The
+   cousins."), else when she comes, at the latest after BEAT_GRACE_MS. So the family never arrives before Mom however long the
+   presenter talks, and nothing happens if the presenter went back to an earlier beat of that scene meanwhile (a double press
+   on the clicker). Without the beat the bot starts them itself, later (live.json day1: joinWaitMs, momWaitMs). */
 const BEAT_GRACE_MS = 3000;
 let stageBeat = null;
 function stageBeatDef(sceneKey, beatId) {
@@ -1383,15 +2038,18 @@ export function onStageBeat(b) {
   const def = stageBeatDef(b.scene, b.beat);
   const name = def && typeof def.bot === "string" ? def.bot : null;
   if (name !== "day1") return false;
-  setTimeout(() => {
-    const now = stageBeat;
+  const t0 = Date.now(), momIsIn = () => { try { const st = liveBot.handle.status(), d = st.day1.find((x) => x.code === st.day1Code); return !!(d && d.momJoinedAt); } catch { return false; } };
+  const look = () => {
+    const now = stageBeat, mom = momIsIn();
     if (now !== b && now.scene === b.scene && now.beat !== b.beat) return; // went back within the grace period
+    if (!mom && Date.now() - t0 < BEAT_GRACE_MS) { setTimeout(look, 150).unref(); return; }
     const h = liveBot.handle;
     if (!h) return;
     Promise.resolve(h.trigger("day1")).then((started) => {
-      if (started) liveLog(`the stage is on "${def.label || b.beat}" and Mom hasn't joined yet: the family joins now`);
+      if (started && !mom) liveLog(`the stage is on "${def.label || b.beat}" and Mom hasn't joined yet: the family joins now`);
     }, (e) => liveLog(`ERROR starting the family from the stage: ${e && e.message}`));
-  }, BEAT_GRACE_MS);
+  };
+  look();
   return true;
 }
 /* Shift+R on the stage in a scene with the Day-1 phone (POST /__stage/day1-reset): Day 1 from the very start. The account
@@ -1417,7 +2075,8 @@ async function day1ResetFromStage() {
      life of this process). A reset clears it; Shift+R on Day 1 drops the Day-1 events.
    - fresh (GET /__stage/state): the data is still exactly the seed: the bot is running and watching, it has seen no
      presenter action and wrote nothing itself (status().touched: a post of Ollie's, the void, his ballot, a new party, a
-     write of its own), and the Day-1 account doesn't exist (the Auth emulator, asked at most every 1.5 s). Unknown (no bot, resetting) counts as not fresh.
+     write of its own) and the Day-1 account doesn't exist (the Auth emulator, asked at most every 1.5 s). null, which Play
+     takes as not fresh: no bot to ask, or the Monday clock has run on for two hours (keepMonday).
    - POST /__stage/reset (the stage's Play, when the data isn't fresh): runs exactly `npm run demo:reset` (this script with
      --reset, as a child process, its output in demo/.logs/stage-reset.log), which talks to this process like any other
      reset: /__reset-begin (the bot stops), wipe, seed, Day 1, /__reset-done (new generation: the stage restarts every
@@ -1440,7 +2099,30 @@ function day1AccountExists() {
   return Promise.race([day1Account.pending, sleep(1500).then(() => null)]);
 }
 const stageReset = { running: null, child: null };
-async function stageFresh() {
+/* The Monday clock runs on: a demo started at 8 for a class at 11 would say half past twelve. So while nobody has touched
+   anything, no show is on and no phone of the audience is here (a reset restarts them all), the demo puts itself back to
+   Monday 09:30 (a reset like any other, about 10 s) once its clock is 75 min past. With phones here it waits: a show that
+   starts later than 2 h past resets first (stageFresh can't vouch for it then; the lobby keeps its QR code). */
+export const MONDAY_REWIND_MS = 75 * 60000, MONDAY_STALE_MS = 2 * 3600000;
+/* how far the app's clock is past its Monday 09:30; null without the Monday clock */
+const mondayDrift = () => (mondayFor ? Date.now() + clockOffset - Date.parse(mondayFor) : null);
+export function rewindDue({ drift, fresh, player = null, beatAt = 0, following = 0, now = Date.now() }) {
+  return drift !== null && drift > MONDAY_REWIND_MS && fresh === true && !following && (!player || player === "idle") && now - beatAt > 20 * 60000;
+}
+const rewind = { tries: 0 };
+function keepMonday(o) {
+  if (!mondayFor) return;
+  const timer = setInterval(async () => {
+    if (stopping || stageReset.running || rewind.tries >= 3 || mondayDrift() <= MONDAY_REWIND_MS) return;
+    const s = stageServer ? await Promise.resolve(stageServer.stageState()).catch(() => null) : null;
+    if (!rewindDue({ drift: mondayDrift(), fresh: await stageFresh({ anyTime: true }), player: s && s.player ? s.player.state : null, beatAt: stageBeat ? stageBeat.at || 0 : 0, following: stageServer ? stageServer.room.view().following : 0 })) return;
+    say(dim(`\n  ${stamp()} Nobody has played yet and the phones' clock has run to ${new Date(Date.now() + clockOffset).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}: back to Monday 9:30.`));
+    const r = await resetFromStage(o);
+    rewind.tries = r && r.ok ? 0 : rewind.tries + 1;
+  }, 60000);
+  timer.unref();
+}
+async function stageFresh({ anyTime = false } = {}) {
   if (show.resetting || stageReset.child) return false;
   const h = liveBot.handle;
   if (!h) return null; // no family bot (--no-live, or it didn't start): it can't tell (Play resets; the lobby shows its QR)
@@ -1448,7 +2130,8 @@ async function stageFresh() {
   try { s = h.status(); } catch { return false; }
   if (!s || !s.running || !Object.values(s.watching || {}).every(Boolean)) return false;
   if (!Array.isArray(s.touched) || s.touched.length) return false;
-  return (await day1AccountExists()) === false;
+  if ((await day1AccountExists()) !== false) return false;
+  return anyTime || !(mondayDrift() > MONDAY_STALE_MS) ? true : null; // untouched, but hours past the show's Monday morning
 }
 function resetFromStage(o) {
   if (!stageReset.running) stageReset.running = runStageReset(o).finally(() => { stageReset.running = null; });
@@ -1461,7 +2144,7 @@ async function runStageReset(o) {
     for (let i = 0; i < 480 && show.resetting && !stopping; i++) await sleep(250);
     return show.resetting ? { ok: false, error: "The reset that was already running didn't finish." } : { ok: true, joined: true };
   }
-  say(cyan(`\n  ${stamp()} The stage asked for a reset before Play: npm run demo:reset${PORTS.set ? " -- --ports " + PORTS.set : ""}…`));
+  say(cyan(`\n  ${stamp()} Resetting the demo for the stage: npm run demo:reset${PORTS.set ? " -- --ports " + PORTS.set : ""}…`));
   const logFile = path.join(PATHS.logs, "stage-reset.log");
   const args = [path.join(ROOT, "scripts", "demo", "run.mjs"), "--reset", "--ports", String(PORTS.set), "--port", String(o.port), "--no-open"];
   const r = await new Promise((resolve) => {
@@ -1495,13 +2178,13 @@ export function livePhotoFile() {
 
 /* ---- the token for the reset routes */
 let controlToken = null;
-function writeControlFile(o) {
+export function writeControlFile(o) {
   controlToken = randomBytes(24).toString("hex");
   try {
     writeFileSync(controlFile(), JSON.stringify({ token: controlToken, pid: process.pid, port: o.port, set: PORTS.set, startedAt: new Date().toISOString() }) + "\n", { mode: 0o600 });
   } catch (e) { warn(`Couldn't write ${rel(controlFile())} (${e.message}); npm run demo:reset will restart the stage's phones the old way.`); }
 }
-function removeControlFile() {
+export function removeControlFile() {
   if (!controlToken) return;
   try { const j = JSON.parse(readFileSync(controlFile(), "utf8")); if (j.token === controlToken) unlinkSync(controlFile()); } catch {}
   controlToken = null;
@@ -1519,7 +2202,7 @@ function controlAllowed(req, port) {
   const want = Buffer.from(String(controlToken || ""));
   return want.length > 0 && given.length === want.length && timingSafeEqual(given, want);
 }
-function controlRoutes(o) {
+export function controlRoutes(o) {
   const json = (res, status, obj) => {
     const body = JSON.stringify(obj) + "\n";
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Length": Buffer.byteLength(body) });
@@ -1557,6 +2240,10 @@ function controlRoutes(o) {
       show.resetting = false; show.resets++; show.generation++;
       const sf = url.searchParams.get("seededFor"); // the reset's seed time: the date check (watchAppDay) starts over
       if (sf && Number.isFinite(Date.parse(sf))) { seededFor = new Date(sf).toISOString(); appDay.warned = false; }
+      const off = url.searchParams.get("clockOffset"); // the Monday clock, back at 09:30: before the phones restart
+      if (mondayFor && off !== null && Number.isFinite(Number(off))) {
+        try { shiftAppClock(PATHS.site, Number(off)); mondayFor = seededFor; } catch (e) { warn(`The phones' clock couldn't be put back to Monday 9:30 (${e.message})`); }
+      }
       d1Fallback.code = null; d1Fallback.at = 0;
       liveFeed.clear(); day1Account.at = 0;
       const h = await startLive("reset");
@@ -1778,6 +2465,20 @@ async function copyLivePhoto() {
 
 /* ------------------------------------------------------------------ 11. READY */
 function readDay1Json() { try { return JSON.parse(readFileSync(PATHS.day1, "utf8")); } catch { return null; } }
+/* What the ad will sound like: {state: "ready" | "none" (npm run demo:ad has never run) | "old", voice, changed}; old = the
+   voice doesn't say `changed` lines of the script as it is now (the titles and cues always come from the script itself). */
+export function adSound({ copyFile = PATHS.adCopy, adFile = path.join(ROOT, "demo", ".ad", "ad.json") } = {}) {
+  const said = (v) => (!v ? [] : typeof v === "string" ? [v] : v.is ? Object.values(v.is).flatMap(said) : typeof v.text === "string" ? [v.text] : []);
+  const read = (f) => { try { return JSON.parse(readFileSync(f, "utf8")) || {}; } catch { return null; } };
+  const ad = read(adFile), copy = read(copyFile);
+  if (!ad || !ad.steps) return { state: "none", voice: null, changed: 0 };
+  let changed = 0;
+  for (const [id, s] of Object.entries((copy && copy.steps) || {})) {
+    const a = ad.steps[id] || {}, has = new Set([...said(a.vo), ...said(a.cue), ...(a.extra || []).flatMap(said)]);
+    changed += new Set([...said(s.vo), ...said(s.cue), ...(s.extra || []).flatMap((x) => said(x.vo))].filter((t) => !has.has(t))).size;
+  }
+  return { state: changed ? "old" : "ready", voice: (ad.voice && ad.voice.name) || null, changed };
+}
 function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = false, serverUp = true, stage = false, photos = null, live = null, day1 = null, phoneOff = null }) {
   const owner = memberByKey(fam, fam.party.owner) || fam.members[0];
   const url = `http://${HOST}:${o.port}/`;
@@ -1785,7 +2486,7 @@ function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = fa
   const d1 = readDay1Json();
   const portsArg = PORTS.set ? ` -- --ports ${PORTS.set}` : "";
   say("\n" + green(line));
-  const when = clockOffset ? `   rehearsal: the app's clock says ${new Date(Date.now() + clockOffset).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : "";
+  const when = clockOffset && !o.monday ? `   rehearsal: the app's clock says ${new Date(Date.now() + clockOffset).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : "";
   say(green(bold(`  READY  ${reset ? "(reset) " : ""}Receipts demo: ${fam.party.name} (${fam.party.code})`)) + dim(when));
   if (stage) {
     say(`  Stage      ${cyan(stageUrl())}${serverUp ? "" : yellow("  (not running: start it with npm run demo)")}`);
@@ -1794,6 +2495,13 @@ function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = fa
     say(`  Phones     ${[o.port, ...PORTS.phones].map((p) => `${names[p]} ${cyan(`:${p}`)}`).join(dim(" · "))}`);
   } else {
     say(`  App        ${cyan(url)}${serverUp ? "" : yellow("  (not running: start it with npm run demo)")}`);
+  }
+  if (o.monday) say(`  Clock      the phones start on ${new Date(o.now).toLocaleString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}, whatever the real time` + dim("  (a reset goes back to it; --real-clock: this Mac's time)"));
+  if (stage) {
+    const ad = adSound();
+    say(`  The ad     ▶ Play on the stage` + (ad.state === "ready" ? dim(`  (3:47; sound ready${ad.voice ? `, voice: ${ad.voice}` : ""})`)
+      : ad.state === "none" ? yellow("  it has no sound yet: npm run demo:ad (another terminal, about 2 minutes), then Cmd-R on the stage")
+        : yellow(`  ${ad.changed} line${ad.changed === 1 ? "" : "s"} of its script changed since the voice was made: npm run demo:ad -- --only voice, then Cmd-R on the stage`)));
   }
   if (d1 && d1.account) {
     const tasks = d1.tasks && d1.tasks.description ? `, Suggested task list "${d1.tasks.description}"` : "";
@@ -1808,7 +2516,7 @@ function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = fa
       say(dim(`             same Wi-Fi as this Mac: scan the QR code below with the camera, then pick who you are (${owner.name} is you).`));
       say(dim(`             Keep this terminal off the projector: anyone who scans this link can be ${owner.name}. If macOS asks whether "node" may accept incoming network connections, click Allow.`));
     } else say(`  Your phone ` + dim(`npm run demo -- --phone${PORTS.set ? ` --ports ${PORTS.set}` : ""} prints your own phone's link and QR code (keep that terminal off the projector)`));
-    if (phone.audienceUrl) say(`  Audience   QR on the stage lobby` + dim(` ("Scan to follow along live"; L on the stage shows the lobby): ${phone.audienceUrl}`));
+    if (phone.audienceUrl) say(`  Audience   QR on the stage lobby` + dim(` (up to ${GATEWAY_LIMITS.audience} phones answer the ad's questions; L on the stage shows the lobby): ${phone.audienceUrl}`));
   } else if (stage && !reset && phoneOff) say(`  Phones     ${yellow("no phone gateway")}` + dim(`  (${phoneOff}): no audience QR on the lobby`));
   if (photos) say(`  Photos     ${cyan(`http://${HOST}:${PORTS.upload}/`)}` + dim("  upload page; \"Use in the running demo\" reseeds (wipes a rehearsal)"));
   if (opened.length) say(`  Windows    ${opened.join(", ")} (Chrome app window${opened.length > 1 ? "s" : ""}, own profile under ~/.receipts-demo)`);
@@ -1824,7 +2532,7 @@ function printReady(o, fam, { summary, opened = [], livePhoto = null, reset = fa
   if (notes.length) { say("  Live notes"); notes.forEach((n) => say("    - " + n)); }
   else if (!summary) say(yellow("  (no seed summary found in demo/.logs/seed-summary.json)"));
   if (stage) {
-    say(bold("  Show") + dim("  the stage opens on its lobby: ▶ Play plays the whole show by itself; → (or 1) to present it yourself:"));
+    say(bold("  Show") + dim("  the stage opens on its lobby: ▶ Play plays the ad by itself, and the room plays it too; → to present it yourself:"));
     say(dim("        1 Title (talk) → 2 Day 1: Create account, Start a party, Suggested task list, Create party, Skip, Invite;"));
     say(dim("        → 'Mom joins' opens the link on Mom's phone, tap Join the party; the family follows, Grandma posts first"));
     say(dim("        → 3 Five weeks later: Ollie posts a Workout (photo) · Standings › Posts › void Matthew's fake · Cast your ballot"));
@@ -1845,13 +2553,13 @@ async function fullRun(o, fam) {
   installStopHandlers();
   say(bold(`Receipts live demo: ${fam.party.name}`) + dim(`  (sdk ${o.sdk}, port ${o.port}${PORTS.set ? `, port set ${PORTS.set}: firestore ${PORTS.firestore}, auth ${PORTS.auth}, files in ${rel(PATHS.site)} and ${rel(PATHS.logs)}` : ""})`));
   step("Preflight");
-  let phoneAt = o.phone ? await phoneAddress(o) : null, phoneOff = null; // 7d (phoneOff: why the gateway that was wanted isn't there)
-  if (o.phone && !phoneAt) { phoneOff = "this Mac has no Wi-Fi address"; warn("No Wi-Fi address: the demo runs without the phone gateway (no audience QR code on the lobby). Join a Wi-Fi network and start again to have it."); }
+  let phoneAt = o.phone ? await phoneAddress(o) : null, phoneOff = null, portsBusy = false; // 7d (phoneOff: why the gateway that was wanted isn't there)
+  if (o.phone && !phoneAt) { phoneOff = "this Mac has no Wi-Fi address"; warn("No Wi-Fi address: the demo runs without the phone gateway (no audience QR code on the lobby). Join a Wi-Fi network or a hotspot: the code then appears by itself."); }
   await preflight(o, { emulators: true, ports: [EMU_PORTS.firestore, EMU_PORTS.auth, ...OTHER_EMU_PORTS, o.port, ...stagePorts(o), ...(phoneAt && o.phoneExplicit ? [PORTS.mobile, PORTS.mobileFirestore, PORTS.mobileAuth] : [])] });
   if (phoneAt && !o.phoneExplicit) { // on by default: busy gateway ports only cost the gateway, not the demo
     const busy = [];
     for (const port of [PORTS.mobile, PORTS.mobileFirestore, PORTS.mobileAuth]) if (!(await canBind(port))) busy.push(port);
-    if (busy.length) { phoneOff = `port${busy.length > 1 ? "s" : ""} ${busy.join(", ")} in use`; warn(`The phone gateway's ${phoneOff}: the demo runs without it (no audience QR code on the lobby).`); phoneAt = null; }
+    if (busy.length) { portsBusy = true; phoneOff = `port${busy.length > 1 ? "s" : ""} ${busy.join(", ")} in use`; warn(`The phone gateway's ${phoneOff}: the demo runs without it (no audience QR code on the lobby).`); phoneAt = null; }
   }
   const uploadFree = await uploadPortFree();
   step("Photos");
@@ -1859,16 +2567,21 @@ async function fullRun(o, fam) {
   step(`Build (${rel(PATHS.site)})`);
   await buildSite(o);
   step("Emulators");
-  await startEmulators();
+  await startEmulators(o);
   phase = "running"; // from here on, the emulators stopping by themselves is an error that stops everything
   step("Seed");
   const realAtSeed = Date.now();
+  if (o.monday) o.now = mondayMorning(new Date(realAtSeed)).toISOString();
   const summary = await seed(o);
   seededFor = new Date(o.now ? Date.parse(o.now) : realAtSeed).toISOString();
   if (o.rehearse) rehearsalFor = new Date(o.now).toISOString();
   if (o.rehearse) {
     shiftAppClock(PATHS.site, Date.parse(o.now) - realAtSeed);
     ok(`Rehearsal: the app's clock starts at ${new Date(o.now).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (${(clockOffset / 3600000).toFixed(1)} h ahead)`);
+  }
+  if (o.monday) {
+    startMonday(o, realAtSeed);
+    ok(`The app's clock starts on ${new Date(o.now).toLocaleString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (${clockText(clockOffset)})`);
   }
   step("Day 1");
   const day1 = await prepareDayOne();
@@ -1879,6 +2592,7 @@ async function fullRun(o, fam) {
   await serve(o, { control: controlRoutes(o), startOverrides });
   await serveStage(o, { startOverrides }); // 7b: the phone servers and the stage
   if (phoneAt && !(await servePhone(o, fam, phoneAt, { startOverrides })) && !phoneOff) phoneOff = "it didn't start"; // 7d: phones over Wi-Fi
+  if (o.phone && !o.phoneIp && !portsBusy) followWifi(o, fam, { startOverrides }); // 7d: a new Wi-Fi address: the gateway moves with it
   const photos = await servePhotoPage(uploadFree);
   step("Live family");
   liveBot.enabled = o.live;
@@ -1893,6 +2607,13 @@ async function fullRun(o, fam) {
   printReady(o, fam, { summary, opened, livePhoto, stage: true, photos, live, day1, phoneOff });
   showReady = true;
   watchAppDay();
+  keepMonday(o);
+}
+/* "3 d 2 h behind this Mac" */
+export function clockText(off) {
+  const m = Math.round(Math.abs(off) / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  if (!m) return "this Mac's time";
+  return `${[d && `${d} d`, h && `${h} h`, !d && m % 60 && `${m % 60} min`].filter(Boolean).join(" ")} ${off > 0 ? "ahead of" : "behind"} this Mac`;
 }
 /* A demo left running from the day before (or a rehearsal whose clock has run on into another day) shows the wrong
    "today" and maybe the wrong week: say so loudly, once, in the demo's terminal. A reset (npm run demo:reset) tells this
@@ -1912,8 +2633,9 @@ function watchAppDay() {
     if (!problem) return;
     appDay.warned = true;
     say(yellow(bold(`\n  ${stamp()} ${problem}`)));
-    say(yellow(clockOffset
-      ? `  This is a rehearsal (the app's clock runs ${(clockOffset / 3600000).toFixed(1)} h ahead). For the show: Ctrl-C, then npm run demo on the morning itself.`
+    say(yellow(mondayFor
+      ? `  Play on the stage puts them back to Monday 9:30 first; so does npm run demo:reset${PORTS.set ? " -- --ports " + PORTS.set : ""} (in another terminal).`
+      : clockOffset ? `  This is a rehearsal (the app's clock runs ${(clockOffset / 3600000).toFixed(1)} h ahead). For the show: Ctrl-C, then npm run demo on the morning itself.`
       : `  Reseed for today: npm run demo:reset${PORTS.set ? " -- --ports " + PORTS.set : ""} (in another terminal).`));
   }, 60000);
   appDay.timer.unref();
@@ -1965,6 +2687,9 @@ async function resetMode(o, fam) {
     health = h;
   } catch {}
   const fmtApp = (t) => new Date(t).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+  // the Monday clock: back to 09:30 of the Monday the demo is on, however long it has been running
+  const realAtSeed = Date.now(), monday = health.mondayFor && !o.now ? sameMonday(health.mondayFor, new Date(realAtSeed)) : null;
+  o.monday = !!monday;
   const stale = staleRehearsal({ offset, rehearsalFor: health.rehearsalFor });
   if (stale && !o.keepRehearsal && !o.now) {
     fail(`The running demo is a REHEARSAL whose clock has run on: the phones say ${fmtApp(stale.app)} (${(offset / 3600000).toFixed(1)} h ahead of the real clock); it was rehearsing ${fmtApp(stale.target)}.\n` +
@@ -1972,7 +2697,11 @@ async function resetMode(o, fam) {
       `  For the show: Ctrl-C the running demo, then npm run demo (on the morning itself), or npm run demo:rehearse (the night before).\n` +
       `  To reseed this rehearsal anyway: npm run demo:reset -- --keep-rehearsal`);
   }
-  if (offset) warn(bold(`This demo is a REHEARSAL: the app's clock runs ${(offset / 3600000).toFixed(1)} h ahead (the phones say ${fmtApp(Date.now() + offset)}). On the show day, Ctrl-C it and run npm run demo.`));
+  if (monday) {
+    offset = monday.getTime() - realAtSeed;
+    o.now = monday.toISOString();
+    info(`The app's clock goes back to ${monday.toLocaleString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (${clockText(offset)})`);
+  } else if (offset && !health.mondayFor) warn(bold(`This demo is a REHEARSAL: the app's clock runs ${(offset / 3600000).toFixed(1)} h ahead (the phones say ${fmtApp(Date.now() + offset)}). On the show day, Ctrl-C it and run npm run demo.`));
   clockOffset = offset; // for the READY line; this process never serves the app
   // a rehearsal (--rehearse) runs the app ahead of the real clock: reseed for the app's "now", not the real one
   if (offset && !o.now) { o.now = new Date(Date.now() + offset).toISOString(); info(`Rehearsal running: reseeding for the app's clock, ${new Date(o.now).toLocaleString("en-US")}`); }
@@ -1997,7 +2726,7 @@ async function resetMode(o, fam) {
   // signed out) and the family bot starts again from a clean slate
   let stage = false, live = null;
   const seededNow = new Date(o.now ? Date.parse(o.now) : Date.now()).toISOString();
-  const done = begin && begin.ok ? await tellRunningDemo(o, "/__reset-done?seededFor=" + encodeURIComponent(seededNow)) : null;
+  const done = begin && begin.ok ? await tellRunningDemo(o, "/__reset-done?seededFor=" + encodeURIComponent(seededNow) + (monday ? "&clockOffset=" + offset : "")) : null;
   if (done && done.ok) {
     stage = !o.classic; live = !!done.live;
     ok(`Stage: every phone is restarting (generation ${done.generation})${done.live ? "; the family bot is watching again" : ""}`);

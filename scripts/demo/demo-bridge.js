@@ -32,6 +32,7 @@
                                     a disabled element is not clicked (value false, error "disabled")
      type(sel, text, msPerChar)     sets the field a character at a time with input events (the element is looked up
                                     again for every character: the app may draw the form again), then a change event
+     select(sel, value | null)      a <select>: that option (null: its first one), then a change event
      typeSecret(sel, name, msPerChar)  the same with a demo secret that never leaves this page: name "password" = the
                                     shared demo password from this origin's own /__start page (run.mjs's sign-in helper)
      text()                         document.body.innerText
@@ -94,6 +95,34 @@
       return getComputedStyle(document.body).backgroundColor || "";
     } catch (e) { return ""; }
   }
+  /* The invite sheet and the picture of the standings write the page's own host. Here that is this Mac's port; show the
+     host the deployed app shows. Text only: the app builds the link it shares and copies from the page's address. */
+  var publicHost = function (t) { return String(t).replace(/(127\.0\.0\.1|localhost|\[::1\]):\d+/, "receipts-crew.web.app"); };
+  function inviteHost() {
+    try {
+      document.querySelectorAll(".inv-link").forEach(function (el) {
+        var u = publicHost(el.textContent);
+        if (u !== el.textContent) el.textContent = u;
+      });
+    } catch (e) {}
+  }
+  try {
+    var canvas = CanvasRenderingContext2D.prototype, fillText = canvas.fillText;
+    canvas.fillText = function (t) { var a = [].slice.call(arguments); a[0] = publicHost(t); return fillText.apply(this, a); };
+  } catch (e) {}
+  /* "Suggest tasks" without the AI (there is none on this Mac) shuffles the app's built-in list, so every run would show
+     other rows. While it makes the list, random numbers stay in the upper half: the app's shuffle then keeps the list's
+     own order (a run, 10,000 steps, ... the same rows in every recording), and ids are still unique. */
+  document.addEventListener("click", function (e) {
+    if (!e.target || !e.target.closest || !e.target.closest('[data-act="onb-theme-generate"]')) return;
+    var random = Math.random, t0 = Date.now();
+    var upper = Math.random = function () { return 0.5 + random.call(Math) / 2; };
+    var timer = setInterval(function () {
+      if (!document.querySelector(".ai-row") && Date.now() - t0 < 8000) return;
+      clearInterval(timer);
+      if (Math.random === upper) Math.random = random;
+    }, 50);
+  }, true);
   var lastSent = "", soon = 0;
   function status(always) {
     var party = "";
@@ -119,6 +148,7 @@
   // say so as soon as the screen changes (at most every 150 ms), so the stage can lift a phone's cover right away
   try {
     new MutationObserver(function () {
+      inviteHost();
       if (soon) return;
       soon = setTimeout(function () { soon = 0; status(false); }, 150);
     }).observe(document.documentElement, { childList: true, subtree: true });
@@ -224,6 +254,13 @@
       return { value: true, rect: rect };
     },
     type: function (sel, text, ms) { return typeInto(sel, text, ms); },
+    select: function (sel, value) {
+      var el = find(sel);
+      if (!el || !el.options || !el.options.length) return { value: false };
+      el.value = value == null ? el.options[0].value : String(value);
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return { value: true };
+    },
     typeSecret: async function (sel, name, ms) {
       if (!find(sel)) return { value: false };
       var r = await typeInto(sel, await secret(name), ms);

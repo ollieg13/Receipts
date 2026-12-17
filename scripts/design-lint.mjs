@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Design lint: keeps the UI inside the system described in DESIGN.md.
+/* Design lint: keeps the UI inside the system described in docs/DESIGN.md.
 
    The stylesheet in podium-or-penalty.html has two zones:
      - the migrated zone (from <style> to the "@legacy-start" marker, minus the token block) must follow every rule below;

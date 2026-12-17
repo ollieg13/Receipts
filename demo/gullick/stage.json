@@ -2,7 +2,7 @@
   "about": "The stage show (scripts/demo/stage.html, served by scripts/demo/stage.mjs at http://127.0.0.1:5059/). Edit the words freely: the stage reads this file every time it loads (press Cmd-R on the stage). Phones: 'port' is 'app' or 'phones.0'..'phones.2' of the port set (scripts/demo/ports.mjs); 'start' is the address each phone opens ({member} is filled in). Scenes play in order; each beat can have a caption (the line at the bottom) and an action ('invite' = open the Day-1 invite link on the invitee's phone). 'budgetSec' only colours the timer. A scene's phone can have 'hold': 'invite' (it shows a lock screen, with 'holdNote' under the time, until the Day-1 invite is sent). A beat's 'bot': 'day1' makes the family bot bring the family into the Day-1 party when that beat shows (3 s later), if Mom's join hasn't already.",
   "title": {
     "wordmark": "Receipts",
-    "pitch": "Post the proof. Earn the points. Last place does the penalty.",
+    "pitch": "A weekly points game for families and friends",
     "lines": [
       { "k": "What", "v": "A weekly game for the things you keep meaning to do. Post a photo as proof, earn points, check the standings." },
       { "k": "Who", "v": "Friend groups and families who want to keep each other honest." },

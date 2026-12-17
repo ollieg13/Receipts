@@ -7,7 +7,7 @@
 
 <style>
   /* =====================================================================
-     RECEIPTS DESIGN SYSTEM  (the rules live in DESIGN.md; `npm run lint:design` enforces them)
+     RECEIPTS DESIGN SYSTEM  (the rules live in docs/DESIGN.md; `npm run lint:design` enforces them)
      A calm, precise scoreboard: quiet chrome, loud content.
        Color    neutral surfaces, one accent (green), danger (red), warn (amber). Gold/silver/bronze only on rank 1-3 badges.
        Type     Archivo. Upright text. Italic condensed numerals for rank/points/counts and the wordmark only.
@@ -1777,7 +1777,7 @@ function selfId() {
 /* ============================ diagnostics ============================ */
 /* On the hosted site the app keeps a short log of what people do and what goes wrong, and sends it in small batches to a
    collection that the people using the app can't read (firestore.rules). The site's owner reads it with scripts/admin.mjs
-   (see ADMIN.md). It records which screens open, which buttons are pressed, a few results (a post was made, an AI suggestion
+   (see docs/ADMIN.md). It records which screens open, which buttons are pressed, a few results (a post was made, an AI suggestion
    worked or failed) and errors. It never records what people write (names, captions, comments) or their photos.
    Nothing in here is allowed to throw, change what's on screen, or get in the way: every entry point is wrapped. */
 const BUILD_ID = "__BUILD__"; // build.mjs puts the real build id here
@@ -1945,7 +1945,7 @@ if (DX_ON) {
 /* What happens in someone's first five minutes: which steps they reach, where they get stuck and where they stop.
    It is separate from the diagnostics above: it starts before anyone signs in, is tied only to a random number made up on this
    device (never the account, name, email or party), carries nothing anyone types, and goes to a small server of our own
-   (server/ftue) that keeps only a fixed list of fields and forwards them to PostHog. See FTUE.md.
+   (server/ftue) that keeps only a fixed list of fields and forwards them to PostHog. See docs/FTUE.md.
    It is off unless the site's config has ftue.url, on devices that used the app before this was added, when the browser asks
    not to be tracked, and when switched off in Settings. Nothing here may throw, change the screen or get in the way. */
 const FTUE_URL = (() => { try { const f = HOSTED && window.RCPT_FIREBASE.ftue; return f && f.url ? String(f.url).replace(/\/+$/, "") : ""; } catch { return ""; } })();
@@ -4305,7 +4305,7 @@ function renderTab() {
 /* ---------- inviting people + installing on a phone ---------- */
 /* ---------- reporting and blocking ---------- */
 /* Anyone can report a post, a comment or a person, and block someone so their posts and comments stop showing for them.
-   Reports go to a collection only the site's owner can read (see ADMIN.md). Blocking is private to the person who did it. */
+   Reports go to a collection only the site's owner can read (see docs/ADMIN.md). Blocking is private to the person who did it. */
 const REPORT_REASONS = [["spam", "Spam or fake"], ["inappropriate", "Inappropriate or offensive"], ["harassment", "Bullying or harassment"], ["unsafe", "Unsafe or dangerous"], ["other", "Something else"]];
 const isBlocked = (id) => !!id && !!S.blocked && S.blocked.has(id);
 async function loadBlocks(uid) {

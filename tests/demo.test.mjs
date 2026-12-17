@@ -1,13 +1,15 @@
 // Rehearsal of the live "Gullick Family" demo: the party is seeded exactly as `npm run demo` seeds it (scripts/demo/seed.mjs),
 // then the family drives the app's real script through the harness, one device per person, with the real security rules
 // enforced for everything after the seed. Each beat of the presenter's script is its own check, in the order it is shown.
-// The whole rehearsal runs twice: as of Monday 2026-12-14 09:30 local time (the demo) and as of right now.
+// The whole rehearsal runs twice: on the Monday clock every demo starts on (run.mjs mondayMorning, with the demo's own copy of
+// the rules: up to 15 days back) and as of right now under firestore.rules as they are (npm run demo -- --real-clock).
 // Run with: npm run test:demo   (starts the emulator, runs this, shuts it down)
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { readFileSync, existsSync } from "node:fs";
 import { createClient, until, sleep, renderEverything, markupProblems } from "./harness.mjs";
 import { seedFamily, planFamily, DEFAULT_FAMILY_PATH, DEFAULT_PHOTOS_PATH, FALLBACK_JPEG } from "../scripts/demo/seed.mjs";
 import { portSet } from "../scripts/demo/ports.mjs";
+import { mondayMorning, demoRules } from "../scripts/demo/run.mjs";
 const PORTS = portSet(); // DEMO_PORT_SET=<k> runs this next to a live demo (scripts/demo/ports.mjs)
 
 // This test reseeds (and so wipes) the emulators it talks to. If a demo is being served on this port set right now, it is
@@ -21,10 +23,8 @@ try {
   }
 } catch { /* nothing is serving the demo on this set: go ahead */ }
 
-const env = await initializeTestEnvironment({
-  projectId: "demo-receipts",
-  firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8"), host: "127.0.0.1", port: PORTS.firestore },
-});
+const withRules = (rules) => initializeTestEnvironment({ projectId: "demo-receipts", firestore: { rules, host: "127.0.0.1", port: PORTS.firestore } });
+let env = await withRules(demoRules());
 
 let passed = 0, failed = 0;
 async function check(name, fn) {
@@ -222,33 +222,47 @@ async function rehearsal(label, NOW) {
   });
 
   // ---------------------------------------------------------------------------------------------------------------- beat 6
-  const RAKE = "Rake the leaves at Grandma's";
-  const opts = ollie.S.punishments[WK].options.map((o) => o.key);
+  const opts = ollie.S.punishments[WK].options.map((o) => o.key), textOf = (k) => ollie.S.punishments[WK].options.find((o) => o.key === k).text;
+  const RAKE = "Rake the leaves";
   const restoreVote = async () => {
     await writeAsAdmin(VOTE_PATH, planned(VOTE_PATH));
-    await until(() => [ollie, mom, joe].every((c) => c.S.punishments[WK] && c.S.punishments[WK].phase === "vote" && !c.S.punishments[WK].ballots[UID.ollie]), "the vote to be open again everywhere");
+    await until(() => [ollie, mom, joe].every((c) => c.S.punishments[WK] && c.S.punishments[WK].phase === "vote" && !c.S.punishments[WK].runoff && !c.S.punishments[WK].ballots[UID.ollie]), "the vote to be open again everywhere");
   };
-  const ballot = async (keys) => {
+  const cast = async (keys) => {
     for (const k of keys) await ollie.click("approve-toggle", { period: WK, key: k });
     eq(ollie.S.pendingBallot[WK], keys, "ticked options");
     await ollie.click("submit-ballot", { period: WK });
+  };
+  const ballot = async (key) => {
+    await cast([key]);
     await until(async () => { const v = await serverDoc(VOTE_PATH); return v && v.phase !== "vote"; }, "the vote to finish", 8000);
     const v = await serverDoc(VOTE_PATH);
     eq(v.phase, "final", "phase");
     assert(!v.runoff, "went to a runoff");
-    eq(v.winner && v.winner.text, RAKE, "winner");
+    eq(v.winner && [v.winner.key, v.winner.text, v.winner.count], [key, textOf(key), 7], "winner");
+    eq(Object.values(v.results).sort(), [6, 6, 6, 7], "results");
     eq(Object.keys(v.ballots).length, 13, "ballots on the server");
-    eq(v.ballots[UID.ollie], keys, "Ollie's ballot");
+    eq(v.ballots[UID.ollie], [key], "Ollie's ballot");
     eq(v.decidedBy, "Ollie");
     await until(() => [ollie, mom, joe].every((c) => c.S.punishments[WK].phase === "final"), "everyone to see the result");
     assert(ollie.lastToast() === "The result is in", "toast: " + ollie.lastToast());
-    note(`results ${JSON.stringify(v.results)}`);
   };
-  await check(`6a. penalty: Ollie's deciding ballot for "${RAKE}" only finishes the vote under the rules`, () => ballot([opts[0]]));
+  await check("6a. penalty: before Ollie's ballot it is a dead heat, 6-6-6-6 of 12", () => {
+    const v = ollie.S.punishments[WK];
+    eq(opts.length, 4); eq(textOf(opts[0]), RAKE);
+    eq(opts.map((k) => Object.values(v.ballots).filter((b) => b.includes(k)).length), [6, 6, 6, 6]);
+    eq(Object.keys(v.ballots).length, 12);
+  });
+  for (const k of [opts[3], opts[2], opts[1]]) {
+    await check(`6b. penalty: one tick for "${textOf(k)}" decides it, 7-6-6-6`, () => ballot(k));
+    await restoreVote();
+  }
+  await check("6b. penalty: two ticks leave a tie: the app starts a runoff (so: exactly one tick on stage)", async () => {
+    await cast([opts[0], opts[1]]);
+    await until(async () => { const v = await serverDoc(VOTE_PATH); return v && v.runoff; }, "the runoff", 8000);
+  });
   await restoreVote();
-  await check("6b. penalty: a ballot for another option only (o1) still finishes it with the rake, no runoff", () => ballot([opts[1]]));
-  await restoreVote();
-  await check("6c. penalty: a ballot ticking every option still finishes it with the rake, no runoff", () => ballot(opts.slice()));
+  await check(`6c. penalty: one tick for "${RAKE}" (the show's own pick) decides it, 7-6-6-6`, () => ballot(opts[0]));
   await check("6d. penalty: Joe (the target) is asked for proof, posts it and a comment under the rules, and the family sees it", async () => {
     await until(() => home(joe).includes(`<b>Your penalty:</b> ${joe.ev(`esc(${JSON.stringify(RAKE)})`)}`), "Joe's 'Your penalty' notice");
     assert(await refused(mom.fs.doc(VOTE_PATH).update({ footage: { by: UID.mom, name: "Mom", note: "x", photo: FALLBACK_JPEG, ts: Date.now() } })), "Mom could post Joe's proof");
@@ -328,20 +342,14 @@ async function rehearsal(label, NOW) {
 
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 if (tz !== "America/Los_Angeles") console.log(`note: this machine's time zone is ${tz}; the demo is Monday 09:30 in America/Los_Angeles`);
-// The rules only take a post stamped between 3 days before and 1 day after the server's real clock, so the live post can only be
-// rehearsed for a Monday 09:30 inside that window: the demo itself (2026-12-14) while it is near, otherwise the nearest Monday.
-function demoTime() {
-  const ok = (t) => t > Date.now() - 3 * 86400000 + HOUR && t < Date.now() + 86400000 - HOUR;
-  const demo = Date.parse("2026-12-14T09:30:00-08:00");
-  if (ok(demo)) return demo;
-  const d = new Date(); d.setHours(9, 30, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  for (const t of [d.getTime(), d.getTime() + 7 * 86400000]) if (ok(t)) return t;
-  return null;
-}
-const DEMO = demoTime();
-if (DEMO) await rehearsal("the demo, Monday 09:30", DEMO);
-else console.log("\n(no Monday 09:30 is within the rules' 3-day window right now, so only the run as of now is rehearsed)");
-await rehearsal("right now", Date.now());
+// The Monday clock at its furthest: the demo of a week before the Monday it would start on now, still running (7 to 14 days
+// behind this Mac; demoRules takes 15), so every write of the show is far outside the three days of the real rules.
+const monday = mondayMorning();
+monday.setDate(monday.getDate() - 7);
+await rehearsal("the Monday clock, a week on", monday.getTime());
+await env.cleanup();
+env = await withRules(readFileSync(new URL("../firestore.rules", import.meta.url), "utf8"));
+await rehearsal("right now (--real-clock)", Date.now());
 
 console.log(`\n${passed} passed, ${failed} failed`);
 await env.cleanup();

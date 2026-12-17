@@ -1,0 +1,380 @@
+{
+  "_": "The recorded film (the stage page with ?film=1; npm run demo:record): its words and pictures, one entry per step (times and taps: buildFilm in scripts/demo/stage-player.js; the engine and every kind of cue: scripts/demo/stage-ad.js). at = seconds into the step, or \"aim:<label>\" / \"tap:<label>\" with delay. No voice: say = what the presenter says at each second of the film (also demo/SCRIPT.md and the practice video, npm run demo:record -- --lines). side: where a heading stands; only: [] = no phone in the shot.",
+  "say": [
+    {"at": 0.6, "text": "Most of us are good at setting goals. By Wednesday, nobody's checking."},
+    {"at": 5.8, "text": "This is Receipts, an app I built. It turns the week into a points game with your family or friends."},
+    {"at": 14.2, "text": "You describe your group, and it suggests tasks with points."},
+    {"at": 19.2, "text": "You can change any of them."},
+    {"at": 22.2, "text": "A short tour explains the rules."},
+    {"at": 26.4, "text": "You invite people with a link. They tap it, pick a name, and they're in."},
+    {"at": 36.4, "text": "Now thirteen people share one scoreboard, and everyone sees every post."},
+    {"at": 44.4, "text": "Five weeks later I'm third, five points behind first place, with a twelve-day streak."},
+    {"at": 52.3, "text": "The feed also sorts by top posts."},
+    {"at": 56.3, "text": "To post, I search for the task and add a photo. The points count right away."},
+    {"at": 65.2, "text": "Fifteen points puts me in first."},
+    {"at": 70.3, "text": "Everyone sees it on their own phone as it happens. They can react and comment, and I can write back."},
+    {"at": 82.2, "text": "The bell keeps a list of all of it."},
+    {"at": 86.2, "text": "Stories show what each person posted in the last day."},
+    {"at": 92.3, "text": "The standings cover this week, past weeks and all time, and show who leads each category."},
+    {"at": 102.3, "text": "You can compare two people, and see how often each beat the other."},
+    {"at": 108.6, "text": "Your profile keeps your active days, your best week and your badges."},
+    {"at": 115.2, "text": "There are three new challenges every Monday, the same for everyone."},
+    {"at": 120.4, "text": "Every post needs proof. This one claims a twenty-six mile run before breakfast."},
+    {"at": 126.8, "text": "That's a TV remote on a bed. I run this group, so I can void it, and the points are gone."},
+    {"at": 136.6, "text": "You can also report a post or block someone."},
+    {"at": 140.5, "text": "Whoever finishes last does a penalty. Anyone can add an idea, and then the group votes."},
+    {"at": 148.6, "text": "Votes stay hidden until everyone has voted. Mine is the last of thirteen."},
+    {"at": 154.4, "text": "That decides it. Last place proves it on video, like this one from last week."},
+    {"at": 160.8, "text": "On Monday every score goes back to zero."},
+    {"at": 164.6, "text": "Each week gets a summary, and a season keeps the records."},
+    {"at": 172.4, "text": "You can add your own tasks,"},
+    {"at": 176.3, "text": "post videos,"},
+    {"at": 180.2, "text": "use dark mode,"},
+    {"at": 183.4, "text": "share the standings,"},
+    {"at": 185.6, "text": "and be in several groups."},
+    {"at": 187.9, "text": "Next, I'm planning an iPhone app, QR code invites, and letting the group vote to void a post."},
+    {"at": 199.0, "text": "That's Receipts. I can take questions."}
+  ],
+  "steps": {
+    "title": {
+      "act": "open",
+      "lightAt": 0.0,
+      "lightIn": 0.05,
+      "room": [
+        {"at": 0.3, "do": "promises"},
+        {"at": 5.4, "do": "collapse"}
+      ],
+      "world": [
+        {"at": 0, "do": "mood", "mood": "black"},
+        {"at": 8.0, "do": "mood", "mood": "open"},
+        {"at": 8.0, "do": "pulse", "k": 1}
+      ],
+      "titles": [
+        {"at": 8.0, "kind": "mark", "hold": 4.0}
+      ],
+      "camera": [
+        {"at": 7.9, "target": "wide", "zoom": 1.08, "dur": 0.01},
+        {"at": 8.0, "target": "wide", "zoom": 1.0, "dur": 9}
+      ],
+      "music": [
+        {"at": 8.0, "do": "hit"}
+      ],
+      "frame": [
+        {"at": 12.0, "do": "photo", "src": "/__stage/photo/S27", "crop": [0.5, 0.42], "text": "Workout", "sub": "15 points", "creep": 0.035, "hold": 2.1},
+        {"at": 14.0, "do": "photo", "src": "/__stage/photo/S06", "crop": [0.5, 0.45], "text": "Read 30 minutes", "sub": "10 points", "creep": 0.035, "hold": 2.1},
+        {"at": 16.0, "do": "photo", "src": "/__stage/photo/S08", "crop": [0.5, 0.33], "text": "Walk 30 minutes", "sub": "8 points", "creep": 0.035, "hold": 2.2}
+      ]
+    },
+    "create": {
+      "act": "day1",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Describe your group", "sub": "It suggests tasks and what each one is worth.", "side": "r", "hold": 7.5},
+        {"at": 11.15, "kind": "feature", "text": "Change any task", "sub": "Points, category and how often it counts.", "side": "r", "hold": 2.9}
+      ],
+      "world": [
+        {"at": 0, "do": "mood", "mood": "day1"},
+        {"at": 0, "do": "shot", "shot": "macro", "focus": "day1", "sel": "#f-theme", "zoom": 1.9, "side": "l", "cut": true},
+        {"at": "tap:Suggest tasks", "do": "shot", "shot": "macro", "focus": "day1", "sel": ".ai-list .ai-row:nth-child(1)", "to": ".ai-list .ai-row:nth-child(4)", "zoom": 1.9, "side": "l", "dur": 2.4, "wait": 0.5, "cut": true, "delay": 0.9},
+        {"at": 8.0, "do": "shot", "shot": "hero-left", "focus": "day1", "cut": true},
+        {"at": 8.05, "do": "cards", "set": ["suggested-task-1", "suggested-task-2", "suggested-task-3", "suggested-task-4"], "layout": "column", "hold": 2.85, "from": "day1"},
+        {"at": 11.0, "do": "shot", "shot": "macro", "focus": "day1", "sel": ".ai-list .ai-row:nth-child(3)", "zoom": 2.0, "side": "l", "cut": true},
+        {"at": 14.12, "do": "shot", "shot": "orbit", "focus": "day1", "only": [], "cut": true},
+        {"at": 14.12, "do": "cards", "set": ["suggested-task-1", "suggested-task-2", "suggested-task-4", "suggested-task-5", "suggested-task-6", "composer-task-1", "suggested-task-2", "suggested-task-5", "composer-task-2", "suggested-task-1", "suggested-task-4"], "layout": "flight", "hold": 1.9}
+      ],
+      "music": [
+        {"at": 8.05, "do": "lift"}
+      ]
+    },
+    "invite": {
+      "act": "day1",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Invite with a link", "sub": "They pick a name and they’re in.", "side": "l", "hold": 8.5, "w": 780}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "hero-right", "focus": "day1", "cut": true},
+        {"at": 2.9, "do": "shot", "shot": "macro", "focus": "day1", "sel": "#inv-to", "zoom": 1.8, "to": "[data-act=\"inv-share\"]", "side": "r", "dur": 1.5, "wait": 0.4, "cut": true},
+        {"at": 5.35, "do": "shot", "shot": "macro", "focus": "mom", "sel": "#f-name, #j-name, [data-enter=\"do-join\"]", "zoom": 1.9, "to": "[data-act=\"do-join\"]", "side": "r", "dur": 0.8, "wait": 0.3, "cut": true},
+        {"at": "tap:Join the party", "do": "shot", "shot": "macro", "focus": "day1", "sel": "div.strip", "zoom": 1.9, "side": "r", "cut": true, "delay": 0.35}
+      ],
+      "music": [
+        {"at": "tap:Join the party", "do": "tick"}
+      ]
+    },
+    "family": {
+      "act": "day1",
+      "titles": [
+        {"at": 4.0, "kind": "big", "text": "13", "hold": 7.8, "from": "1"},
+        {"at": 4.6, "kind": "line", "text": "People on one scoreboard", "hold": 7.0, "side": "l"}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "macro", "focus": "day1", "sel": "div.strip", "zoom": 2.6, "cut": true},
+        {"at": 4.0, "do": "shot", "shot": "orbit", "cut": true},
+        {"at": 4.0, "do": "pulse", "k": 0.8},
+        {"at": 8.1, "do": "shot", "shot": "hero-right", "focus": "day1", "cut": true}
+      ],
+      "music": [
+        {"at": 4.0, "do": "hit"}
+      ]
+    },
+    "home": {
+      "act": "later",
+      "titles": [
+        {"at": 6.9, "kind": "feature", "text": "Where you stand", "sub": "Rank, points, time left and streak.", "side": "l", "hold": 4.9},
+        {"at": 12.0, "kind": "big", "text": "#3", "hold": 2.95}
+      ],
+      "world": [
+        {"at": 0, "do": "mood", "mood": "later"},
+        {"at": 0, "do": "wall", "dur": 4.5, "weeks": 5},
+        {"at": 4.5, "do": "pulse", "k": 1},
+        {"at": 4.5, "do": "shot", "shot": "fan", "cut": false},
+        {"at": 6.7, "do": "shot", "shot": "macro", "focus": "ollie", "sel": ".board-card .bc-nums", "zoom": 2.0, "to": ".board-card .bc-foot", "side": "r", "dur": 1.8, "wait": 1.2, "cut": true},
+        {"at": 12.0, "do": "shot", "shot": "hero-left", "focus": "ollie", "cut": true},
+        {"at": 12.0, "do": "pulse", "k": 0.5}
+      ],
+      "music": [
+        {"at": 4.5, "do": "hit"}
+      ]
+    },
+    "post": {
+      "act": "later",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Photo or video proof", "sub": "The points count as soon as you post.", "side": "l", "hold": 8.3, "w": 800},
+        {"at": "tap:Post", "kind": "big", "text": "+15", "hold": 2.4},
+        {"at": "tap:Post", "kind": "big", "text": "#1", "hold": 3.9, "from": "#3", "delay": 2.5}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "hero-right", "focus": "ollie", "cut": true},
+        {"at": 5.6, "do": "shot", "shot": "macro", "focus": "ollie", "sel": ".cmp-media img, .sheet img", "zoom": 1.7, "side": "r", "cut": true},
+        {"at": "aim:Post", "do": "shot", "shot": "macro", "focus": "ollie", "sel": "[data-act=\"confirm-log\"]", "zoom": 3.0, "cut": true},
+        {"at": "tap:Post", "do": "shot", "shot": "hero-left", "focus": "ollie", "cut": true},
+        {"at": "tap:Post", "do": "pulse", "k": 1},
+        {"at": "tap:Post", "do": "shot", "shot": "drift", "focus": "ollie", "cut": true, "delay": 2.5},
+        {"at": "tap:Post", "do": "pulse", "k": 0.8, "delay": 2.5}
+      ],
+      "music": [
+        {"at": "tap:Post", "do": "hit"},
+        {"at": "tap:Post", "delay": 2.5, "do": "hit"}
+      ]
+    },
+    "reacts": {
+      "act": "later",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Live on every phone", "sub": "Everyone can react and comment.", "side": "l", "hold": 5.4, "w": 640}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "fan", "free": "l", "cut": true},
+        {"at": 3.2, "do": "shot", "shot": "macro", "focus": "ollie", "sel": ".post:not(:has(.post-more)) .rx-row", "zoom": 2.0, "side": "r", "cut": true},
+        {"at": 5.9, "do": "shot", "shot": "hero-left", "focus": "ollie", "cut": true},
+        {"at": "tap:Comments", "do": "shot", "shot": "macro", "focus": "ollie", "sel": ".cm-item", "zoom": 2.5, "cut": true, "delay": 0.75}
+      ],
+      "music": []
+    },
+    "story": {
+      "act": "later",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Stories", "sub": "What each person posted in the last day.", "side": "l", "hold": 7.4}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "macro", "focus": "mom", "sel": "div.strip", "zoom": 1.9, "side": "r", "cut": true},
+        {"at": "tap:A story", "do": "shot", "shot": "hero-right", "focus": "mom", "cut": true, "delay": 0.12}
+      ],
+      "music": []
+    },
+    "board": {
+      "act": "rank",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Standings", "sub": "This week, past weeks and all time.", "side": "r", "hold": 6.1}
+      ],
+      "world": [
+        {"at": 0, "do": "mood", "mood": "day1"},
+        {"at": 0, "do": "shot", "shot": "hero-left", "focus": "ollie", "cut": true},
+        {"at": 6.7, "do": "cards", "set": ["leaderboard-row-1", "leaderboard-row-2", "leaderboard-row-3", "leaderboard-row-4", "leaderboard-row-5"], "layout": "column", "hold": 2.5, "from": "ollie"},
+        {"at": 9.5, "do": "shot", "shot": "hero-right", "focus": "ollie", "cut": true},
+        {"at": 9.65, "do": "cards", "set": ["category-leader-1", "category-leader-2", "category-leader-3", "category-leader-4"], "layout": "grid", "hold": 2.1, "from": "ollie"}
+      ],
+      "music": [
+        {"at": 6.7, "do": "lift"},
+        {"at": 9.5, "do": "tick"}
+      ]
+    },
+    "compare": {
+      "act": "rank",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Compare two people", "sub": "Points, weeks won and streaks.", "side": "r", "hold": 5.9}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "macro", "focus": "grandma", "sel": ".matchup", "zoom": 1.75, "side": "l", "cut": true},
+        {"at": 6.3, "do": "shot", "shot": "macro", "focus": "grandma", "sel": ".mu-score", "zoom": 2.7, "to": ".matchup > :last-child", "dur": 1.6, "wait": 0.6, "cut": true}
+      ],
+      "music": []
+    },
+    "profile": {
+      "act": "rank",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Your record", "sub": "Active days, best week and badges.", "side": "l", "hold": 5.2}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "hero-right", "focus": "ollie", "cut": true},
+        {"at": 2.8, "do": "shot", "shot": "macro", "focus": "ollie", "sel": ".heat", "zoom": 1.9, "side": "r", "cut": true},
+        {"at": 5.7, "do": "shot", "shot": "macro", "focus": "ollie", "sel": ".formguide", "zoom": 2.5, "to": ".cells", "dur": 1.2, "wait": 0.9, "cut": true},
+        {"at": 8.4, "do": "shot", "shot": "hero-left", "focus": "ollie", "cut": true},
+        {"at": 8.55, "do": "cards", "set": ["badge-1", "badge-2", "badge-3", "badge-4"], "layout": "column", "hold": 3.2, "from": "ollie"}
+      ],
+      "music": [
+        {"at": 8.5, "do": "lift"}
+      ]
+    },
+    "goals": {
+      "act": "rank",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Weekly challenges", "sub": "Three new ones every Monday, the same for everyone.", "side": "l", "hold": 7.4}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "hero-right", "focus": "mom", "cut": true},
+        {"at": 2.6, "do": "shot", "shot": "macro", "focus": "mom", "sel": ".chal:nth-child(1)", "zoom": 1.9, "to": ".chal:nth-child(3)", "side": "r", "dur": 2.2, "wait": 0.7, "cut": true}
+      ],
+      "music": []
+    },
+    "void": {
+      "act": "tension",
+      "titles": [
+        {"at": "tap:Void", "kind": "big", "text": "Voided", "hold": 1.3},
+        {"at": "tap:Void", "kind": "big", "text": "−15", "hold": 1.5, "delay": 1.35},
+        {"at": "tap:Void", "kind": "feature", "text": "Posts can be voided", "sub": "By the person who runs the group.", "side": "l", "hold": 2.6, "delay": 3.3}
+      ],
+      "world": [
+        {"at": 0, "do": "mood", "mood": "tension"},
+        {"at": 0, "do": "shot", "shot": "hero-right", "focus": "ollie", "cut": true},
+        {"at": "aim:Void", "do": "shot", "shot": "macro", "focus": "ollie", "sel": "[data-act=\"toggle-void\"][data-id=\"w0_matthew_fake\"]", "zoom": 3.0, "cut": true},
+        {"at": "tap:Void", "do": "shot", "shot": "hero-right", "focus": "ollie", "cut": true, "delay": 0.1},
+        {"at": "tap:Void", "do": "pulse", "k": 0.9}
+      ],
+      "frame": [
+        {"at": 0, "do": "photo", "src": "/__stage/photo/fake", "text": "“Ran 26 miles before breakfast”", "sub": "15 points claimed", "crop": [0.5, 0.6], "lift": 1.2, "creep": 0.012, "until": "aim:Void", "push": {"at": 9.0, "on": [0.6, 0.785], "zoom": 2.1, "dur": 3.2}}
+      ],
+      "music": [
+        {"at": "tap:Void", "do": "hit"}
+      ]
+    },
+    "vote": {
+      "act": "tension",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Last place does a penalty", "sub": "The group suggests ideas and votes.", "side": "r", "hold": 6.5},
+        {"at": 8.0, "kind": "tally", "rows": ["Rake the leaves", "Plan the next game night", "Make breakfast for everyone", "Walk the dog for a week"], "n": 6, "every": 0.5, "side": "r", "w": 770, "hold": 8.9},
+        {"at": "tap:Submit ballot", "delay": 1.5, "kind": "tallyWin", "row": 0},
+        {"at": 19.2, "kind": "feature", "text": "Proved on video", "side": "l", "hold": 3.6}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "macro", "focus": "grandma", "sel": ".ballot", "zoom": 1.75, "side": "l", "cut": true},
+        {"at": 3.4, "do": "shot", "shot": "hero-left", "focus": "ollie", "cut": true},
+        {"at": 7.0, "do": "shot", "shot": "macro", "focus": "ollie", "sel": ".ballot .opt:nth-child(3)", "zoom": 1.75, "to": "[data-act=\"submit-ballot\"]", "side": "l", "dur": 1.2, "wait": 3.9, "cut": true},
+        {"at": "tap:Submit ballot", "do": "pulse", "k": 1, "delay": 1.5},
+        {"at": "tap:Submit ballot", "do": "shot", "shot": "hero-left", "focus": "ollie", "cut": true, "delay": 1.5},
+        {"at": 19.0, "do": "shot", "shot": "hero-right", "focus": "grandma", "cut": true}
+      ],
+      "frame": [
+        {"at": 17.0, "do": "slip", "hold": 2.05, "label": "Penalty", "text": "Rake the leaves"}
+      ],
+      "music": [
+        {"at": "tap:Submit ballot", "delay": 1.5, "do": "hit"}
+      ]
+    },
+    "reset": {
+      "act": "resolve",
+      "titles": [
+        {"at": 0.05, "kind": "big", "text": "31", "hold": 1.95},
+        {"at": 2.0, "kind": "big", "text": "0", "hold": 5.95, "from": "31"},
+        {"at": 2.5, "kind": "line", "text": "Scores reset every Monday", "hold": 5.3}
+      ],
+      "world": [
+        {"at": 0, "do": "mood", "mood": "resolve"},
+        {"at": 0, "do": "shot", "shot": "drift", "focus": "ollie", "only": ["ollie"], "cut": true},
+        {"at": 2.0, "do": "shot", "shot": "orbit", "only": [], "cut": true},
+        {"at": 2.0, "do": "pulse", "k": 0.7}
+      ],
+      "music": [
+        {"at": 2.0, "do": "hit"}
+      ]
+    },
+    "summary": {
+      "act": "finale",
+      "titles": [
+        {"at": 0.3, "kind": "feature", "text": "Weekly summary", "sub": "Every week, kept.", "side": "r", "hold": 5.5, "w": 770},
+        {"at": 6.2, "kind": "feature", "text": "Seasons", "sub": "Most points, best week, longest streak.", "side": "l", "hold": 3.75, "w": 760}
+      ],
+      "world": [
+        {"at": 0, "do": "mood", "mood": "finale"},
+        {"at": 0, "do": "shot", "shot": "hero-left", "focus": "mom", "cut": true},
+        {"at": 2.4, "do": "shot", "shot": "macro", "focus": "mom", "sel": ".stmt .stmt-row:nth-child(1)", "zoom": 1.9, "to": ".stmt > :last-child", "side": "l", "dur": 1.5, "wait": 0.3, "cut": true},
+        {"at": 6.0, "do": "shot", "shot": "hero-right", "focus": "grandma", "cut": true},
+        {"at": 8.0, "do": "shot", "shot": "macro", "focus": "grandma", "sel": ".awards", "zoom": 1.9, "side": "r", "cut": true}
+      ],
+      "music": []
+    },
+    "more": {
+      "act": "finale",
+      "titles": [
+        {"w": 770, "at": 0.02, "kind": "name", "text": "Your own tasks", "side": "r", "hold": 1.674},
+        {"w": 800, "at": 1.734, "kind": "name", "text": "Suggested points", "side": "l", "hold": 1.674},
+        {"w": 770, "at": 3.449, "kind": "name", "text": "Video posts", "side": "r", "hold": 1.674},
+        {"w": 1000, "at": 5.163, "kind": "name", "text": "Dark mode", "side": "l", "hold": 1.674},
+        {"w": 1000, "at": 6.877, "kind": "name", "text": "Light mode", "side": "r", "hold": 1.674},
+        {"w": 1000, "at": 8.591, "kind": "name", "text": "Standings as an image", "side": "l", "hold": 1.674},
+        {"w": 1000, "at": 10.306, "kind": "name", "text": "Several groups", "side": "r", "hold": 1.674}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "macro", "focus": "mom", "sel": "#ct-name", "zoom": 1.9, "side": "l", "cut": true},
+        {"at": 1.714, "do": "shot", "shot": "orbit", "only": [], "cut": true},
+        {"at": 1.714, "do": "cards", "set": ["suggested-task-5", "suggested-task-6"], "layout": "column", "hold": 1.264, "box": [0.53, 0.14, 0.94, 0.86]},
+        {"at": 3.429, "do": "shot", "shot": "macro", "focus": "grandma", "sel": ".post-video", "zoom": 1.75, "side": "l", "cut": true},
+        {"at": 5.143, "do": "shot", "shot": "hero-right", "focus": "ollie", "cut": true},
+        {"at": 6.857, "do": "shot", "shot": "hero-left", "focus": "grandma", "cut": true},
+        {"at": 8.571, "do": "shot", "shot": "hero-right", "focus": "mom", "cut": true},
+        {"at": 10.286, "do": "shot", "shot": "hero-left", "focus": "ollie", "cut": true},
+        {"at": 0.0, "do": "pulse", "k": 0.35},
+        {"at": 1.714, "do": "pulse", "k": 0.35},
+        {"at": 3.429, "do": "pulse", "k": 0.35},
+        {"at": 5.143, "do": "pulse", "k": 0.35},
+        {"at": 6.857, "do": "pulse", "k": 0.35},
+        {"at": 8.571, "do": "pulse", "k": 0.35},
+        {"at": 10.286, "do": "pulse", "k": 0.35}
+      ],
+      "music": [
+        {"at": 1.714, "do": "tick"},
+        {"at": 3.429, "do": "tick"},
+        {"at": 5.143, "do": "tick"},
+        {"at": 6.857, "do": "tick"},
+        {"at": 8.571, "do": "tick"},
+        {"at": 10.286, "do": "tick"}
+      ]
+    },
+    "next": {
+      "act": "finale",
+      "roll": {"title": "Planned next", "from": 0.02, "every": 1.8, "size": 96, "hold": 8.95, "items": ["iPhone app", "QR code invites", "Sign in with Apple", "Home screen widgets", "Group votes to void a post"]},
+      "titles": [],
+      "world": [
+        {"at": 0, "do": "mood", "mood": "finale"},
+        {"at": 0, "do": "shot", "shot": "hero-right", "focus": "ollie", "cut": true}
+      ],
+      "music": []
+    },
+    "end": {
+      "act": "finale",
+      "titles": [
+        {"at": 2.5, "kind": "logo", "text": "Weekly goals with photo proof", "hold": "end"}
+      ],
+      "world": [
+        {"at": 0, "do": "shot", "shot": "orbit", "cut": true},
+        {"at": 0.0, "do": "cards", "set": ["leaderboard-row-1", "badge-1", "post-walk", "rank-card-first", "compare", "challenge-1", "post-read", "weekly-bars", "suggested-task-1"], "layout": "flight", "hold": 2.45},
+        {"at": 0, "do": "pulse", "k": 0.5},
+        {"at": 2.52, "do": "mood", "mood": "black"}
+      ],
+      "room": [
+        {"at": 2.5, "do": "receipt"}
+      ],
+      "music": [
+        {"at": 2.5, "do": "hit"}
+      ]
+    }
+  }
+}

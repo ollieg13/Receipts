@@ -117,9 +117,9 @@ await check("every event in the list is actually recorded somewhere in the app",
   eq(Object.keys(EVENTS).filter((name) => !triggered.has(name)), [], "events with no trigger");
   eq([...triggered].filter((name) => !EVENTS[name]), [], "triggers for events that aren't listed (they would be silently ignored)");
 });
-await check("every event is written up in FTUE.md", () => {
-  const doc = readFileSync(new URL("../FTUE.md", import.meta.url), "utf8");
-  assert(doc.includes(catalogMarkdown()), "FTUE.md's table is out of date: npm run ftue:report -- --catalog");
+await check("every event is written up in docs/FTUE.md", () => {
+  const doc = readFileSync(new URL("../docs/FTUE.md", import.meta.url), "utf8");
+  assert(doc.includes(catalogMarkdown()), "docs/FTUE.md's table is out of date: npm run ftue:report -- --catalog");
 });
 
 console.log("someone's first five minutes");

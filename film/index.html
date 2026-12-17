@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipts film</title>
+<style>html,body{margin:0;background:#000;height:100%}canvas{display:block;width:100vw;height:56.25vw}</style>
+<script type="importmap">{"imports":{"three":"/film/node_modules/three/build/three.module.js","three/addons/":"/film/node_modules/three/examples/jsm/"}}</script></head>
+<body><canvas id="film" width="1920" height="1080"></canvas>
+<script type="module">
+import { FILM } from "/film/engine/core.js"; import "/film/engine/out.js";
+const q = new URLSearchParams(location.search);
+if (q.has("t")) FILM.frame(+q.get("t"));
+if (q.has("play")) { await FILM.ready; const t0 = +(q.get("play") || 0), a = performance.now(); const go = async () => { await FILM.frame(t0 + (performance.now() - a) / 1000, { w: 960, h: 540, sub: 3 }); requestAnimationFrame(go); }; go(); }
+</script></body></html>

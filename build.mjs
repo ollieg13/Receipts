@@ -22,13 +22,13 @@ if (emulator) {
   config = { apiKey: "demo-key", authDomain: "demo-receipts.firebaseapp.com", projectId: "demo-receipts", appId: "demo-app", emulator: { auth: 9099, firestore: 8088 }, ...(process.env.RCPT_CACHE ? { cache: true } : {}) }; // RCPT_CACHE=1 turns the offline cache on for local testing
 } else {
   if (!existsSync(CONFIG)) {
-    console.error(`\nMissing ${CONFIG} — create it from the Firebase console (see SETUP.md, step 4).\n`);
+    console.error(`\nMissing ${CONFIG} — create it from the Firebase console (see docs/SETUP.md, step 4).\n`);
     process.exit(1);
   }
   config = JSON.parse(readFileSync(CONFIG, "utf8"));
 }
 
-// First-five-minutes statistics (FTUE.md) are off unless the config names the ingest server. Emulator: RCPT_FTUE=http://localhost:8790
+// First-five-minutes statistics (docs/FTUE.md) are off unless the config names the ingest server. Emulator: RCPT_FTUE=http://localhost:8790
 if (emulator && process.env.RCPT_FTUE) config.ftue = { url: process.env.RCPT_FTUE };
 let ftueOrigin = "";
 if (config.ftue && config.ftue.url) {

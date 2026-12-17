@@ -4,8 +4,9 @@
 //   scripts/demo/stage.html       contract [C]: window.Stage, "stage:ready" / "stage:scene" / "stage:state"
 //   scripts/demo/stage-player.js  contract [C]: StagePlayer (the reset before Play, taps that wait / re-tap once / get stuck,
 //                                 typing, the demo password typed inside the phone, the workout photo and the drawn
-//                                 stand-in, pause / resume / stop, a reset from elsewhere, Play from the server, reports),
-//                                 and the show itself (13 steps at the doc's times, its data in step with the JSON files)
+//                                 stand-in, pause / resume / stop, a reset from elsewhere, Play from the server, reports,
+//                                 the work done off screen and its hand-over, the room's questions, the film's holds),
+//                                 and the show itself (12 steps at their times, its data in step with the JSON files)
 //   scripts/demo/autoplay.mjs     the terminal's thin client: follows the show, exit 0 when done, 1 when stuck
 // The stage is the real one (scripts/demo/stage.mjs createStageServer + stage.html); the phones are a small lab page with
 // the real bridge, on their own origins. The effects (stage-fx.js/.css) are left out (empty files): they are FX's own tests.
@@ -66,6 +67,8 @@ const LAB_APP = `<!doctype html><html><head><meta charset="utf-8"><title>Lab pho
 <button data-act="flaky">Flaky</button><button data-act="never">Never</button><button data-act="dis" disabled>Disabled</button>
 <button data-act="opt" data-k="x">Option one</button><button data-act="opt" data-k="y">Option two</button>
 <button data-act="evil-target">Evil target</button>
+<select id="sel"><option value="this">This week</option><option value="overall">All time</option></select>
+<button data-act="onb-theme-generate">Suggest tasks</button><button data-act="share-invite">Invite</button>
 <div id="form"><input id="name"></div><input id="pw" type="password">
 <input type="file" id="photo-input" accept="image/*" hidden><button data-act="pick-photo">Photo</button>
 <div id="logs"></div><div class="spacer"></div><button data-act="far">Far</button><div style="height:800px"></div>
@@ -86,6 +89,9 @@ const LAB_APP = `<!doctype html><html><head><meta charset="utf-8"><title>Lab pho
     if (a === "b") mark("after-b"); if (a === "d") mark("after-d"); if (a === "far") mark("after-far");
     if (a === "flaky" && clicks.flaky >= 2) mark("after-flaky");
     if (a === "pick-photo") log("picker-opened");
+    if (a === "onb-theme-generate") { var draws = []; for (var i = 0; i < 40; i++) draws.push(Math.random()); // as the app does: a shuffle, then the rows
+      log("order:" + [1, 2, 3, 4, 5, 6, 7, 8].sort(function () { return Math.random() - 0.5; }).join("") + ":" + (new Set(draws).size === 40)); document.getElementById("slot").insertAdjacentHTML("beforeend", '<i class="ai-row"></i>'); }
+    if (a === "share-invite") { var l = document.createElement("span"); l.className = "inv-link"; l.textContent = location.host + "/?join=ABCDE"; document.getElementById("logs").appendChild(l); }
   });
   document.addEventListener("input", function (e) {
     if (e.target.id !== "name") return;
@@ -96,6 +102,7 @@ const LAB_APP = `<!doctype html><html><head><meta charset="utf-8"><title>Lab pho
   document.addEventListener("change", function (e) {
     var el = e.target;
     if (el.id === "name") log("changed:" + el.value);
+    if (el.id === "sel") log("sel:" + el.value);
     if (el.id === "pw") log("pw:" + el.value);
     if (el.dataset && el.dataset.act === "photo-file") {
       var f = el.files && el.files[0]; if (!f) return;
@@ -393,6 +400,20 @@ try {
     eq(count(t, "changed:" + text), 1, "the whole text, then change");
   });
 
+  await check("bridge: select sets a <select> and the app hears it; null is its first option; no such field: false", async () => {
+    eq([(await send("select", ["#sel", "overall"])).value, (await send("select", ["#sel", null])).value, (await send("select", ["#nothing", "x"])).value], [true, true, false]);
+    const t = await labText();
+    eq([count(t, "sel:overall"), count(t, "sel:this")], [1, 1]);
+  });
+
+  await check("bridge: Suggest tasks keeps the built-in list in its own order (ids stay unique), and Math.random is itself again after it", async () => {
+    await send("click", ['[data-act="onb-theme-generate"]']);
+    eq(count(await labText(), "order:12345678:true"), 1, await labText());
+    await sleep(200);
+    await send("click", ['[data-act="share-invite"]']); await sleep(50);
+    assert((await labText()).includes("receipts-crew.web.app/?join=ABCDE"), "the invite link shows the deployed app's host");
+  });
+
   await check("bridge: typeSecret types the demo password from the phone's own /__start, and never sends it back", async () => {
     const r = await send("typeSecret", ["#pw", "password", 2], { ms: 8000 });
     eq([r.ok, r.value], [true, true]);
@@ -489,11 +510,11 @@ try {
     eq(y, 0);
   });
 
-  await check("StagePlayer.script: the 13 steps of the show at the doc's times, on beats that exist; its data matches the JSON files", async () => {
+  await check("StagePlayer.script: the 12 steps of the show at their times, on beats that exist; its data matches the JSON files", async () => {
     const r = await stage.ev("({ script: StagePlayer.script, total: StagePlayer.totalMs, d: StagePlayer.defaults, scenes: Stage.config.scenes.map((s) => ({ key: s.key, beats: s.beats.map((b) => b.id) })) })");
-    eq(r.script.map((s) => s.id), ["title", "signup", "create", "invite", "join", "family", "home", "post", "reacts", "void", "vote", "standings", "next"]);
-    eq(r.script.map((s) => s.at), [0, 25, 40, 65, 75, 85, 100, 115, 126, 150, 180, 210, 245], "Title 0:00, Day 1 0:25 … coming next 4:05");
-    eq(r.total, 280000, "about 4:40");
+    eq(r.script.map((s) => s.id), ["title", "create", "invite", "join", "family", "home", "post", "reacts", "void", "vote", "standings", "next"]);
+    eq(r.script.map((s) => s.at), [0, 17, 31, 37, 43, 53, 67, 81, 93, 120, 148, 164], "Title 0:00, Setup 0:17 … coming next 2:44 (the interactive ad)");
+    eq(r.total, 188000, "3:08");
     // Standings is tapped twice (to reach Posts for the void, then for the standings), in the tab bar: Home's rank card is
     // a [data-act="tab"][data-tab="standings"] too, and comes first in the page
     const taps = [...readFileSync(path.join(ROOT, "scripts", "demo", "stage-player.js"), "utf8").matchAll(/tap\("ollie", "Standings", `([^`]*)`/g)].map((m) => m[1]);
@@ -503,16 +524,23 @@ try {
       assert(sc && sc.beats.includes(s.beat), `step ${s.id}: ${s.scene}/${s.beat} is on the stage`);
       assert(s.say && s.say.length > 10, `step ${s.id} has its words`);
     }
-    assert(r.script[0].say.startsWith("Every family makes plans.") && r.script[12].say.endsWith("Post the proof."), "the first and last words (the ad's voiceover, scripts/demo/ad-copy.json)");
-    // the post waits for its moment: "So Ollie does his workout..." fills the wait, "Post. Plus fifteen..." comes with the tap on Post
-    eq(r.script.filter((s) => "cue" in s).map((s) => [s.id, s.say.split(/\s+/).slice(0, s.cue).join(" "), s.say.split(/\s+/)[s.cue]]), [["post", "So Ollie does his workout. Tap plus. Pick the task. Add the photo.", "Post."]], "the post's cue");
+    assert(r.script[0].say.startsWith("It's easy to set a goal on Monday.") && r.script[11].say.endsWith("Weekly goals, with photo proof."), "the first and last words (the ad's voiceover, scripts/demo/ad-copy.json)");
+    // the post waits for its moment: what it is worth first, "The post goes up..." with the tap on Post
+    eq(r.script.filter((s) => "cue" in s).map((s) => [s.id, s.say.split(/\s+/).slice(0, s.cue).join(" "), s.say.split(/\s+/)[s.cue]]), [["post", "A workout is worth fifteen points, which is enough for first place.", "The"]], "the post's cue");
     const src = readFileSync(path.join(ROOT, "scripts", "demo", "stage-player.js"), "utf8");
     assert(/tap\("ollie", "Post", act\("confirm-log"\), \{.*cue: true \}\)/.test(src), "the Post tap carries the cue");
     assert(/id: "reacts"[^\n]*\n\s*\{ do: "reveal", member: "ollie", phones: \["ollie", "mom", "grandma"\][^\n]*optional: true/.test(src), "the reactions beat first scrolls the phones to Ollie's post (optional)");
     assert(/id: "void"[^\n]*\n\s*stage\("later", "void"\),\n\s*\{ do: "scroll", phone: "mom", dy: -6000 \}, \{ do: "scroll", phone: "grandma", dy: -6000 \}/.test(src), "the void beat scrolls Mom and Grandma back to the top");
+    assert(/\{ do: "reveal", target: fake, phones: \["ollie"\][^\n]*\n[^\n]*\n\s*\{ do: "open", ask: "fake"/.test(src), "Matthew's post is on the phone before the room is asked about it");
+    assert(/id: "title"[^\n]*hideBy: 16/.test(src) && /\]\.map\(\(x\) => Object\.assign\(x, \{ hidden: true \}\)\)/.test(src), "the account is made under the title, off screen");
+    // the cues of the film wait for these taps: the labels have to exist
+    const labels = [...src.matchAll(/tap\("\w+", "([^"]+)"/g)].map((m) => m[1]), copy = readJson(path.join(ROOT, "scripts", "demo", "ad-copy.json"));
+    eq(Object.keys(copy.steps), r.script.map((s) => s.id), "ad-copy.json has the same steps");
+    const whens = JSON.stringify(copy.steps).match(/"(?:aim|tap):[^"]+"/g).map((w) => JSON.parse(w).replace(/^(aim|tap):/, ""));
+    eq([...new Set(whens)].filter((w) => !labels.some((l) => l.startsWith(w))), [], "every aim: and tap: cue has its tap");
     const day1 = readJson(STAGE_FILES.day1), family = readJson(STAGE_FILES.family), live = readJson(path.join(ROOT, "demo", "gullick", "live.json"));
-    eq([r.d.email, r.d.name, r.d.colorIdx, r.d.colorButton, r.d.partyName, r.d.description, r.d.firstPost],
-      [day1.account.email, day1.account.name, day1.account.colorIdx, day1.account.colorButton, day1.party.name, day1.tasks.description, day1.firstPost.caption], "day1.json");
+    eq([r.d.email, r.d.name, r.d.colorIdx, r.d.colorButton, r.d.partyName, r.d.description],
+      [day1.account.email, day1.account.name, day1.account.colorIdx, day1.account.colorButton, day1.party.name, day1.tasks.description], "day1.json");
     eq(r.d.fakePostId, live.fakeVoided.postId, "live.json fakeVoided.postId");
     eq(r.d.liveTask, family.liveTask || family.thisWeek.liveTask, "family.json liveTask");
     assert(!JSON.stringify(r).includes(family.login.password), "no password in the player");
@@ -701,6 +729,82 @@ try {
     await until(async () => (await playerState()) === "done", 20000, "done (fast)");
     const ev2 = await T();
     eq([ev2.filter((e) => e.n === "player:cue").length, ev2.find((e) => e.n === "player:step").d.cue], [0, null], "fast: no cue");
+  });
+
+  await check("a question for the room: with nobody playing it stays up 3.5 s at most and the show moves up; a room that has answered moves it up too", async () => {
+    const show = [
+      { id: "q1", at: 0, scene: "day1", beat: "signup", label: "Ask", say: "One.", acts: [{ do: "open", ask: "fake", ms: 4200, lead: 800 }, { do: "ready", ask: "fake" }, { do: "gather", ask: "fake" }] },
+      { id: "q2", at: 6, scene: "day1", beat: "signup", label: "Until", say: "Two.", acts: [{ do: "until", s: 1 }, { do: "tap", phone: "day1", label: "Alpha", target: '[data-act="a"]' }, { do: "tap", phone: "day1", label: "Bravo", target: '[data-act="b"]', if: "fake:real" }, { do: "tap", phone: "day1", label: "Charlie", target: '[data-act="c"]', if: "fake:fake" }, { do: "spare", by: "players", ms: 1500 }, { do: "spare", by: "players", is: "few", ms: 9000 }] },
+      { id: "q3", at: 10, scene: "day1", beat: "signup", label: "After", say: "Three.", acts: [] },
+    ];
+    const run = async (room) => {
+      await stage.ev(`(() => { __T.ev.length = 0; window.__room0 = window.StageRoom; const t0 = performance.now(), ms = () => Math.round(performance.now() - t0); window.__ask = { open: null, close: null, ready: null };
+        window.StageRoom = Object.assign({ open(id, ms0, lead) { __ask.open = { id, ms: ms0, lead, at: ms() }; }, formReady(id) { __ask.ready = id; }, close(id) { __ask.close = { id, at: ms() }; }, choiceText: () => null }, ${room});
+        StagePlayer.setShow(${JSON.stringify(show)}); StagePlayer.play({ reset: false }); return true; })()`);
+      await until(async () => (await playerState()) === "done", 25000, "done");
+      const q = await stage.ev("(() => { const q = window.__ask; window.StageRoom = window.__room0; return q; })()"), ev = await T(), at = (i) => ev.filter((e) => e.n === "player:step")[i].t, tap = ev.find((e) => e.n === "player:tap").t;
+      return { ms: [q.open.ms, q.open.lead, q.ready], taps: ev.filter((e) => e.n === "player:tap").map((e) => e.d.label), asked: q.close.at - q.open.at, two: at(1) - at(0), tap: tap - at(1), three: at(2) - at(0) };
+    };
+    const near = (n, want, by, what) => assert(Math.abs(n - want) <= by, `${what}: ${Math.round(n)} ms, not about ${want}`);
+    const none = await run(`{ playing: false, allIn: () => false, outcome: () => "none" }`);
+    eq(none.ms, [2700, 800, "fake"], "nobody plays: the question stands for 3.5 s, the time to read it included"); eq(none.taps, ["Alpha"], "what depends on an outcome is left out"); near(none.asked, 3500, 500, "and closes then");
+    near(none.two, 4500, 600, "the next step comes 1.5 s early"); assert(none.tap >= 1000, "until 1 s into the step: " + none.tap); near(none.three, 7000, 700, "spare gives back the scoreboard's 1.5 s");
+    const some = await run(`{ playing: true, allIn: () => performance.now() - t0 > 600, outcome: (by) => (by === "fake" ? "fake" : "some") }`);
+    eq(some.ms, [4200, 800, "fake"], "a room gets its whole time"); eq(some.taps, ["Alpha", "Charlie"], "if: only with that outcome"); near(some.asked, 1600, 700, "unless everyone has answered"); near(some.two, 6000 - (5000 - some.asked), 700, "then the show moves up too"); near(some.three - some.two, 4000, 500, "its scoreboard keeps its time");
+  });
+
+  await check("off screen: hidden work sends no finger and no events; what isn't done by hideBy is done on screen in the next step, and the show gets that much longer", async () => {
+    const show = [
+      { id: "h1", at: 0, scene: "title", beat: "title", label: "Title", say: "Hidden.", hideBy: 1.2, acts: [{ do: "stage", scene: "title", beat: "title" },
+        ...[{ do: "tap", phone: "day1", label: "Alpha", target: '[data-act="a"]', after: "#after-a" }, { do: "type", phone: "day1", sel: "#name", text: "Ollie" },
+          { do: "tap", phone: "day1", label: "Late", target: '[data-act="late"]', after: "#after-late" }, // (there 1.5 s after Alpha: too late to stay hidden)
+          { do: "tap", phone: "day1", label: "Delta", target: '[data-act="d"]', after: "#after-d" }].map((a) => Object.assign(a, { hidden: true }))] },
+      { id: "h2", at: 3, scene: "day1", beat: "create", label: "On screen", say: "On screen.", acts: [{ do: "stage", scene: "day1", beat: "create" }, { do: "until", s: 2 }, { do: "tap", phone: "day1", label: "Echo", target: '[data-act="e"]' }] },
+      { id: "h3", at: 7, scene: "day1", beat: "create", label: "After", say: "After.", acts: [] },
+    ];
+    sv.fresh = false; // (every phone starts over: no Late button yet)
+    await stage.ev(`__T.ev.length = 0; StagePlayer.setShow(${JSON.stringify(show)}); StagePlayer.play(); true`);
+    await until(async () => ["done", "error"].includes(await playerState()), 60000, "the show");
+    eq([await playerState(), await stage.ev("StagePlayer.error")], ["done", null]);
+    sv.fresh = true;
+    const ev = await T(), step = ev.filter((e) => e.n === "player:step").map((e) => e.t), in1 = ev.filter((e) => /aim|tap|type/.test(e.n) && e.t < step[1]), taps = ev.filter((e) => e.n === "player:tap");
+    eq(in1.map((e) => e.n + " " + e.d.label), [], "nothing of it is shown under the title");
+    eq(taps.map((e) => e.d.label), ["Late", "Delta", "Echo"], "the rest, in front of everybody, before the step's own work");
+    const lines = (await phoneText("day1")).split("\n").map((l) => l.trim()), n = (l) => lines.filter((x) => x === l).length;
+    eq([n("click:a"), n("changed:Ollie"), n("click:late"), n("click:d")], [1, 1, 1, 1], "each once");
+    const at = (l) => taps.find((e) => e.d.label === l).t, over = step[2] - step[0] - 7000;
+    assert(at("Late") - step[1] >= 600, "with the finger first: " + (at("Late") - step[1]));
+    assert(over > 1000 && over < 6000, "the show is longer by the time it took: " + over + " ms");
+    assert(at("Echo") - at("Delta") >= 1500, "the step's own times count from after it: " + (at("Echo") - at("Delta")));
+  });
+
+  await check("sleep {film}: the step lasts until the film lets go (StageAd.holding), at most that much longer", async () => {
+    const show = [{ id: "s1", at: 0, scene: "day1", beat: "signup", label: "Hold", say: "Hold.", acts: [{ do: "sleep", ms: 400, film: 1500 }, { do: "tap", phone: "day1", label: "Alpha", target: '[data-act="a"]' }] }];
+    const run = async (holding) => {
+      await stage.ev(`(() => { __T.ev.length = 0; window.__ad0 = window.StageAd; const t0 = performance.now(); window.StageAd = { get holding() { return ${holding}; } }; StagePlayer.setShow(${JSON.stringify(show)}); StagePlayer.play({ reset: false }); return true; })()`);
+      await until(async () => (await playerState()) === "done", 20000, "done");
+      const ev = await T(); await stage.ev("window.StageAd = window.__ad0; true");
+      return ev.find((e) => e.n === "player:aim").t - ev.find((e) => e.n === "player:step").t;
+    };
+    const free = await run("false"), short = await run("performance.now() - t0 < 1500"), long = await run("true");
+    assert(free < 1100, "free: " + free); assert(short > free + 300 && short < long, "held until it lets go: " + short); assert(long >= 1850 && long < 2900, "never longer than its limit: " + long);
+  });
+
+  await check("StagePlayer.rect: where an element is on a phone's screen (a close-up is framed on it); nothing there: null", async () => {
+    const r = await stage.ev(`StagePlayer.rect("ollie", '[data-act="a"]')`);
+    assert(r && r.vw === 390 && r.w > 0 && r.h > 0 && r.y >= 0, "a box: " + JSON.stringify(r));
+    eq(await stage.ev(`Promise.all([StagePlayer.rect("ollie", "#nothing"), StagePlayer.rect("nobody", "#title")])`), [null, null]);
+  });
+
+  await check("the keyboard stays with the stage while the show plays, also when a phone focuses a field of its own", async () => {
+    const show = [{ id: "k1", at: 0, scene: "day1", beat: "signup", label: "Focus", say: "Focus.", acts: [{ do: "sleep", ms: 2500 }] }];
+    await stage.ev(`StagePlayer.setShow(${JSON.stringify(show)}); StagePlayer.play({ reset: false }); true`);
+    await until(async () => (await playerState()) === "playing", 15000, "playing");
+    const grab = `(async () => { const f = Stage.phone("day1").iframe; f.focus(); const had = document.activeElement === f; await new Promise((r) => setTimeout(r, 250)); return [had, document.activeElement === f]; })()`;
+    eq(await stage.ev(grab), [true, false], "taken back");
+    eq(await stage.ev("StagePlayer.pause()"), true);
+    eq(await stage.ev(grab), [true, true], "not while it is paused: the presenter types");
+    await stage.ev("Stage.takeKeys(); StagePlayer.stop(); true");
   });
 
   await check("reveal (the reactions beat): the phones scroll to the member's newest live post, from the feed's post event", async () => {

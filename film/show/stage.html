@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipts</title><link rel="icon" href="/icon.png"><meta name="viewport" content="width=device-width">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#dfe5e2;font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;color:#14171a}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#dfe5e2;opacity:0;transition:opacity .5s}.on video{opacity:1}
+#lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:8vw;padding:0 6vw;background:radial-gradient(circle at 62% 42%,#eef2f0,#c9d4d1);transition:opacity .5s}.on #lobby{opacity:0;pointer-events:none}
+h1{font-size:min(7vw,12vh);font-weight:600;letter-spacing:-.025em;line-height:1.05}p{font-size:min(2.1vw,3.6vh);line-height:1.35;color:#565e64;margin-top:1.1em}
+#play{margin-top:min(3.6vw,6vh);font-family:inherit;font-weight:600;font-size:min(2.2vw,3.8vh);line-height:1;color:#fff;background:#0a7a33;border:0;border-radius:999px;padding:.95em 2em;cursor:pointer}#play:hover{background:#086a2c}#play:focus-visible,#again:focus-visible{outline:3px solid #14171a;outline-offset:3px}
+#code{text-align:center;flex:none}#card{width:min(35vw,64vh);aspect-ratio:1;background:#fff;border-radius:min(2vw,3.4vh);padding:min(2vw,3.4vh);box-shadow:0 1.4vw 3.6vw rgba(28,36,42,.16)}#card img{width:100%;height:100%;display:block}
+#code p{margin-top:1.2em;font-size:min(1.6vw,2.8vh)}#count{color:#14171a;font-weight:600}
+#again{position:fixed;left:18px;top:18px;font:500 15px/1 -apple-system,system-ui,sans-serif;color:#14171a;background:rgba(255,255,255,.72);border:0;border-radius:999px;padding:10px 16px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .3s}.on #again{opacity:.3;pointer-events:auto}.on.moved #again,.on #again:focus-visible,.on.still #again{opacity:1}.on:not(.moved):not(.still){cursor:none}
+</style></head><body>
+<video id="film" src="/film.mp4" preload="auto" playsinline></video>
+<div id="lobby"><div><h1>Receipts</h1><p>Scan the code to follow along<br>on your phone.</p><button id="play" type="button">Play</button></div>
+<div id="code"><div id="card"><img id="qr" alt="QR code for the phones"></div><p id="count">&nbsp;</p></div></div>
+<button id="again" type="button">Restart</button>
+<script>
+// Space: play or pause. R: restart. F: full screen. Arrow keys: five seconds back or on.
+const $ = (i) => document.getElementById(i), film = $("film"), body = document.body; let mode = "lobby", link = null, idle = 0;
+const tell = () => fetch("/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode, t: film.currentTime || 0 }) }).catch(() => {});
+const set = (m) => { mode = m; body.classList.toggle("on", m !== "lobby"); body.classList.toggle("still", m === "paused" || m === "over"); tell(); };
+const full = () => document.documentElement.requestFullscreen?.().catch(() => {});
+async function play() { if (mode === "over") return; try { await film.play(); } catch (e) { $("count").textContent = "The film can’t play here: " + e.message; } }
+function restart() { film.pause(); set("lobby"); film.currentTime = 0; tell(); $("play").focus({ preventScroll: true }); }
+$("play").onclick = () => { if (!document.fullscreenElement) full(); play(); }; $("again").onclick = (e) => { e.currentTarget.blur(); restart(); };
+film.onplaying = () => set("playing"); film.onpause = () => { if (mode === "playing" && !film.ended) set("paused"); }; film.onended = () => set("over"); film.onseeked = () => { if (mode !== "lobby") { if (mode === "over" && !film.ended) mode = film.paused ? "paused" : "playing"; set(mode); } };
+film.onwaiting = () => { if (mode === "playing") fetch("/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "paused", t: film.currentTime }) }).catch(() => {}); };
+setInterval(() => { if (mode === "playing" && !film.seeking && film.readyState > 2) tell(); }, 1000);
+addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return; const k = e.key.toLowerCase(); if (k === " ") { e.preventDefault(); if (mode === "playing") film.pause(); else { if (mode === "lobby" && !document.fullscreenElement) full(); play(); } } else if (k === "r") restart(); else if (k === "f") document.fullscreenElement ? document.exitFullscreen() : full(); else if (mode !== "lobby" && (k === "arrowleft" || k === "arrowright")) film.currentTime = Math.max(0, Math.min(film.duration - 0.1, film.currentTime + (k === "arrowleft" ? -5 : 5))); });
+addEventListener("mousemove", () => { body.classList.add("moved"); clearTimeout(idle); idle = setTimeout(() => body.classList.remove("moved"), 1800); });
+new EventSource("/events").onmessage = (m) => { const d = JSON.parse(m.data); if (d.link !== link) { link = d.link; $("card").style.visibility = link ? "visible" : "hidden"; if (link) $("qr").src = "/qr.svg?" + encodeURIComponent(link); } $("count").textContent = !link ? "No Wi-Fi: phones can’t join yet" : d.phones === 1 ? "1 phone connected" : d.phones ? d.phones + " phones connected" : "Use the same Wi-Fi as this Mac"; };
+tell(); $("play").focus({ preventScroll: true });
+</script></body></html>

@@ -12,11 +12,13 @@
 //                         asked, ?page=N):
 //                           generation, boot   a change of either = the demo was reset: every phone reloads its start address
 //                           day1               {code} of the Day-1 party, or null
-//                           clockOffset        ms the app's clock runs ahead (--rehearse)
+//                           clockOffset        ms the app's clock runs ahead of this Mac (negative: behind; run.mjs "the Monday clock")
 //                           beat               the last {scene, beat, at} the page reported
 //                           phone              {audienceUrl: string|null, audience: n}  the phone gateway's AUDIENCE link (the
 //                                              lobby's "Scan to follow along live" QR) and how many audience devices are in;
-//                                              audienceUrl is null when the gateway is off
+//                                              audienceUrl is null when the gateway is off; room {following, reactions,
+//                                              comments} (the audience following the film: open streams, and the reactions
+//                                              and comments their phones made this run) when the gateway gives one
 //                           events             the live event feed, last 60, ascending id (createEventFeed below):
 //                                              [{id, at, kind, member, who, emoji, text, party, target, scene, quote?}]
 //                                              id: integer, increasing for the life of the server process; at: ms epoch
@@ -28,7 +30,7 @@
 //                                              "later" (the family party); quote: a comment's own words (comments only).
 //                                              The presenter's own actions seen by the family bot are events too:
 //                                              {kind:"post", member:"ollie"}, {kind:"void", member:"ollie", target:<post>},
-//                                              {kind:"vote", member:"ollie"|null, text:"Joe: Rake the leaves at Grandma's"},
+//                                              {kind:"vote", member:"ollie"|null, text:"Joe: Rake the leaves"},
 //                                              {kind:"party", member:"ollie", scene:"day1"}, {kind:"join", member:"mom",
 //                                              scene:"day1"}. Cleared on a reset (generation bump).
 //                           fresh              true right after a seed/reset until the presenter changes something (a Day-1
@@ -40,14 +42,41 @@
 //                                              demo:autoplay); fast (bool) and reset (true/false, or null: the player's own
 //                                              choice, reset unless fresh) from that POST's optional JSON body
 //                           player             the last report the page POSTed to /__stage/player, or null
-//   GET  /__stage/qr.svg       QR code (SVG) of phone.audienceUrl; 404 when there is none
+//   GET  /__stage/qr.svg       QR code (SVG) of phone.audienceUrl; 404 when there is none. ?px=<n> (the size it is shown at, 100-2000)
+//                              makes every module a whole number of pixels: no soft edges at that size
 //   GET  /__stage/live-photo   the workout photo for the live post (demo/gullick/live/workout.*, else the copy on the Desktop),
 //                              with its Content-Type; 404 when there is none
 //   GET  /__stage/player.js    scripts/demo/stage-player.js  (these three: read on every request, no-store, 404 until the
 //   GET  /__stage/fx.js        scripts/demo/stage-fx.js       file exists)
 //   GET  /__stage/fx.css       scripts/demo/stage-fx.css
 //   GET  /__stage/ad.js        scripts/demo/stage-ad.js (the ad layer: music, voiceover, taglines; read on every request)
+//   GET  /__stage/world.js     scripts/demo/stage-world.js (the ad's 3D world: backdrop, 3D phones, photo flight, giant type)
+//   GET  /__stage/room.js      scripts/demo/stage-room.js (the room on the big screen: the questions, the score, the receipt)
 //   GET  /__stage/ad/<file>    demo/.ad/<file>: ad.json and the .m4a audio npm run demo:ad rendered; 404 until then
+//   GET  /__stage/cards/<file> demo/.ad/cards/<file>: cards.json and the PNGs scripts/demo/cards.mjs captured (single elements of
+//                           the app, for the film); 404 until then
+//   GET  /__stage/ad/copy.json scripts/demo/ad-copy.json, the film's script, read on every request (stage-ad.js: the cues as
+//                              they are now, and everything but the sound when nothing has been rendered)
+//   THE ROOM (the interactive ad; its rules are scripts/demo/room.mjs, run.mjs's phone gateway plays in the same room):
+//   GET  /__stage/room/stream  text/event-stream: "event: room" (RoomView) at once and after every change, at most 12 a second
+//                              (the latest wins), "event: me" (the laptop's own MeView: its receipt when no phone plays)
+//                              and ": ping" every 15 s; at most 8 at a time (then 503)
+//   GET  /__stage/room         the RoomView as it is now
+//   POST /__stage/room         JSON {do: "open", id, ms, lead?} | {do: "ready", id} | {do: "close", id} | {do: "hold", id} |
+//                              {do: "resume", id} | {do: "last", stage: "dark" | "lit" | "reset" | null} | {do: "answer", id, key} |
+//                              {do: "tap", n} | {do: "run"} | {do: "lobby", fresh?} | {do: "over"}
+//                              -> RoomView (400 for anything else). answer and tap are the laptop's own ("stage": a vote that
+//                              is never ranked). "lobby" re-reads the questions (ad-copy.json, family.json); in the lobby
+//                              already, it keeps the answers unless fresh is true
+//   GET  /__stage/wall.json    {photos: [{id, url, w, h, who, text}]}: the family's REAL photos of the manifest npm run demo:photos
+//                              writes (source "photo"; never WALL_LEFT_OUT); [] when there is none. who, text: the member and
+//                              the caption of the post that shows it ("Grandma", "Out the door at 6:15..."), or null
+//   GET  /__stage/wall/<id>.jpg   one of them
+//   GET  /__stage/photo/S27       a photo on the wall for the whole screen: its big still when there is one, else the wall's copy
+//   GET  /__stage/photo/fake      Matthew's fake post's photo (the question "Real or fake?"), and the proof that last week's
+//   GET  /__stage/photo/penalty   loser did his penalty (Nick, Grandma's car): for the whole screen, so from the big stills
+//                              npm run demo:photos keeps (demo/gullick/.build/film/<shot>.jpg), else the app's own size; 404
+//                              without a manifest, and when the slot only has a drawn stand-in
 //   POST /__stage/reload  bumps the generation (run.mjs --reset calls it): every phone on the stage restarts
 //   POST /__stage/beat    the page says which beat is showing ({scene, beat}); handed to onBeat() if one was given
 //   POST /__stage/day1-reset  Shift+R in a scene with the Day-1 phone: onDay1Reset() frees the Day-1 email (run.mjs)
@@ -56,7 +85,8 @@
 //   POST /__stage/player  (the stage page) JSON {state: "idle"|"resetting"|"playing"|"paused"|"done"|"error", step, total,
 //                         scene, beat, say, label, elapsedMs, error, page} -> stored as state.player (plus at: server ms);
 //                         page: the reporting page's id. A report of a page with nothing on doesn't replace another
-//                         page's run that reported in the last 15 s (keepReport)
+//                         page's run that reported in the last 15 s (keepReport). The room follows it as a safety net: "playing"
+//                         outside a run starts one, "done" ends it
 //   POST /__stage/reset   (the stage page, before Play) the same full reset as "npm run demo:reset": onReset() (run.mjs runs
 //                         exactly that command); answers when it is done: {ok, generation, ms} or {ok: false, error}
 //                         (the POSTs: only from the stage page itself or a script on this Mac, never another web page)
@@ -66,14 +96,16 @@
 // Usage (run.mjs does this):
 //   import { createStageServer } from "./stage.mjs";
 //   const s = createStageServer({ ports, familyFile, stageFile, day1File, getState, getPhone, getEvents, getFresh, livePhoto, onReset });
+//   s.room (the room, for the phone gateway: works without it too), s.photos (createPhotoBook: the wall and the film's two)
 //   s.listen(ports.stage, "127.0.0.1");
 // getState() (may be async) returns {generation, day1Code, clockOffset}; without one the state is {0, null, 0}.
-// getPhone() -> {audienceUrl, audience}; getEvents() -> the feed's list; getFresh() -> boolean or null; livePhoto() -> a file path or
+// getPhone() -> {audienceUrl, audience, room?}; getEvents() -> the feed's list; getFresh() -> boolean or null; livePhoto() -> a file path or
 // null; onReset() -> {ok, ...}. Each may be async; each is optional (no phone, no events, not fresh, no photo, 501).
 import { createServer } from "node:http";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRoom, roomSetup, STAGE_DEVICE } from "./room.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -88,7 +120,13 @@ export const STAGE_FILES = {
   fx: path.join(HERE, "stage-fx.js"),
   fxCss: path.join(HERE, "stage-fx.css"),
   ad: path.join(HERE, "stage-ad.js"),           // the ad layer: music, voiceover, taglines (npm run demo:ad renders its audio)
+  world: path.join(HERE, "stage-world.js"),
+  room: path.join(HERE, "stage-room.js"),
   adDir: path.join(ROOT, "demo", ".ad"),        // what npm run demo:ad wrote: ad.json and the .m4a files
+  cardsDir: path.join(ROOT, "demo", ".ad", "cards"), // what scripts/demo/cards.mjs captured: cards.json and the .png files
+  adCopy: path.join(HERE, "ad-copy.json"),      // the film's script; the room's questions and points are its "room"
+  filmCopy: path.join(HERE, "film-copy.json"),  // the film's pictures and words (the stage page with ?film=1; npm run demo:record)
+  photos: path.join(ROOT, "demo", "gullick", ".build", "photos.json"), // the photo manifest (npm run demo:photos)
 };
 /* GET /__stage/<name> -> [file key, Content-Type] */
 const STATIC = {
@@ -96,7 +134,10 @@ const STATIC = {
   "/__stage/fx.js": ["fx", "text/javascript; charset=utf-8"],
   "/__stage/fx.css": ["fxCss", "text/css; charset=utf-8"],
   "/__stage/ad.js": ["ad", "text/javascript; charset=utf-8"],
+  "/__stage/world.js": ["world", "text/javascript; charset=utf-8"],
+  "/__stage/room.js": ["room", "text/javascript; charset=utf-8"],
 };
+const CARD_TYPES = { ".png": "image/png", ".json": "application/json; charset=utf-8" };
 const AD_TYPES = { ".m4a": "audio/mp4", ".json": "application/json; charset=utf-8" };
 const PHOTO_TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".heic": "image/heic", ".heif": "image/heif" };
 const PHOTO_MAX = 30 * 1024 * 1024;
@@ -245,6 +286,92 @@ export function keepReport(cur, next, now = Date.now()) {
   const on = (r) => RUN_ON.includes(r.state);
   return on(cur) && !on(next) && now - (cur.at || 0) < 15000 ? cur : next;
 }
+/* fn() soon after the first call, then at most once every gapMs however often it is asked; the last call is never lost
+   (whatever fn sends is the latest). Never keeps the process up. */
+export function paced(fn, gapMs) {
+  let last = -Infinity, timer = null, stopped = false;
+  const go = () => {
+    if (timer || stopped) return;
+    timer = setTimeout(() => { timer = null; last = performance.now(); fn(); }, Math.max(0, last + gapMs - performance.now()));
+    timer.unref();
+  };
+  go.stop = () => { stopped = true; clearTimeout(timer); timer = null; };
+  return go;
+}
+/* a question nobody closed (the stage page went away in the middle of one) closes by itself this long after its time */
+const ROOM_STRAY_MS = 6000;
+/* The room with its questions, "promise" open. Every stage has one, with or without phones. */
+export function openRoom({ copyFile = STAGE_FILES.adCopy, familyFile = STAGE_FILES.family } = {}) {
+  let setup = {};
+  try { setup = roomSetup(readJson(copyFile, "ad-copy.json"), readJson(familyFile, "family.json")); } catch {} // no script: a room without questions
+  const room = createRoom(setup);
+  room.toLobby();
+  return room;
+}
+/* width and height of a JPEG (its SOF marker), or null when it isn't one */
+export function jpegSize(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  for (let i = 2; i + 9 < buf.length;) {
+    if (buf[i] !== 0xff) return null;
+    const m = buf[i + 1];
+    if (m === 0xff) { i++; continue; }
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: buf.readUInt16BE(i + 7), h: buf.readUInt16BE(i + 5) };
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return null;
+}
+/* The photos that never go up on the wall: S28 is a page of a book with racist language, S29 medicine, S19 and S11 private. */
+export const WALL_LEFT_OUT = ["S28", "S29", "S19", "S11"];
+/* The seed's photos for the film, from the manifest of npm run demo:photos (read again when the file changes; some 9 MB, so only
+   the pictures are kept): wall() -> [{id, url, w, h, who, text}], photo(id) -> the JPEG of a photo ON the wall, else null,
+   fake() -> the JPEG of Matthew's fake post (what the app shows under it), penalty() -> the proof of last week's penalty, else
+   null; fake(true) and penalty(true): the big still of it, when there is one (photos.py: film/<shot>.jpg beside the manifest). */
+export function createPhotoBook({ photosFile = STAGE_FILES.photos, familyFile = STAGE_FILES.family } = {}) {
+  let book = { key: null, wall: [], jpegs: new Map(), fake: null, penalty: null };
+  const jpegOf = (s) => { const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String((s && s.photo) || "")); const b = m ? Buffer.from(m[1], "base64") : null; return b && jpegSize(b) ? b : null; };
+  function load() {
+    let key = null;
+    try { const st = statSync(photosFile); key = st.mtimeMs + ":" + st.size; } catch {}
+    if (key === book.key) return book;
+    const next = { key, wall: [], jpegs: new Map(), fake: null, penalty: null }; // fake, penalty: {id, jpeg}
+    try {
+      const shots = key ? readJson(photosFile, "the photo manifest").shots || {} : {};
+      let fam = {};
+      try { fam = readJson(familyFile, "family.json"); } catch {}
+      const posts = [fam.thisWeek, fam.lastWeekend].flatMap((w) => (w && Array.isArray(w.posts) ? w.posts : []));
+      const proofs = (Array.isArray(fam.penaltyHistory) ? fam.penaltyHistory : []).map((h) => ({ member: h.target, shot: h.proof && h.proof.shot, caption: h.proof && h.proof.note }));
+      const names = new Map((fam.members || []).map((m) => [m.key, m.name]));
+      for (const id of Object.keys(shots).sort()) {
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || !shots[id] || shots[id].source !== "photo" || WALL_LEFT_OUT.includes(id)) continue;
+        const jpeg = jpegOf(shots[id]);
+        if (!jpeg) continue;
+        const p = [...posts, ...proofs].find((x) => x && x.shot === id);
+        next.jpegs.set(id, jpeg);
+        next.wall.push({ id, url: `/__stage/wall/${id}.jpg`, ...jpegSize(jpeg), who: (p && names.get(p.member)) || null, text: (p && p.caption) || null });
+      }
+      const film = (id) => { const s = id && shots[id], jpeg = s && s.source !== "art" ? jpegOf(s) : null; return jpeg ? { id, jpeg } : null; };
+      next.fake = film((posts.find((p) => p && p.fake) || {}).shot);
+      next.penalty = film((proofs[proofs.length - 1] || {}).shot); // penaltyHistory's last = last week's
+    } catch {} // half written: as if there were none, until it changes again
+    return (book = next);
+  }
+  const still = (p, big) => {
+    if (p && big) { try { const b = readFileSync(path.join(path.dirname(photosFile), "film", `${p.id}.jpg`)); if (jpegSize(b)) return b; } catch {} }
+    return p ? p.jpeg : null;
+  };
+  return { wall: () => load().wall, photo: (id, big = false) => { const jpeg = load().jpegs.get(String(id)) || null; return jpeg && big ? still({ id: String(id), jpeg }, true) : jpeg; }, fake: (big = false) => still(load().fake, big), penalty: (big = false) => still(load().penalty, big) };
+}
+/* A family member's colour in the app (podium-or-penalty.html: the avatar colours, by avatarColor). */
+export const AV_COLORS = ["#4bc8ff", "#33e6a0", "#ff5d6c", "#ffd36b", "#a78bd8", "#ff9f57", "#5b9bff", "#3ee0c8", "#ff6ec7", "#7cff6e", "#ffae42", "#6e8bff"];
+export const avatarColor = (m) => AV_COLORS[Math.abs(Number(m && m.avatarColor) || 0) % AV_COLORS.length];
+/* qrSvg()'s picture for being shown at px x px: its modules a whole number of pixels each, the rest is white margin, so no edge
+   falls between two pixels of a projector. (Its own quiet zone of 4 modules stays, and grows by the margin.) */
+export function crispQr(svg, px) {
+  const n = Number((/viewBox="0 0 (\d+) \1"/.exec(svg) || [])[1]), k = Math.floor(px / n);
+  if (!n || k < 1) return svg;
+  const off = Math.floor((px - k * n) / 2);
+  return svg.replace(/viewBox="[^"]*"/, `viewBox="0 0 ${px} ${px}"`).replace(/<rect [^>]*\/>/, `<rect width="${px}" height="${px}" fill="#fff"/>`).replace("<path ", `<path transform="translate(${off} ${off}) scale(${k})" `);
+}
 /* Host header names this machine (any port). */
 export const localHostName = (host) => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(String(host || ""));
 
@@ -264,12 +391,15 @@ const STAGE_CSP = [
 export function createStageServer({
   ports, familyFile = STAGE_FILES.family, stageFile = STAGE_FILES.stage, day1File = STAGE_FILES.day1,
   getState = null, onBeat = null, onDay1Reset = null, htmlFile = STAGE_FILES.html, startFile = STAGE_FILES.start, host = STAGE_HOST,
-  getPhone = null, getEvents = null, getFresh = null, livePhoto = null, onReset = null, files = {},
+  getPhone = null, getEvents = null, getFresh = null, livePhoto = null, onReset = null, files = {}, room = null, photos = null,
+  roomGapMs = 84, roomPingMs = 15000, roomStreams = 8,
 } = {}) {
   if (!ports || !Number.isInteger(ports.app) || !Array.isArray(ports.phones)) throw new Error("createStageServer needs the port set (scripts/demo/ports.mjs portSet())");
   let bumps = 0, lastBeat = null, play = { requested: 0, fast: false, reset: null }, player = null, resetting = null;
   const fileOf = (key) => files[key] || STAGE_FILES[key];
-  const qrCache = { url: null, svg: null };
+  room = room || openRoom({ copyFile: fileOf("adCopy"), familyFile });
+  photos = photos || createPhotoBook({ photosFile: fileOf("photos"), familyFile });
+  const qrCache = { key: null, svg: null };
   const boot = Date.now(); // a new run of the demo = a reset, even for a stage page that stayed open
   const send = (req, res, status, type, body, extra = {}) => {
     res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Length": Buffer.byteLength(body), ...extra });
@@ -289,7 +419,8 @@ export function createStageServer({
   async function phoneState() {
     const p = (await ask(getPhone, null)) || {};
     const url = typeof p.audienceUrl === "string" && /^https?:\/\//.test(p.audienceUrl) ? p.audienceUrl : null;
-    return { audienceUrl: url, audience: Number.isInteger(p.audience) && p.audience >= 0 ? p.audience : 0 };
+    const n = (v) => (Number.isInteger(v) && v >= 0 ? v : 0), r = p.room && typeof p.room === "object" ? p.room : null;
+    return { audienceUrl: url, audience: n(p.audience), ...(r ? { room: { following: n(r.following), reactions: n(r.reactions), comments: n(r.comments) } } : {}) };
   }
   async function state() {
     let s = {};
@@ -323,7 +454,61 @@ export function createStageServer({
     const origin = req.headers.origin;
     return !origin || origin === `http://${String(req.headers.host).toLowerCase()}`;
   };
-  const POSTS = ["/__stage/reload", "/__stage/beat", "/__stage/day1-reset", "/__stage/play", "/__stage/player", "/__stage/reset"];
+  const POSTS = ["/__stage/reload", "/__stage/beat", "/__stage/day1-reset", "/__stage/play", "/__stage/player", "/__stage/reset", "/__stage/room"];
+
+  /* ---- the room: its stream to the stage page (the latest view, at most 12 a second), and what the stage page does in it */
+  const watching = new Set(); // open /__stage/room/stream answers
+  const frames = () => `event: room\ndata: ${JSON.stringify(room.view())}\n\nevent: me\ndata: ${JSON.stringify(room.me(STAGE_DEVICE))}\n\n`;
+  const push = (chunk) => {
+    for (const res of [...watching]) {
+      if (res.destroyed || res.writableEnded || res.writableLength > 256 * 1024) { watching.delete(res); res.destroy(); continue; } // gone, or stopped reading
+      try { res.write(chunk); } catch { watching.delete(res); res.destroy(); }
+    }
+  };
+  const tellStage = paced(() => { if (watching.size) push(frames()); }, roomGapMs);
+  let stray = null, dawn = null; // the two things only a clock can tell: the question goes live; nobody closed it
+  const offRoom = room.on(() => {
+    tellStage();
+    clearTimeout(stray); clearTimeout(dawn); stray = dawn = null;
+    const ask = room.asking ? room.view().ask : null;
+    if (!ask || ask.held) return;
+    if (ask.lead > 0) { dawn = setTimeout(() => room.wake(), ask.lead + 2); dawn.unref(); }
+    if (ask.left !== null) { stray = setTimeout(() => { const a = room.view().ask; if (a && a.id === ask.id && a.left === 0) room.close(a.id); }, ask.lead + ask.left + ROOM_STRAY_MS); stray.unref(); }
+  });
+  const pinger = setInterval(() => push(": ping\n\n"), roomPingMs);
+  pinger.unref();
+  function roomStream(req, res) {
+    const site = req.headers["sec-fetch-site"];
+    if (site && site !== "same-origin" && site !== "none") return json(req, res, 403, { error: "Only the stage page can do this." });
+    const head = { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+    if (req.method === "HEAD") { res.writeHead(200, head); return res.end(); }
+    if (watching.size >= roomStreams) return send(req, res, 503, "text/plain; charset=utf-8", "Too many live connections\n", { "Retry-After": "2" });
+    res.on("close", () => watching.delete(res)); res.on("error", () => watching.delete(res));
+    try { req.socket.setNoDelay(true); } catch {}
+    res.writeHead(200, head);
+    res.write("retry: 1000\n" + frames());
+    watching.add(res);
+  }
+  function roomDo(b) { // -> true, or null when it isn't one of the stage's verbs
+    const id = typeof b.id === "string" ? b.id : undefined;
+    switch (b.do) {
+      case "open": return id !== undefined && room.open(id, typeof b.ms === "number" ? b.ms : null, typeof b.lead === "number" ? b.lead : 0) ? true : null;
+      case "ready": return id !== undefined ? (room.ready(id), true) : null;
+      case "last": return b.stage === null || typeof b.stage === "string" ? room.last(b.stage) || null : null;
+      case "close": room.close(id); return true;
+      case "hold": room.hold(id); return true;
+      case "resume": room.resume(id); return true;
+      case "answer": room.answer(STAGE_DEVICE, id, b.key); return true;
+      case "tap": room.tap(STAGE_DEVICE, b.n === undefined ? 1 : b.n); return true;
+      case "run": room.startRun(); return true;
+      case "over": room.finish(); return true;
+      case "lobby":
+        try { room.configure(roomSetup(readJson(fileOf("adCopy"), "ad-copy.json"), readJson(familyFile, "family.json"))); } catch {} // an edit to the script shows with the next lobby
+        room.toLobby({ fresh: b.fresh === true });
+        return true;
+      default: return null;
+    }
+  }
   /* POST /__stage/reset: one at a time; a second press while one runs waits for the same one */
   function reset() {
     if (!resetting) {
@@ -369,8 +554,17 @@ export function createStageServer({
           let b = null;
           try { b = JSON.parse((await readBody(req, 8192)) || "null"); } catch {}
           if (!b || typeof b !== "object" || Array.isArray(b)) return json(req, res, 400, { ok: false, error: "Send the player's state as a JSON object." });
+          const was = player && player.state;
           player = keepReport(player, playerReport(b));
+          // the stage page runs the room (POST /__stage/room); if it didn't, the film's own state does
+          if (player.state !== was) { if (player.state === "playing" && room.phase !== "run") room.startRun(); else if (player.state === "done" && room.phase === "run") room.finish(); }
           return json(req, res, 200, { ok: true });
+        }
+        if (p === "/__stage/room") {
+          let b = null;
+          try { b = JSON.parse((await readBody(req, 1024)) || "null"); } catch {}
+          if (!b || typeof b !== "object" || Array.isArray(b) || !roomDo(b)) return json(req, res, 400, { ok: false, error: "Send {do: open | ready | close | hold | resume | last | answer | tap | run | lobby | over, ...}, a question by its id." });
+          return json(req, res, 200, room.view());
         }
         if (p === "/__stage/reset") {
           req.resume();
@@ -411,15 +605,24 @@ export function createStageServer({
         const type = /^[a-z0-9-]+\.(m4a|json)$/.test(name) ? AD_TYPES[path.extname(name)] : null;
         if (!type) return notFound(req, res);
         let body;
-        try { body = readFileSync(path.join(fileOf("adDir"), name)); } catch { return notFound(req, res); }
+        try { body = readFileSync(name === "copy.json" ? fileOf("adCopy") : name === "film-copy.json" ? fileOf("filmCopy") : path.join(fileOf("adDir"), name)); } catch { return notFound(req, res); }
+        return send(req, res, 200, type, body);
+      }
+      if (p.startsWith("/__stage/cards/")) { // the film's cards: a plain file name only, so nothing outside the folder
+        const name = p.slice("/__stage/cards/".length);
+        const type = /^[a-z0-9-]+\.(png|json)$/.test(name) ? CARD_TYPES[path.extname(name)] : null;
+        if (!type) return notFound(req, res);
+        let body;
+        try { body = readFileSync(path.join(fileOf("cardsDir"), name)); } catch { return notFound(req, res); }
         return send(req, res, 200, type, body);
       }
       if (p === "/__stage/qr.svg") {
         const { audienceUrl } = await phoneState();
         if (!audienceUrl) return notFound(req, res);
-        if (qrCache.url !== audienceUrl) {
+        const px = Math.round(Number(url.searchParams.get("px"))) || 0, key = px + " " + audienceUrl;
+        if (qrCache.key !== key) {
           const { qrSvg } = await import("./intake.mjs");
-          qrCache.svg = qrSvg(audienceUrl); qrCache.url = audienceUrl;
+          qrCache.svg = px >= 100 && px <= 2000 ? crispQr(qrSvg(audienceUrl), px) : qrSvg(audienceUrl); qrCache.key = key;
         }
         return send(req, res, 200, "image/svg+xml; charset=utf-8", qrCache.svg);
       }
@@ -432,6 +635,14 @@ export function createStageServer({
         if (!body.length) return notFound(req, res);
         return send(req, res, 200, type, body, { "X-Photo-Name": encodeURIComponent(path.basename(String(file))) });
       }
+      if (p === "/__stage/room/stream") return roomStream(req, res);
+      if (p === "/__stage/room") return json(req, res, 200, room.view());
+      if (p === "/__stage/wall.json") return json(req, res, 200, { photos: photos.wall() });
+      if (p.startsWith("/__stage/photo/") || p.startsWith("/__stage/wall/")) { // only what is on the wall, and the film's two
+        const id = (/^\/__stage\/wall\/([A-Za-z0-9_-]{1,40})\.jpg$/.exec(p) || [])[1], large = (/^\/__stage\/photo\/(S\d{2})$/.exec(p) || [])[1];
+        const jpeg = p === "/__stage/photo/fake" ? photos.fake(true) : p === "/__stage/photo/penalty" ? photos.penalty(true) : large ? photos.photo(large, true) : id ? photos.photo(id) : null;
+        return jpeg ? send(req, res, 200, "image/jpeg", jpeg) : notFound(req, res);
+      }
       if (p === "/__health") return json(req, res, 200, { app: "receipts-stage", ok: true });
       if (p === "/favicon.ico") { res.writeHead(204, { "Cache-Control": "max-age=3600" }); return res.end(); }
       return notFound(req, res);
@@ -441,6 +652,11 @@ export function createStageServer({
       else res.destroy();
     }
   });
+  server.on("close", () => { offRoom(); tellStage.stop(); clearInterval(pinger); clearTimeout(stray); clearTimeout(dawn); });
+  const closeAll = server.close.bind(server); // an open stream must not hold a closing server up
+  server.close = (cb) => { const r = closeAll(cb); for (const res of [...watching]) { watching.delete(res); res.destroy(); } return r; };
+  server.room = room;
+  server.photos = photos;
   server.bumpGeneration = () => ++bumps;
   server.stageState = state;
   server.lastPollAt = 0; // when a stage page last asked for /__stage/state (run.mjs: don't open a second stage window)

@@ -26,6 +26,8 @@
                                                               lobby (atStart); a lobby opened mid-show just closes
      subtitles: { toggle(), on },                             S
      moment(kind, event?)                                     play a moment by hand: "post" "void" "vote" "join" "react" "comment" "party" "thanks"
+     quiet                                                    true while the ad plays (scripts/demo/stage-ad.js sets it): no
+                                                              moments at all, and no taps (the ad draws its own finger); false: as before
    }
    Moments: reactions fly as emoji from the member's phone (or the screen edge, with a name chip) to the post's phone; comments
    are cards in the side rails; Day-1 joins fill a 13-seat tray with a counter; Ollie's post = confetti + "+15 · now #1" (the
@@ -102,6 +104,8 @@
   const under = mk("div", "fx-under"), layer = mk("div", "fx-layer"), top = mk("div", "fx-top");
   for (const l of [under, layer, top]) l.setAttribute("aria-hidden", "true");
   const MAX_NODES = 90;
+  /* quiet (StageFX.quiet, the ad): nothing flies, stamps, counts or glows, and a tap shows nothing here. setQuiet() is at the end */
+  let quiet = false;
   const full = () => layer.childElementCount > MAX_NODES;
   const loops = new Set();
   let raf = 0;
@@ -146,7 +150,7 @@
   }
   function clearCanvas() { if (ctx) ctx.clearRect(0, 0, cvW, cvH); }
   function confetti({ x, y, n = 90, angle = -90, spread = 70, speed = 15, colors = CONF, gravity = 0.42, drift = 0 }) {
-    if (hidden() || reduced()) return; // reduced motion: the badges and banners carry the moment, nothing flies
+    if (quiet || hidden() || reduced()) return; // reduced motion: the badges and banners carry the moment, nothing flies
     if (!ctx || cvW !== innerWidth || cvH !== innerHeight) sizeCanvas();
     if (!ctx) return;
     const u = U();
@@ -204,6 +208,7 @@
   /* ------------------------------------------------------------------ the phone being driven */
   const spot = { key: null, t: 0 };
   function spotlight(key, ms = 3200) {
+    if (quiet) return;
     const s = S();
     if (!s) return;
     const p = phoneRec(key);
@@ -214,7 +219,7 @@
     clearTimeout(spot.t);
     spot.t = setTimeout(() => { p.el.classList.remove("fx-spot"); if (spot.key === key) spot.key = null; }, ms);
   }
-  function pulse(p) { if (!p || !p.el || reduced()) return; p.el.classList.remove("fx-pulse"); void p.el.offsetWidth; p.el.classList.add("fx-pulse"); setTimeout(() => p.el.classList.remove("fx-pulse"), 1000); }
+  function pulse(p) { if (quiet || !p || !p.el || reduced()) return; p.el.classList.remove("fx-pulse"); void p.el.offsetWidth; p.el.classList.add("fx-pulse"); setTimeout(() => p.el.classList.remove("fx-pulse"), 1000); }
 
   /* a tap: where the player tapped in the phone, on screen (getBoundingClientRect covers the stage's scale and zoom) */
   function tapPoint(p, rect, stageRect) {
@@ -229,7 +234,7 @@
   const offscreen = (pt) => pt.y < 0 || pt.y > innerHeight || pt.x < 0 || pt.x > innerWidth;
   /* the finger on its way (player:aim, durationMs before the tap): a ring closing in on the button */
   function aimFx(d) {
-    if (!d || hidden() || reduced()) return;
+    if (quiet || !d || hidden() || reduced()) return;
     const p = shown(d.phone) || phoneRec(d.phone);
     if (!p || !p.iframe) return;
     spotlight(d.phone, 3600);
@@ -243,7 +248,7 @@
     gone(a, anim(a.firstChild, [{ opacity: 0, transform: "scale(2.6)", easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }, { opacity: 1, transform: "scale(1)", offset: ms / (ms + 220) }, { opacity: 0, transform: "scale(0.85)" }], { duration: ms + 220 }));
   }
   function tapFx(d) {
-    if (!d || hidden()) return;
+    if (quiet || !d || hidden()) return; // the ad draws the finger itself (stage-ad.js)
     const p = shown(d.phone) || phoneRec(d.phone);
     if (!p || !p.iframe) return;
     spotlight(d.phone, 3600);
@@ -281,7 +286,7 @@
     return side === "left" ? { x: r.left - 16 * u, y: r.top + r.height * 0.3, ax: 1, ay: 0.5 } : { x: r.right + 16 * u, y: r.top + r.height * 0.3, ax: 0, ay: 0.5 };
   }
   function typeFx(d) {
-    if (!d || hidden()) return;
+    if (quiet || !d || hidden()) return;
     const p = shown(d.phone);
     if (!p) return;
     spotlight(d.phone, 4200);
@@ -439,6 +444,7 @@
     tray.el.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px) scale(" + k.toFixed(3) + ")";
   }
   function trayShow(on) {
+    if (on && quiet) return;
     if (on && !tray.el) trayBuild();
     if (!tray.el || tray.on === on) return;
     tray.on = on;
@@ -518,6 +524,7 @@
     return {};
   }
   function scoreMoment(ev, first = true) {
+    if (quiet) return;
     const p = memberPhone("ollie", "later") || heroPhone();
     const m = parseMoment("post", ev), pts = m.pts, rank = m.rank || (first && pts === "15" ? "1" : null); // the script: +15 takes him to #1
     let x = innerWidth / 2, y = innerHeight * 0.3;
@@ -534,6 +541,7 @@
         { opacity: 1, transform: base + " scale(1)", offset: 0.78, easing: "ease-in" }, { opacity: 0, transform: base + " translateY(-90px) scale(0.85)" }], { duration: 3400 }));
   }
   function voidMoment(ev) {
+    if (quiet) return;
     const p = memberPhone((ev && ev.member) || "ollie", "later") || heroPhone();
     const { name, pts } = parseMoment("void", ev);
     // low on the phone: the voided post (its struck-through +15, "Remove void") stays in view above it
@@ -566,6 +574,7 @@
     '<g class="hammer"><rect x="56" y="30" width="9" height="56" rx="4" transform="rotate(-45 60 58)" fill="#c58b4e"/><rect x="22" y="40" width="44" height="22" rx="6" transform="rotate(-45 44 51)" fill="#d9a066"/>' +
     '<rect x="22" y="40" width="7" height="22" rx="2" transform="rotate(-45 44 51)" fill="#ffd36b"/><rect x="59" y="40" width="7" height="22" rx="2" transform="rotate(-45 44 51)" fill="#ffd36b"/></g></svg>';
   function voteMoment(ev) {
+    if (quiet) return;
     const { name, penalty } = parseMoment("vote", ev);
     const hero = heroPhone();
     // low on the phones, above their labels: the result rows and the rank cards stay readable
@@ -589,7 +598,7 @@
     setTimeout(() => { const r = el.getBoundingClientRect(); confetti({ x: r.left + 70 * U(), y: r.top + r.height / 2, n: 40, spread: 160, speed: 11, colors: ["#ffd36b", "#ffae42", "#ffffff", "#3ddc6a"] }); }, 620);
   }
   function thanksMoment() {
-    if (hidden()) return;
+    if (quiet || hidden()) return;
     cannons();
     const f = D.querySelector("#card-cards .foot");
     if (f) { f.classList.remove("fx-thanks"); void f.offsetWidth; f.classList.add("fx-thanks"); }
@@ -604,7 +613,7 @@
   /* ------------------------------------------------------------------ scene title sweeps */
   let lastScene = null, lastBeat = null, firstScene = true;
   function sweep(sd, index, total) {
-    if (hidden() || !sd) return;
+    if (quiet || hidden() || !sd) return;
     const u = U();
     const el = mk("div", "fx-sweep", '<div class="band"></div><div class="txt"><small>' + esc("Scene " + (index + 1) + " of " + total) + "</small><b>" + esc(sd.name) + "</b></div>");
     top.appendChild(el);
@@ -689,7 +698,7 @@
   }
   /* one event -> one moment; returns how long to wait before the next one */
   function play(e) {
-    if (lobby.visible) return 0;
+    if (lobby.visible || quiet) return 0; // quiet: the ad plays (the feed still moves on: nothing is kept for later)
     const here = sceneId(), scene = e.scene || null, member = e.member || null;
     if (scene && here && scene !== here) return 0; // the Day-1 party while the stage shows the family, or the other way round
     const who = e.who || person(member).name;
@@ -935,7 +944,7 @@
         fl.innerHTML = Array.from({ length: 14 }, (_, i) => '<span style="left:' + (4 + ((i * 37) % 92)) + "%;--sz:" + (28 + ((i * 13) % 30)) + "px;--d:" + (13 + ((i * 7) % 11)) + "s;--dl:-" + ((i * 2.3) % 14).toFixed(1) + "s;--dx:" + (((i * 53) % 120) - 60) + 'px">' + E[i % E.length] + "</span>").join("");
       }
     }
-    $("lb-pitch").textContent = t.pitch || "Post the proof. Earn the points. Last place does the penalty.";
+    $("lb-pitch").textContent = t.pitch || "A weekly points game for families and friends";
     const party = (c.party && c.party.name) || "Gullick Family";
     $("lb-party").textContent = "The " + party.replace(/^the\s+/i, "");
     $("lb-party-sub").textContent = "Ollie, Mom, Grandma and " + (TOTAL - 3) + " more, on live phones";
@@ -1103,10 +1112,32 @@
   function wantLobbyAtStart() {
     const q = new URLSearchParams(location.search);
     if (q.get("lobby") === "1") return true;
+    if (q.get("film") === "1") return false; // the recorded film starts on black (scripts/demo/record-ad.mjs)
     if (q.get("lobby") === "0" || q.get("scene")) return false;
     let saved = {};
     try { saved = JSON.parse(sessionStorage.getItem("receipts-stage:v1") || "{}") || {}; } catch {}
     return !(Number(saved.scene) > 0);
+  }
+
+  /* ------------------------------------------------------------------ quiet: the ad plays (scripts/demo/stage-ad.js)
+     On: what is on screen goes (cards, the Day-1 tray, typing chips, confetti, a moment in flight, the green spotlight) and
+     nothing new comes; the feed's events are dropped, not saved for later. Off: as before (the next event plays). */
+  function setQuiet(on) {
+    on = !!on;
+    if (on === quiet) return quiet;
+    quiet = on;
+    if (D.body) D.body.classList.toggle("fx-quiet", on);
+    if (!on) return quiet;
+    feed.queue.length = 0;
+    clearCards();
+    trayShow(false);
+    for (const t of typing.values()) { clearTimeout(t.timer); t.el.remove(); }
+    typing.clear();
+    clearTimeout(spot.t); spot.key = null;
+    for (const ph of (cfg() || {}).phones || []) { const r = phoneRec(ph.key); if (r && r.el) r.el.classList.remove("fx-spot", "fx-pulse"); }
+    parts.length = 0; clearCanvas();
+    for (const el of [...layer.children, ...top.children]) if (el !== tray.el) el.remove();
+    return quiet;
   }
 
   /* ------------------------------------------------------------------ wiring */
@@ -1178,6 +1209,8 @@
       return play(e);
     },
     get playerState() { return player.state; },
+    get quiet() { return quiet; },
+    set quiet(on) { setQuiet(on); },
     util: { chunkify, feedPick, parseMoment, person, fmt }, // pure helpers (tests/demo-fx.test.mjs)
   };
   if (D.body) start(); else D.addEventListener("DOMContentLoaded", start, { once: true });

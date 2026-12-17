@@ -24,7 +24,7 @@ What the audience sees without anyone scrolling: the live photo, Nick's pinned p
 - [ ] **S01** Nick's penalty proof: Grandma's car, washed: A freshly washed car, ideally with a bucket and sponge next to it. Any car is fine. Save as `demo/gullick/photos/S01.jpg`
 - [ ] **S02** Grandma, Walk 30 minutes (Monday morning): A street or path in early morning light, or walking shoes on the sidewalk. Save as `demo/gullick/photos/S02.jpg`
 - [ ] **S03** Grandma, Garden (Monday morning): Houseplants or a plant on a windowsill being watered. Save as `demo/gullick/photos/S03.jpg`
-- [ ] **S04** Matthew's FAKE run (the post you void live): A couch with a blanket and a TV remote. Funnier if someone is lying on it. Save as `demo/gullick/photos/S04.jpg`
+- [ ] **S04** Matthew's FAKE run (the post you void live): A TV remote on an unmade bed, in daylight. The film's camera goes in on the remote: keep it sharp, a bit right of the middle, in the lower half. Save as `demo/gullick/photos/S04.jpg`
 - [ ] **S11** Ollie, Sleep 8 hours: A made bed, or a phone alarm or sleep app screen showing the morning. Save as `demo/gullick/photos/S11.jpg`
 - [ ] **S28** Ollie, Read 30 minutes (Monday morning): A book on your desk or nightstand (a different one from S06). Save as `demo/gullick/photos/S28.jpg`
 - [ ] **avatar-ollie** Ollie's profile photo: Ollie's face, with their OK (a selfie is fine: the crop finds the face). Or something that stands for Ollie: dumbbells or a guitar. Or their initial drawn big on paper. Save as `demo/gullick/photos/avatars/ollie.jpg`
@@ -61,23 +61,23 @@ Priority 1 = on screen during the 5-minute demo; 2 = seen if someone scrolls; 3 
 - [ ] P2 **S22** Matthew, Meal prep for the week. *Shoot:* Food containers lined up on a counter. *Shows:* Sunday's posts in the feed; Matthew's profile. Save as `demo/gullick/photos/S22.jpg`
 - [ ] P2 **S26** Keilah, Cook dinner for the family. *Shoot:* A pot of soup on the stove. *Shows:* Saturday's posts in the feed; Keilah's profile. Save as `demo/gullick/photos/S26.jpg`
 - [ ] P3 **V02** Dad's penalty proof: the dishes after Sunday dinner (clip). *Shoot:* A short video of someone scrubbing a big pan or drying a stack of plates. Keep the action in the middle; the first 8 seconds are used, without sound. *Shows:* Dad's profile grid and the feed two weeks back. Replaces S34. Save as `demo/gullick/photos/video/V02.mov`
-- [ ] P3 **S33** Keilah's penalty proof: breakfast for the whole house (3 weeks ago). *Shoot:* A stack of pancakes, or a big breakfast on the table. *Shows:* Keilah's profile grid and the feed three weeks back. Save as `demo/gullick/photos/S33.jpg`
+- [ ] P3 **S33** Keilah's penalty proof: breakfast for everyone (3 weeks ago). *Shoot:* A stack of pancakes, or a big breakfast on the table. *Shows:* Keilah's profile grid and the feed three weeks back. Save as `demo/gullick/photos/S33.jpg`
 - [ ] P3 **S34** Dad's penalty proof: dishes after Sunday dinner (2 weeks ago). *Shoot:* A clean roasting pan on the drying rack, or a full rack of clean dishes. *Shows:* Dad's profile grid and the feed two weeks back. Only used when there is no clip V02. Save as `demo/gullick/photos/S34.jpg`
 
 ### Around the house: bedroom, living room, plants, laundry
 
 - [ ] P1 **S03** Grandma, Garden (Monday morning). *Shoot:* Houseplants or a plant on a windowsill being watered. *Shows:* Scene 2: near the top of every feed, right under Matthew's fake run; Grandma's story ring. Save as `demo/gullick/photos/S03.jpg`
-- [ ] P1 **S04** Matthew's FAKE run (the post you void live). *Shoot:* A couch with a blanket and a TV remote. Funnier if someone is lying on it. *Shows:* Scene 2: the newest post in every feed and in Standings > Posts, where Ollie voids it. Save as `demo/gullick/photos/S04.jpg`
+- [ ] P1 **S04** Matthew's FAKE run (the post you void live). *Shoot:* A TV remote on an unmade bed, in daylight. The film's camera goes in on the remote: keep it sharp, a bit right of the middle, in the lower half. *Shows:* Scene 2: the newest post in every feed and in Standings > Posts, where Ollie voids it. Save as `demo/gullick/photos/S04.jpg`
 - [ ] P1 **S11** Ollie, Sleep 8 hours. *Shoot:* A made bed, or a phone alarm or sleep app screen showing the morning. *Shows:* Scene 2: Ollie's Monday post: every feed, his story ring and the first row of his profile. Save as `demo/gullick/photos/S11.jpg`
 - [ ] P1 **S12** Mollie, Sleep 8 hours. *Shoot:* A different made bed, or a phone on a nightstand. *Shows:* Scene 2: this week's posts in every feed; Mollie's story ring. Save as `demo/gullick/photos/S12.jpg`
 - [ ] P1 **S17** Ollie, Clean a room. *Shoot:* A tidy bedroom or desk. *Shows:* Scene 2: Ollie's profile grid, top rows; Sunday in the feed. Save as `demo/gullick/photos/S17.jpg`
 - [ ] P1 **S29** Matthew, Sleep 8 hours (Monday morning). *Shoot:* A phone alarm or sleep-tracker screen showing about 8 hours (crop out names), or a bed in morning light. Different from S11 and S12. *Shows:* Scene 2: this week's posts in every feed; Matthew's story ring. Save as `demo/gullick/photos/S29.jpg`
-- [ ] P1 **S30** Zach, Sleep 8 hours: "Finally slept in" (Monday morning). *Shoot:* Sun coming through the curtains, or a messy bed with a game controller on it. *Shows:* Scene 2: this week's posts in every feed; Zach's story ring. Save as `demo/gullick/photos/S30.jpg`
+- [ ] P1 **S30** Zach, Sleep 8 hours: "Slept in" (Monday morning). *Shoot:* Sun coming through the curtains, or a messy bed with a game controller on it. *Shows:* Scene 2: this week's posts in every feed; Zach's story ring. Save as `demo/gullick/photos/S30.jpg`
 
 ### Desk, books and music
 
 - [ ] P1 **S06** Maddy, Read 30 minutes. *Shoot:* An open book next to a cup of coffee. *Shows:* Scene 2: this week's posts in every feed; Maddy's story ring. Save as `demo/gullick/photos/S06.jpg`
-- [ ] P1 **S16** Ollie, Practice an instrument. *Shoot:* A guitar, piano, or whatever instrument is in the house. *Shows:* Scene 2: Ollie's profile grid, top rows; Sunday in the feed. Save as `demo/gullick/photos/S16.jpg`
+- [ ] P1 **S16** Ollie, Walk 30 minutes (Sunday). *Shoot:* A park or a path in daylight. *Shows:* Scene 2: Ollie's profile grid, top rows; Sunday in the feed. Save as `demo/gullick/photos/S16.jpg`
 - [ ] P1 **S28** Ollie, Read 30 minutes (Monday morning). *Shoot:* A book on your desk or nightstand (a different one from S06). *Shows:* Scene 2: Ollie's Monday post: every feed, his story ring and the first row of his profile. Save as `demo/gullick/photos/S28.jpg`
 
 ### Workout gear and sport (indoors is fine)
@@ -104,7 +104,7 @@ Priority 1 = on screen during the 5-minute demo; 2 = seen if someone scrolls; 3 
 - [ ] P1 **S09** Tracy, Walk 30 minutes. *Shoot:* Trees or houses along a neighborhood walk. *Shows:* Scene 2: near the top of every feed; Tracy's story ring. Save as `demo/gullick/photos/S09.jpg`
 - [ ] P2 **S21** Joe, Yard work. *Shoot:* Raked leaves, a rake, or a lawn. *Shows:* Saturday's posts in the feed; Joe's profile. Save as `demo/gullick/photos/S21.jpg`
 - [ ] P2 **S23** Maddy, Hike. *Shoot:* A trail, hill, or view outdoors. *Shows:* Saturday's posts in the feed; Maddy's profile. Save as `demo/gullick/photos/S23.jpg`
-- [ ] P3 **S31** Zach's penalty proof: raked the leaves at Grandma's (5 weeks ago). *Shoot:* Bags or a pile of raked leaves, or a rake leaning on a fence. *Shows:* Zach's profile grid and the feed five weeks back. Save as `demo/gullick/photos/S31.jpg`
+- [ ] P3 **S31** Zach's penalty proof: raked the leaves (5 weeks ago). *Shoot:* Bags or a pile of raked leaves, or a rake leaning on a fence. *Shows:* Zach's profile grid and the feed five weeks back. Save as `demo/gullick/photos/S31.jpg`
 
 ## Extra photos for older posts (all priority 3)
 

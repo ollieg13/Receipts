@@ -421,7 +421,7 @@ export function planFamily({ family, now, photos }) {
   const emojiPick = (r, fake) => {
     if (fake) return chance(r, 0.75) ? REACTION_EMOJI[3] : pick(r, REACTION_EMOJI);
     const x = r();
-    return x < 0.42 ? REACTION_EMOJI[0] : x < 0.62 ? REACTION_EMOJI[1] : x < 0.77 ? REACTION_EMOJI[2] : x < 0.92 ? REACTION_EMOJI[4] : REACTION_EMOJI[3];
+    return x < 0.42 ? REACTION_EMOJI[0] : x < 0.62 ? REACTION_EMOJI[1] : x < 0.77 ? REACTION_EMOJI[2] : x < 0.92 ? REACTION_EMOJI[4] : REACTION_EMOJI[2]; // laughing only at the fake and at penalties
   };
   const reactionTs = (r, postTs, recentForOwner) => {
     const end = now - MIN;
@@ -652,6 +652,19 @@ export function planFamily({ family, now, photos }) {
     docs.push({ path: `${PP}/members/${m.uid}`, data: md });
     docs.push({ path: `users/${m.uid}/parties/${code}`, data: { code, name: P.name, mine: m.uid === owner.uid } });
   }
+  // family.json otherParties: small groups one member is also in (the app's party switcher lists them). Real documents, so
+  // Switch works; their own people have no accounts, and createdAt is the family party's, so the live bot doesn't take them for a Day-1 party
+  const others = (family.otherParties || []).map((g) => {
+    const own = (g.people || []).map((x, i) => ({ uid: `gk_${g.code.toLowerCase()}_${i + 1}`, name: x.name, avatarSeed: x.avatarSeed ?? i + 1, avatarColor: x.avatarColor ?? i }));
+    const ins = [...own, ...members.filter((m) => (g.members || []).includes(m.key))];
+    return { ...g, own, ins };
+  });
+  for (const g of others) {
+    const data = { name: g.name, code: g.code, createdAt, ownerId: g.own[0].uid, mode: "personal", theme: "", themeGenCount: 0, punishmentPool: pool.slice(0, 4), customTasks: (g.tasks || []).map((t, i) => ({ id: `t_${g.code.toLowerCase()}_${i + 1}`, name: t.name, points: t.points, cat: t.cat, addedBy: g.own[0].uid, freq: { type: "day", limit: 1 } })), demoSeeded: true };
+    docs.push({ path: "parties/" + g.code, data });
+    for (const m of g.ins) docs.push({ path: `parties/${g.code}/members/${m.uid}`, data: { name: m.name, avatarSeed: m.avatarSeed, avatarColor: m.avatarColor, joinedAt: createdAt, bio: "" } });
+    for (const m of g.ins) if (M[m.key]) docs.push({ path: `users/${m.uid}/parties/${g.code}`, data: { code: g.code, name: g.name, mine: false } });
+  }
   for (const p of posts) {
     const m = M[p.m], t = T[p.t];
     const d = {
@@ -677,6 +690,7 @@ export function planFamily({ family, now, photos }) {
 
   check("party doc has only allowed keys", Object.keys(partyDoc).every((k) => PARTY_KEYS.includes(k)) && partyDoc.demoSeeded === true && !("demo" in partyDoc), Object.keys(partyDoc));
   check("party code is a valid code", /^[A-HJ-NP-Z2-9]{5}$/.test(code), code);
+  check("the other groups have valid codes, people and members", others.every((g) => /^[A-HJ-NP-Z2-9]{5}$/.test(g.code) && g.code !== code && g.own.length && g.ins.length > g.own.length && (g.members || []).every((k) => M[k])) && new Set(others.map((g) => g.code)).size === others.length, others.map((g) => g.code));
   check("13 members, all uids safe and not demo_", members.length === 13 && members.every((m) => SAFE_ID.test(m.uid) && !m.uid.startsWith("demo_")), members.length);
   check("custom tasks are valid", customTasks.every((t) => SAFE_ID.test(t.id) && t.name.length <= 60 && t.points >= 1 && t.points <= 50 && (t.cat == null || t.cat.length <= 28) && (!t.freq || (["day", "week"].includes(t.freq.type) && t.freq.limit >= 1 && t.freq.limit <= (t.freq.type === "day" ? 5 : 7)))));
   const ids = posts.map((p) => p.id);
@@ -749,7 +763,8 @@ export function planFamily({ family, now, photos }) {
   check("current vote: openedAt < votingSince < now", curVote.openedAt >= C.weekStart && curVote.openedAt < curVote.votingSince && curVote.votingSince < now);
   const curTally = Object.fromEntries(curOptions.map((o) => [o.key, Object.values(curBallots).filter((b) => b.includes(o.key)).length]));
   const sortedTally = Object.values(curTally).sort((a, b) => b - a);
-  check("current vote: the leader stays ahead whatever the owner ticks", sortedTally[0] >= sortedTally[1] + 2, JSON.stringify(curTally));
+  if (cv.deadHeat) check(`current vote: a dead heat (${sortedTally.join("-")}), so ${owner.name}'s one tick decides it`, sortedTally.length === 4 && sortedTally.every((n) => n === 6) && Object.keys(curBallots).length === 12, JSON.stringify(curTally));
+  else check("current vote: the leader stays ahead whatever the owner ticks", sortedTally[0] >= sortedTally[1] + 2, JSON.stringify(curTally));
   const finals = history.map((h) => punishments[h.wk]);
   check("finished votes: increasing timeline, >= 7 nominations, 13 ballots, unique winner", finals.every((v, j) => v.openedAt < v.votingSince && v.votingSince < v.decidedAt && (j === 0 || v.decidedAt > finals[j - 1].decidedAt)
     && Object.keys(v.nominations).length >= 7 && Object.keys(v.ballots).length === 13 && Object.values(v.ballots).every((b) => b.length)
@@ -761,7 +776,7 @@ export function planFamily({ family, now, photos }) {
   const weekKeys = [...history.map((h) => h.wk), curWeek];
   const boards = Object.fromEntries(weekKeys.map((wk) => [wk, board(wk).map(({ name, pts, posts: n }) => ({ name, pts, posts: n }))]));
   const fakeP = fakePosts[0] && posts.find((p) => p.id === fakePosts[0].id);
-  const winnerText = curOptions[0] && curOptions.reduce((a, o) => (curTally[o.key] > curTally[a.key] ? o : a)).text;
+  const winnerText = cv.deadHeat ? null : curOptions[0] && curOptions.reduce((a, o) => (curTally[o.key] > curTally[a.key] ? o : a)).text;
   const nextBest = sortedTally[1];
   // the sign-in helper (scripts/demo/start.html, run.mjs ACTSEEN_HOURS) marks the bell as seen up to 4 hours ago; the app
   // counts one item per person per post (all their emoji together, newest time) plus each comment (activityItems)
@@ -788,7 +803,7 @@ export function planFamily({ family, now, photos }) {
     fakeP ? `Matthew's fake post "${fakeP.note}" (${T[fakeP.t].name}, ${T[fakeP.t].points} pts, id ${fakeP.id}) at ${fmtTime(fakeP.ts)}: void it and ${M[fakeMember].name} drops ${MWF} -> ${curNF[fakeMember]}; ${M[leader].name} (${G}) is then the leader.` : "",
     liveTask ? `Post ${T[liveTask].name} live (+${live}): ${owner.name} ${Pw} -> ${Pw + live} = #1, past ${M[leader].name} ${G} and ${fakeMember ? `${M[fakeMember].name} ${MWF} even if the fake is not voided` : ""}.` : "",
     ownerTune.length ? `The seeder gave ${owner.name} ${ownerTune.map((p) => `"${T[p.t].name}" (${T[p.t].points} pts, ${fmtDateTime(p.ts)})`).join(" and ")} on top of the scripted posts so that the live post beats ${fakeMember ? M[fakeMember].name + "'s total with the fake" : "everyone"} outright (scripted posts alone would give a tie).${today === 0 ? ` So it is ${Pw} -> ${Pw + live}, not the "6 -> 21" in family.json.` : ""}` : "",
-    `Penalty vote for ${vt.name} (${curWeek}) is in voting: ${Object.keys(curBallots).length}/13 ballots in, only ${owner.name} missing. ${owner.name}'s ballot completes it and "${winnerText}" wins with ${curTally[curOptions.find((o) => o.text === winnerText).key]} (+1 if ticked) against ${nextBest}.`,
+    `Penalty vote for ${vt.name} (${curWeek}) is in voting: ${Object.keys(curBallots).length}/13 ballots in, only ${owner.name} missing. ${cv.deadHeat ? `It is a ${sortedTally.join("-")} tie: whatever ${owner.name} ticks wins (tick exactly one; two or more start a runoff).` : `${owner.name}'s ballot completes it and "${winnerText}" wins with ${curTally[curOptions.find((o) => o.text === winnerText).key]} (+1 if ticked) against ${nextBest}.`}`,
     pinned.length ? `${pinned.map((v) => `${v.targetName}'s proof for "${v.winner.text}"`).join(", ")} is pinned at the top of the feed until ${fmtDateTime(pinned[0].footage.ts + 72 * HOUR)}.` : "No penalty proof is pinned to the top of the feed right now (it stays pinned 72 h after it was posted).",
     `Bell: ${bell} reactions/comments on ${owner.name}'s posts in the last ${BELL_HOURS} hours (seed time; the badge shows 9+ above 9).`,
     `Story rings: ${recent.size} people posted a photo in the last 24 hours.`,

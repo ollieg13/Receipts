@@ -1,86 +1,142 @@
 # Live demo: the Gullick Family
 
+A film about how Receipts works, shown on a big screen with the real app running in it. The people in the room take part on their own phones: they answer questions, and their answers change what happens in the film. At the end every phone shows its own receipt. The Gullick Family is the demo's data.
+
 ## One command
 
 ```
 npm run demo
 ```
 
-This gets everything ready, in order. It stops at the first problem and tells you what to do.
+Run it on any day, at any hour. Then press **▶ Play** on the stage.
+
+The command gets everything ready, in order. It stops at the first problem and tells you what to do.
 
 1. **Checks** ports, Node, Java and disk space.
 2. **Prepares** the photos.
 3. **Builds** the app into `demo/.site` and starts the Auth and Firestore emulators.
 4. **Seeds** the Gullick Family (party GLKFM) and frees the Day-1 email.
 5. **Serves** the phones, the stage and the photo upload page.
-6. **Starts** the live family bot and the phone gateway (for phones on the Wi-Fi), opens the **stage** window in Chrome and keeps the Mac awake.
+6. **Starts** the family bot and the phone gateway (for phones on the Wi-Fi), opens the **stage** window in Chrome and keeps the Mac awake.
 
-It prints a READY block with the stage URL, the phones, the Day-1 email, the audience link, the upload page, live notes and a one-line cheat sheet for the show. Ctrl-C stops everything it started.
+It ends with a READY block: the stage, the phones, the clock, whether the ad's sound is ready, the audience link and the upload page. Ctrl-C stops everything it started.
 
-- **Run it on demo morning.** Weeks start on Monday, so a seed made on Sunday lands in last week. To get Monday's screens the night before, use the rehearsal below.
-- **The stage** is http://127.0.0.1:5059/ (not 5060: Chrome refuses that port). It is one page with real phones side by side. Every phone is the real app on its own port (Ollie 5055, Mom 5056, Grandma 5057, Day 1 5058), so each phone has its own sign-in. The scenes and captions come from `demo/gullick/stage.json`.
-- **The live family bot** runs inside the demo; its lines in the terminal start with `live:`. It reacts and comments when Ollie posts, after the void and when the vote is decided (then one family member posts a photo). When Mom joins the Day-1 party, the rest of the family joins too, and Grandma posts the first photo; if Mom hasn't joined when you press → to "Everyone's in", the family comes in then (3 min after the party is made at the latest). It only writes to the local emulators. Use `--no-live` to turn it off (then `npm run demo:live` runs it on its own).
-- **Running it again** while the old stage window is still open: the old window is reused (it reloads itself onto the lobby and restarts its phones); no second window opens. If a second one opens anyway, the older one stops its phones and says so: close it with Cmd-W. A stage window left open from before the lobby existed can't reload itself: `npm run demo` opens a new one next to it (the terminal says so); close the old one with Cmd-W and press F in the new one.
+**Before the room comes in:**
 
-## The lobby: Play, or present it yourself
+- Plug in the charger and keep the lid open.
+- Put the Mac on the Wi-Fi the room will use (or on your iPhone's hotspot), then run `npm run demo`.
+- Check that READY says `sound ready` and that the lobby shows the QR code.
+- Press **F** for fullscreen and turn the sound up.
+- If you tried it out, press **Reset demo** (bottom left) before anyone scans.
 
-The stage opens on a **lobby** (before the title): the Receipts logo, the Gullick Family and a few numbers, and a QR code **"Scan to follow along live"**.
+## The interactive ad
 
-- **▶ Play the demo** (or **P**, or **Enter**) plays the whole show by itself, with the same script and timings as below (about 4 min 40 s). If the demo has been played since its last reset, Play resets it first (10-30 s, "Getting the demo ready…"; the lobby stays up meanwhile); a chip at the bottom left says whether the data is fresh. While it plays:
-  - **Subtitles** show what Ollie says, word by word (**S** turns them off and on).
-  - **The progress bar** at the bottom shows the scene, what the autoplay is doing and the time.
-  - **A finger** shows every tap on the phones, and "Typing…" shows when it types.
-  - **P** pauses and resumes. **→ / ← / 1-4** pause it too (press again to move the stage yourself). **Esc** stops it and the stage is yours.
-  - If a step gets stuck (a button didn't appear), the bar says **Stuck**: do that step by hand on the phone, then press **P** (or **→**, a clicker's PageDown, or Ctrl+Shift+P while the phone has the keyboard) and it carries on with the next step.
-  - The words wait for the phones: on Ollie's post, "I worked out this morning." fills the wait, and "Photo, post, plus 15: I'm first." comes with the tap on Post. On the reactions, the phones scroll to Ollie's new post so the hearts and comments tick up on screen.
-  - Outside the lobby, a first **P** only asks ("Press P again to play", saying whether it resets the demo first); a second **P** within 3 s plays. So a stray P mid-presentation never resets the demo.
-- **Present it yourself →** (or **→**, **Space**, **1**) hides the lobby and starts on the title, as before. **2-4** jump straight to that scene.
+It runs 3 min 8 s and plays by itself: voice, music, titles, and a finger that taps the real app. It asks the room six things.
+
+| When | On the big screen | What the room does | What it changes | Points |
+| --- | --- | --- | --- | --- |
+| In the lobby | "What's one thing you want to do this week?" | Pick one of four goals | The goals open the film, and come back at the end and on each receipt | 0 |
+| 0:37 | A second person joins by link | "Join the group" | A light with their name joins | 5 |
+| 1:07 | A workout, ready to post | "Tap to post it", for up to 7 s | The meter fills only as far as the room taps. Below the target it says "Not enough taps", and the film posts anyway | up to 10 (10 at 25 taps) |
+| 1:21 | The post gets reactions | Pick one of the app's five reactions | The reaction is really made in the app, on that post, by the member that phone is signed in as | 5 |
+| 1:33 | "Ran 26 miles before breakfast" | Real or fake? | The voice says what most people answered. Then the post is voided | 5, and 10 more for the right answer |
+| 2:00 | The penalty vote, tied 6-6-6-6 | Pick the penalty | The room's choice is submitted as the last ballot in the real app, and decides the vote | 5 |
+
+- **The taps.** The target is 18 taps for every second phone in the room, and at least 36. Time alone doesn't move the meter.
+- **While a question is open,** the screen shows how many have answered. Where an answer earns points for a choice (real or fake, the penalty), it doesn't show which way the room leans until the question closes.
+- **Last place (2:28).** The screen goes dark and says "Last place: check your phone". One phone says "You finished last", with a penalty: "Ask the first question." The big screen never says who it is. Then the scores on the screen reset to 0, as they do in the app on Monday.
+  - It needs at least 5 phones that have played. With fewer, the scores only reset.
+  - It is the lowest score among the phones that still have their page open. With equal points, it is the one that got there last. It is never the laptop, and never a phone that joined after the tapping began.
+  - To leave it out, set `"lastPlace": false` under `"room"` in `scripts/demo/ad-copy.json` and restart the demo.
+- **The receipt (2:52).** One appears on the stage and one on every phone, with the real date. On a phone it lists the goal, the points and the place, and its owner can add a photo. The photo stays on the phone: nothing sends or stores it.
+- **Equal points.** Whoever got there first ranks higher. If the room ties on the penalty, the option that reached that number first wins, so there is always a result.
+- **On the laptop.** Keys **1-4** or a click answer the question on the screen; **Space** or a click taps. The laptop's answer counts in the vote, but it isn't ranked.
+- **With nobody playing,** each question stands for 3.5 s, the penalty is "Rake the leaves", nobody finishes last, and the film is about 25 s shorter.
+- **When every phone has answered,** the film moves on.
+
+The questions, words, cues and points are in `scripts/demo/ad-copy.json`. The rules and the score are in `scripts/demo/room.mjs`.
+
+### While it plays
+
+- **P** pauses and resumes the film, the sound and an open question.
+- **M** turns the music and the voice off and on. **S** does the same for the subtitles.
+- **Esc** stops it, and the stage is yours. **↺ Restart** (move the mouse to see it) goes back to the lobby.
+- **→** and **←** pause it, and so do **1-4** when no question is open. Press again to move the stage yourself.
+- **Stuck?** A button didn't appear in time. Do that step by hand on the phone, then press **P** or **→** and the film carries on with the next one.
+
+## The lobby
+
+The stage opens on it: the QR code to join with, the first question with the room's answers as lights, and ▶ Play.
+
+- **▶ Play**, **Space**, **P** or **Enter** starts the ad. If the demo has been played since its last reset, Play resets it first (10-30 s; the lobby stays up).
+- **1-4** answer the first question.
+- **L** switches the film's lights on (for a classroom; the default) or off (for a dark room). It is remembered on this laptop.
+- **T** shows a test card for the projector. Any key takes it away.
+- **→** or **Present it yourself** hides the lobby and starts on the title, without the film.
 - **Reset demo** (bottom left) does the same as `npm run demo:reset`.
-- **L** shows the lobby again (and hides it). Opened mid-show it is only a cover: → or L closes it where you were (it doesn't jump back to the title), and the autoplay, if it runs, keeps going underneath.
-- **The QR code** is the audience link: anyone on the same Wi-Fi can scan it and follow along as one of the family (not as Ollie). See "Phones in the audience" below. With no Wi-Fi the lobby simply has no QR code.
-- **Reset demo before the audience arrives.** On data that has been played, the opening lobby shows **"Reset first"** where the QR code goes: Play would reset the demo, and a reset cuts off every phone that scanned the code before it (they would have to scan again). Press **Reset demo**; the code appears when the data is fresh. A lobby opened with L mid-show always shows the code, for latecomers.
+- **Outside the lobby, L** shows it again, for latecomers. Opened mid-show it is only a cover: → closes it where you were.
+- **"Reset first" instead of the QR code** means the data has been played. Press **Reset demo**, and the code comes back when it is done.
 
-Effects play in both modes, because they follow what really happens in the app (the family bot's live feed), not the autoplay: avatars pop into a "N of 13 joined" tray as the family joins on Day 1, emoji fly from the family's phones when they react, comments appear as speech bubbles at the sides, confetti and "+15 · now #1" when Ollie posts, a VOID stamp "Matthew −15", a gavel and the verdict when the vote is decided, and confetti on "Thank you".
+## The Monday clock
 
-## Stage keys and the control bar
+The story happens on a Monday morning: this week's first posts are in, and the vote is still open. So the phones always start on a **Monday at 09:30**, whatever the Mac's own clock says. It is the latest Monday, or the coming one if that is less than 20 hours away. READY names it ("Clock").
 
-| Key | What it does |
-| --- | --- |
-| → / Space / PageDown | next step (a clicker works) |
-| ← / PageUp | back |
-| 1-4 | jump to a scene: Title, Day 1, Five weeks later, Coming next |
-| I | open the invite on Mom's phone (the same as the green **Send invite to Mom** button) |
-| R / Shift+R | restart the phones in this scene / restart them from scratch. In Day 1, Shift+R is Day 1 from the very start: the Day-1 account and its party are deleted, so the same email signs up again |
-| Z | zoom a phone; Z again to go back (Esc too, and in fullscreen a short Esc no longer leaves fullscreen) |
-| F | fullscreen (after `npm run demo` restarts, the stage window reloads and leaves fullscreen: press F again) |
-| C | captions on/off |
-| B or . | blank screen |
-| T | restart the timer |
-| ? | the keys and the server status |
-| P | play the show by itself: once in the lobby, twice (within 3 s) anywhere else; while it plays, P pauses and resumes; when the autoplay is stuck, P (or →) carries on |
-| M | the ad's music and voice off/on (remembered; the taglines stay) |
-| Esc | close help, zoom back, then stop the autoplay, then hide the lobby |
-| L | the lobby on and off |
-| S | the autoplay's subtitles on and off |
-| Enter | in the lobby: play |
+- **A reset goes back to the same Monday, 09:30**, even hours later.
+- **The clock runs on from there.** A demo that nobody has touched, with no phones following, puts itself back once it is 75 minutes past. If you press Play more than 2 hours past, it resets first.
+- **Only the demo is affected.** The app's clock and the emulator's copy of the security rules are changed inside the demo. `firestore.rules` and the real app are not.
+- **`npm run demo -- --real-clock`** uses the Mac's own clock. The posts are then dated by today, so early in the week there is little on the board.
 
-In a phone scene, letters, digits and Space act after half a second, and typing (several keys in a row) is ignored with a hint. So if you start typing before clicking into the phone, nothing happens on the stage: click into the phone and type again.
+## The voice and the music
 
-- **The control bar** appears when the mouse goes to the bottom of the screen. Its buttons, left to right:
-  - back
-  - scene and step
-  - next
-  - timer (time used / budget)
-  - **Send invite to Mom**
-  - restart phones
-  - zoom
-  - fullscreen
-  - help
-  - a dot that turns red if the demo server stops
-- **After you click inside a phone**, the keys go to the app. Use **PageDown/PageUp** (a clicker), or Ctrl+Shift+→/←, Ctrl+Shift+1-4, Ctrl+Shift+Z and Ctrl+Shift+P (play / pause / carry on). Clicking the dark background also gives the keys back to the stage.
-- **Messages** (toasts) appear at the bottom left, away from the scene titles (at the top in the lobby).
+```
+npm run demo:ad
+```
 
-## The show (about 4 min 40 s)
+This renders the ad's sound into `demo/.ad/` (gitignored), in about 2 minutes: the voice with the Mac's `say`, the music and effects note by note. It needs no internet. Run it once on a new Mac, and again after changing words in `ad-copy.json`; only what changed is made again. Then press Cmd-R on the stage.
+
+**A better voice.** The Mac comes with standard voices only, and a Premium one sounds far more human:
+
+1. Open System Settings > Accessibility > Spoken Content > System voice > Manage Voices > English.
+2. Download Jamie, Zoe or Ava (Premium).
+3. Run `npm run demo:ad` again. It picks the best English voice installed; `-- --voice "Ava (Premium)"` picks one yourself.
+
+**Your own recordings.** `npm run demo:ad -- --list` prints every line: its file name, its words, when it plays and how many seconds it may take. Put your files here and run `npm run demo:ad` again:
+
+- `demo/.ad-src/voice/<name>.wav` (or .mp3, .m4a, .aiff) replaces that line.
+- `demo/.ad-src/music/<act>.wav` replaces that act's music.
+
+**Only a part:** `-- --only voice`, `music`, `sfx`, or names from the list, separated by commas.
+
+**As a video:** `npm run demo:record` starts a demo of its own (port set 6), plays the ad and writes `demo/.ad/receipts-ad.mp4`. With `-- --play 12` it adds twelve **simulated** phones (`sim-room.mjs`) that answer like people. That is for checking the film: never call it a real audience.
+
+## Phones in the audience
+
+The QR code in the lobby (and once more in the film, at 0:31) is for everyone on the same Wi-Fi, up to **30 phones** at once. After the scan, the phone shows the film's first question. Nobody has to sign in, pick a name or install anything.
+
+- **Their name.** Each phone is signed in as a member of the demo family, the one the fewest phones have so far (never Ollie, whose phone is on the stage). **Change** on the phone opens "Who are you?" with the rest of the family. Two phones can be the same person: the second Grandma is "Grandma 2" on the scoreboard. A phone keeps its name when it reloads, scans again or the demo is reset.
+- **Under the film is the real app**, signed in as that person. "Open the app" goes there.
+- **The screen stays on** after the phone's first tap: a silent black video plays behind the page, because iPhones offer web pages on the Wi-Fi no other way. Try it on one real iPhone before the room comes in.
+- **In the app they can react and comment,** and the stage shows it. Only the film's questions earn points.
+- **They can't post, vote in the app, void, sign up or be Ollie.** The gateway refuses it, so the story stays as planned. The room votes through the film's question.
+- **After a reset** the phones sign in again by themselves. If one doesn't, scan again.
+- **If the Mac changes to another Wi-Fi** or hotspot, the code changes by itself within seconds, and phones scan the new one. If the Mac had no Wi-Fi when you started, the code appears once it has.
+- **The first time,** macOS asks whether "node" may accept incoming network connections. Click Allow, or no phone can connect.
+- **School and café Wi-Fi** often block devices from reaching each other. Use your iPhone's hotspot: the Mac joins it, and so does the room. A hotspot takes only a few phones, so try it beforehand.
+- The link is also printed under READY ("Audience").
+
+## On your own phone
+
+The phone gateway is on by default (`--no-phone` turns it off), for the audience's QR code. Your own presenter link, which can sign in as Ollie, is printed only when you ask for it: `npm run demo -- --phone`. The phone has to be on the same Wi-Fi as the Mac. With `--phone`, under READY the terminal prints a link and a QR code (also saved as `demo/.logs/phone-qr.svg`), with a reminder to keep that terminal off the projector: anyone who scans it can be Ollie. Scan it with the iPhone camera, then pick who you are: Ollie (you), anyone else in the family, or someone new who joins with the invite link. The phone is the real app on the same emulators as the stage, so a post from the phone appears on the stage right away and the family bot reacts to it. The phone's camera works for photos.
+
+- **Who gets in.** Only a device that opened that link or the audience link (each carries a secret token). Every other device on the network is turned away. The token stays the same between runs, so the same QR code keeps working. Ports (set 0): 5080 for the app, 5081 for Firestore, 5082 for Auth, all on the Mac's Wi-Fi address.
+- **No Wi-Fi, or the gateway's ports are busy:** the demo starts anyway, without the gateway (READY says so), and the lobby has no QR code. Once the Mac is on a Wi-Fi, the gateway starts by itself. With `--phone` it is a hard requirement.
+- **After a reset,** scan the code again if the phone is signed out.
+- **Invite shows the code** instead of a share sheet, because a phone browser only shares from https pages.
+- **Home network only.** School and café Wi-Fi often block devices from reaching each other. An iPhone hotspot works: join the Mac to it.
+
+## Present it yourself
+
+Press → in the lobby. The same scenes, with you doing the taps and the talking (about 4 min 40 s). The questions and the receipt belong to the film and don't appear here; the effects do: hearts that fly from the family's phones, comments, confetti when Ollie posts, the VOID stamp, the verdict.
 
 1. **Title.** Talk.
 2. **Day 1** (the brand-new phone; Mom's phone shows a lock screen until the invite):
@@ -91,32 +147,41 @@ In a phone scene, letters, digits and Space act after half a second, and typing 
    - Scroll down with the trackpad (PageDown moves the stage on) and tap Create party, then Skip the tour.
    - Tap **Invite** and Copy invite.
    - Press → (or **Send invite to Mom**). Mom's phone opens the invite: pick a colour and tap Join the party, then Skip.
-   - Press →. The family arrives (if Mom's join hasn't already brought them) and Grandma posts.
+   - Press →. The family arrives, one by one, and Grandma posts.
 3. **Five weeks later** (Mom, Ollie, Grandma):
    - Ollie is #3, 5 points behind Matthew.
    - **Post:** tap + and pick Workout, add the photo (it is on the Desktop as `receipts-workout.jpg`), then Post. Every phone updates, and the family reacts in about 15 s.
    - **Void:** let the reactions settle (about 15 s: they grow the cards), then go to Standings, then Posts, and tap Void on Matthew's "Ran 26 miles before breakfast".
-   - **Vote:** go to the Penalty tab, tick "Rake the leaves at Grandma's" and tap Submit ballot. That is the last of 13 ballots, so the result appears.
+   - **Vote:** go to the Penalty tab, tick **exactly one** option and tap Submit ballot. The other 12 ballots are a dead heat (6-6-6-6), so yours decides, and Joe answers whichever it is. Two ticks would leave a tie, and the app then starts a runoff.
    - **Standings.** About 12 s after the vote one family member posts a photo, so the side phones keep moving (it never changes the top three or last place).
 4. **Coming next.** Talk.
 
-The timings from the integration runs are in `demo/.logs/v2/integrate.md`.
+## Stage keys and the control bar
 
-## The ad: music, voiceover, taglines
+| Key | What it does |
+| --- | --- |
+| → / Space / PageDown | next step (a clicker works) |
+| ← / PageUp | back |
+| 1-4 | answer the question on the screen; with none open, jump to a scene: Title, Day 1, Five weeks later, Coming next |
+| Space | while the room is tapping: a tap |
+| P | play the ad: once in the lobby, twice (within 3 s) anywhere else; while it plays, pause and resume; when it is stuck, carry on |
+| Enter / Space | in the lobby: play |
+| Esc | close help, zoom back, then stop the ad, then hide the lobby |
+| M | the ad's music and voice off and on (remembered) |
+| S | the subtitles off and on |
+| L | the lobby on and off; in the lobby: the film's lights on and off |
+| F | fullscreen (after `npm run demo` restarts, the stage window reloads and leaves fullscreen: press F again) |
+| Z | zoom a phone; Z again to go back |
+| I | open the invite on Mom's phone (the same as the green **Send invite to Mom** button) |
+| R / Shift+R | restart the phones in this scene / restart them from scratch. In Day 1, Shift+R is Day 1 from the very start: the Day-1 account and its party are deleted, so the same email signs up again |
+| C | captions on and off |
+| B or . | blank screen |
+| T | restart the timer; in the lobby: the projector's test card |
+| ? | the keys and the server status |
 
-When the show plays by itself (▶ Play) it plays like a video ad: an AI voiceover (the Mac's Samantha voice), a music
-bed that ducks under the voice and switches to an outro at "Coming next" (it ends on a hit as the show ends), big
-taglines across the bottom, and sound effects (a whoosh between scenes, a ding at +15, a thud at the void, a gavel at
-the verdict). The presenter's script for it is `demo/SCRIPT.md`.
-
-- The words and taglines: `scripts/demo/ad-copy.json`. The stage player's `SAY` lines (scripts/demo/stage-player.js)
-  hold the same words, because the show's timing follows them.
-- `npm run demo:ad` renders the audio into `demo/.ad/` (gitignored): the voice with `say`, the music synthesised note
-  by note (no samples, no downloads). About 1.5 min. `--only voice` re-renders just the voice after a copy change.
-- `scripts/demo/stage-ad.js` plays it, following the player's events: P pauses it too, Esc / ↺ Restart / a new Play
-  stop it, and a fast run (`demo:autoplay --fast`) stays silent. Without `demo/.ad/` the show plays silently.
-- The browser plays sound only after a click on the page, so start it with the mouse (▶ Play). The stage window
-  `npm run demo` opens also allows it without a click.
+- **The control bar** appears when the mouse goes to the bottom of the screen: back, scene and step, next, timer, Send invite to Mom, restart phones, zoom, fullscreen, help, and a dot that turns red if the demo server stops.
+- **After you click inside a phone**, the keys go to the app. Use **PageDown/PageUp** (a clicker), or Ctrl+Shift with →, ←, 1-4, Z or P. Clicking the dark background also gives the keys back to the stage.
+- **Typing without clicking into a phone first** does nothing on the stage but show a hint: in a phone scene, letters, digits and Space wait half a second, and several in a row are ignored.
 
 ## Photos and the upload page
 
@@ -125,87 +190,66 @@ the verdict). The presenter's script for it is `demo/SCRIPT.md`.
 - **The shot list:** `demo/gullick/PHOTO-LIST.md`. How to name the files: `demo/gullick/photos/README.md`.
 - **Missing shots get calm emoji pictures,** so nothing breaks.
 - **The photo you post live** goes in `demo/gullick/live/workout.jpg`. It is copied to `~/Desktop/receipts-workout.jpg`, one click away in the file picker. Until there is one, `npm run demo` puts a stand-in Workout picture there (READY says STAND-IN), so you never browse your own folders on the projector. A photo you put on the Desktop under that name yourself is left alone.
+- **One stand-in.** Ollie's Monday reading post (S28) shows a second crop of S06, because the photo taken for it had a page that doesn't belong on a projector. To use a new one, replace `demo/gullick/photos/S28.jpg` with it, set `STAND_INS = {}` in `scripts/demo/photos.py`, then run `npm run demo:photos` and `npm run demo:reset`.
 
 ## Reset between run-throughs
+
+Press **Reset demo** in the lobby, or in a second terminal:
 
 ```
 npm run demo:reset
 ```
 
-Run it in a second terminal while the demo is running. It takes about 3 s and does the following:
+It takes about 10 s. It wipes the emulators, seeds the family again on the same Monday 09:30, frees the Day-1 email, restarts every phone on the stage and starts the family bot over. Leave the stage window open.
 
-1. pauses the family bot
-2. wipes the emulators and reseeds the family
-3. frees the Day-1 email again
-4. tells the running demo to restart every phone on the stage and start the bot over
-
-Go back to scene 1 with the **1** key. Leave the stage window open: there is nothing to close. For a completely clean start, press Ctrl-C and run `npm run demo` again (the open stage window is reused).
-
-- **A rehearsal that has run on is refused.** If the running demo is a rehearsal whose clock is more than 4 h past the rehearsed time (or on another day), `demo:reset` changes nothing and tells you to restart: on the show morning, Ctrl-C it and run `npm run demo`. `--keep-rehearsal` reseeds it anyway.
-- **A demo left running into the next day** says so in its terminal (the phones' date no longer matches the seed). Run `npm run demo:reset` to reseed for today.
-
-- **How it is protected:** `demo:reset` and the running demo talk over 127.0.0.1 with a random token kept in `demo/.logs/control.json` (readable by you only). Web pages can't trigger it.
+- **For a completely clean start,** press Ctrl-C and run `npm run demo` again. The open stage window is reused: it reloads itself onto the lobby.
 - **On another port set:** `npm run demo:reset -- --ports 2`.
+- **How it is protected:** `demo:reset` and the running demo talk over 127.0.0.1 with a random token kept in `demo/.logs/control.json` (readable by you only). Web pages can't trigger it.
 
-## Rehearse the night before
+## Rehearse
+
+`npm run demo` **is** the rehearsal: with the Monday clock it looks the same the night before as it does in the room. Reset it when you are done.
+
+- **A second copy next to a running demo:** `npm run demo -- --ports 2`. It uses ports 22055… and its own `demo/.site-2` and `demo/.logs/set-2`.
+- **For one fixed time:** `npm run demo -- --rehearse 2026-12-21T11:00` seeds for that time and runs the app's clock from it. It must be less than 20 hours ahead. `npm run demo:rehearse` means next Monday 09:30, so it only works from Sunday afternoon on. After 4 hours `demo:reset` refuses such a rehearsal and tells you to restart it (`--keep-rehearsal` reseeds it anyway).
+- **The automated tests:** `npm run test:demo-show`, on port set 8, so it is safe next to a running demo on set 0. `-- --only room,stage,phone` runs some of them, `-- --full` adds a real run of the whole demo, and `DEMO_PORT_SET=9` in front uses another port set. They are not part of `npm test`.
+
+## Start it from the terminal
 
 ```
-npm run demo:rehearse
-```
-
-This seeds for next Monday 09:30 and runs the app's own clock from there (the Firebase SDK keeps the real clock), so every screen looks exactly as it will on Monday. The family bot uses the same clock.
-
-- **Another time:** `npm run demo -- --rehearse 2026-12-14T11:00` (must be under 20 hours ahead).
-- **Resetting:** `npm run demo:reset` during a rehearsal reseeds for the app's clock (for up to 4 h of rehearsing; then restart it).
-- **When you're done rehearsing, stop it (Ctrl-C).** On Monday morning run `npm run demo`: a rehearsal left running would show Monday evening or Tuesday.
-- **A second copy next to a running demo:** `npm run demo -- --ports 2 --rehearse`. It uses ports 22055… and its own `demo/.site-2` and `demo/.logs/set-2`.
-- **The show's automated tests:** `npm run test:demo-show`. It runs the intake, stage, phone-gateway, effects, autoplay (in a headless Chrome of its own), show, live-bot, Day-1 and reset tests, the last four under their own emulators, on port set 8, in about 8 minutes (`-- --full` adds a real run of the whole demo and takes about 11). `DEMO_PORT_SET=9 npm run test:demo-show` uses set 9. It never touches a running demo on set 0, so it is safe to run during a rehearsal. It is not part of `npm test`.
-
-## Watch it play by itself
-
-```bash
 npm run demo:autoplay
 ```
 
-With the demo running and the stage window open, this asks the stage to play the whole show by itself: the same as pressing **▶ Play** in the lobby or **P**. It is timed like the real thing (about 4 min 40 s) and resets the demo first unless it is fresh. If two stage windows are open, it follows the one that plays. The terminal shows what to say at each step, like a teleprompter. Nothing reopens or drives Chrome from outside: the stage page plays it with the app's own buttons.
+With the demo running and the stage open, this presses Play for you, and the terminal follows along, step by step.
 
-- On the stage, **P** pauses and resumes, a navigation key pauses and hands you the keys, and **Esc** stops.
-- If a step gets stuck, the stage and the terminal say so: do that step by hand and press **P** to carry on.
-- `-- --fast` is a quick check (about a minute), `-- --no-reset` plays on the data as it is, `-- --reset` resets even fresh data, `-- --ports 2` talks to another port set.
-- Ctrl-C only stops the teleprompter; the show keeps playing on the stage.
-- Afterwards, press **Reset demo** in the lobby (L) or run `npm run demo:reset`, then press 1 to do it yourself.
-
-## On your own phone
-
-The phone gateway is on by default (`--no-phone` turns it off), for the audience's QR code. Your own presenter link, which can sign in as Ollie, is printed only when you ask for it: `npm run demo -- --phone`. The phone has to be on the same Wi-Fi as the Mac. With `--phone`, under READY the terminal prints a link and a QR code (also saved as `demo/.logs/phone-qr.svg`), with a reminder to keep that terminal off the projector: anyone who scans it can be Ollie. Scan it with the iPhone camera, then pick who you are: Ollie (you), anyone else in the family, or someone new who joins with the invite link. The phone is the real app on the same emulators as the stage, so a post from the phone appears on the stage right away and the family bot reacts to it. The phone's camera works for photos.
-
-- **Who gets in.** Only a device that opened that link or the audience link (each carries a secret token). Every other device on the network is turned away. The token stays the same between runs, so the same QR code keeps working. Ports (set 0): 5080 for the app, 5081 for Firestore, 5082 for Auth, all on the Mac's Wi-Fi address.
-- **The first time,** macOS asks whether "node" may accept incoming network connections. Click Allow, or no phone can connect.
-- **No Wi-Fi, or the gateway's ports are busy:** the demo starts anyway, without the gateway (READY says so); the lobby then has no QR code. With `--phone` it is a hard requirement.
-- **After `npm run demo:reset`,** scan the code again.
-- **Invite shows the code** instead of a share sheet, because a phone browser only shares from https pages.
-- **Home network only.** School and café Wi-Fi often block devices from reaching each other. An iPhone hotspot works: join the Mac to it.
-
-## Phones in the audience
-
-The lobby's QR code ("Scan to follow along live") is a second link with a token of its own (up to 20 devices at once; more get "busy, try again"). It opens "Follow along live": pick anyone in the family except Ollie, and the phone shows the real app as that person, live, with the same posts, reactions and standings as the stage.
-
-- An audience phone can react and comment, and the stage shows those like the family's (as that person).
-- It can't post, vote, void, sign up or sign in as Ollie: the gateway refuses those (the app says it couldn't save), so the script's points and vote stay as planned. The gateway lets through only what the app itself sends for reading, reacting and commenting; anything else, however it is spelled, is refused.
-- The audience link is also printed under READY ("Audience"). After `npm run demo:reset`, scan again.
+- `-- --fast` is a quick check without sound or questions (about a minute), `-- --no-reset` plays on the data as it is, `-- --reset` resets even fresh data, `-- --ports 2` talks to another port set.
+- Ctrl-C only stops the terminal's part; the ad keeps playing on the stage.
 
 ## Other options
 
-- `--classic` opens the old single phone-sized window signed in as Ollie instead of the stage.
-- `--also mollie` adds a phone window for someone else.
+- **The stage** is http://127.0.0.1:5059/ (not 5060: Chrome refuses that port). Every phone on it is the real app on its own port (Ollie 5055, Mom 5056, Grandma 5057, Day 1 5058), so each has its own sign-in.
+- `--classic` opens the old single phone-sized window signed in as Ollie instead of the stage. `--also mollie` adds a phone window for someone else.
 - `--no-open`, `--no-live`, `--no-phone`, `--ports <0-9>`, `--sdk cdn`, `--help`.
 - `http://127.0.0.1:5059/?lobby=0` opens the stage without the lobby, `?lobby=1` always with it.
 - To sign in as anyone and reset that browser's demo state, open `http://127.0.0.1:5055/__start?as=ollie` (or mom, grandma…).
+- **The family bot** reacts and comments when Ollie posts, after the void and after the vote. On Day 1 the family joins on the stage's "Everyone's in" step (9 s after Mom when there is no stage), all 13 in within 4 s, and Grandma posts first. Its lines in the terminal start with `live:`. With `--no-live`, `npm run demo:live` runs it on its own.
 
 ## Troubleshooting
 
 | Problem | What to do |
 | --- | --- |
+| No sound | Click once on the stage (Chrome plays sound only after a click), press **M**, and check the Mac's output: a projector may have taken it over HDMI. READY's "The ad" line says whether the sound exists; if not, run `npm run demo:ad`, then Cmd-R on the stage. |
+| READY: "lines of its script changed since the voice was made" | `npm run demo:ad -- --only voice`, then Cmd-R on the stage. |
+| No QR code on the lobby | The Mac has no Wi-Fi: join one, or a hotspot, and the code appears within seconds. If READY says the gateway's ports were in use, stop what holds them and run `npm run demo` again. The ad plays without phones too, with keys 1-4 on the laptop. |
+| "Reset first" instead of the QR code | The demo has been played since its last reset: press **Reset demo** (bottom left). |
+| Phones scan but nothing loads | The Wi-Fi keeps devices apart (school, café): use a hotspot. Or macOS blocks node: System Settings > Network > Firewall. |
+| An audience phone is on a sign-in screen | It signs in again by itself within a few seconds, once per reset. If not, scan the code again. |
+| A phone in the audience doesn't ask anything | Its owner is typing or has something open in the app: a small pill at the top says it is their turn. Tap it. |
+| Nobody finished last | Fewer than 5 phones had played and were still open, or `lastPlace` is off. |
+| The ad says **Stuck** | Do that step by hand on the phone, then press **P**. Esc stops the ad. |
+| Play says "Couldn't start" | The reset before the show failed (the reason is under the button). Run `npm run demo:reset` in a terminal, then press Play again. |
+| The phones show the wrong day or time | Look at "Clock" under READY, then press **Reset demo**: it goes back to Monday 09:30. |
+| "firestore.rules has the three days a post may be backdated … times" | The rules changed and the Monday clock can't adapt its copy. Run with `--real-clock`, or update `demoRules` in `scripts/demo/run.mjs`. |
 | "Ports busy" at the start | The preflight names the process holding each port, usually an old emulator or test run. Stop it in its own terminal. This script never kills processes it didn't start. Or run on another set: `--ports 2`. |
 | A phone shows the wrong screen or a spinner | Press **R** to restart the phones in this scene (Shift+R from scratch: members signed in again, the Day-1 phone signed out). |
 | Day 1 says the email is taken | Shift+R on the stage in Day 1 (Day 1 from the very start), or `npm run demo:day1-reset`. |
@@ -213,19 +257,14 @@ The lobby's QR code ("Scan to follow along live") is a second link with a token 
 | Mom's phone didn't open the invite | Press **I** (or the green button). The invite needs the Day-1 party to exist first. |
 | The family doesn't react | Check the terminal for `live:` lines. If the bot is off, run `npm run demo:reset` (it restarts the bot) or `npm run demo:live`. |
 | The keys stop working | You clicked inside a phone: use PageDown/PageUp, or click the dark background. |
-| "Typing? Click into the phone first" | The stage had the keyboard: click into the phone and type again. |
 | "A newer stage window took over" | Close that window (Cmd-W); the other one is live. |
-| A browser password prompt covers a phone | `npm run demo` turns Chrome's password, address and translate prompts off in its own profiles (`~/.receipts-demo/chrome-*`) before Chrome starts. If you present from another browser, turn off "Offer to save passwords" there. |
-| The autoplay says **Stuck** | A button didn't appear in time. Do that step by hand on the phone, then press **P**: it carries on with the next step. Esc stops the autoplay. |
-| Play says "Couldn't start" | The reset before the show failed (the reason is under the button). Run `npm run demo:reset` in a terminal, then press Play again. |
-| No QR code on the lobby | The phone gateway is off (no Wi-Fi, or its ports were busy at the start). Play and the show work without it. |
-| "Reset first" instead of the QR code | The demo has been played since its last reset: press **Reset demo** (bottom left); the code appears when it is done. |
-| "Power on battery" under READY | Plug the charger in and keep the lid open: a sleeping Mac pauses the show (the autoplay skips the gap, but the phones stop updating). |
+| A browser password prompt covers a phone | `npm run demo` turns Chrome's password, address and translate prompts off in its own profiles (`~/.receipts-demo/chrome-*`). If you present from another browser, turn off "Offer to save passwords" there. |
+| "Power on battery" under READY | Plug the charger in and keep the lid open: a sleeping Mac pauses the show, and the phones stop updating. |
 | "Another reset is running" | The stage is resetting (Play or Reset demo). Wait for it; nothing was wiped. |
 | The red dot / "offline" | The demo server stopped. Look at the terminal, then run `npm run demo` again. |
 | Photo sideways or clip refused | Export it from Photos as JPEG, or as a "Most Compatible" .mov. |
-| No internet | That's fine. The Firebase SDK comes from `node_modules` (`--sdk local`); only the fonts fall back to system fonts. |
-| A test run wiped the demo | Never run `node tests/...` against set 0 while the demo is up; `npm run test:demo-show` uses set 8. |
+| No internet | That's fine. The Firebase SDK comes from `node_modules` (`--sdk local`), and the phones reach the Mac over the Wi-Fi itself. Only the fonts fall back to system fonts. |
+| A test run wiped the demo | Never run `node tests/...` or `npm run test:demo` while the demo is up; `npm run test:demo-show` uses set 8. |
 
 ## Where things are
 
@@ -235,12 +274,22 @@ The lobby's QR code ("Scan to follow along live") is a second link with a token 
 
   | File | What it is |
   | --- | --- |
-  | `run.mjs` | the one command |
+  | `run.mjs` | the one command, the Monday clock, the phone gateway |
   | `stage.mjs` + `stage.html` | the stage |
-  | `stage-player.js` | the self-playing show (Play, P) |
+  | `ad-copy.json` | the ad's script: voice, titles, cues, questions, points |
+  | `stage-player.js` | plays the show on the real phones (Play, P) |
+  | `stage-ad.js` | the film: sound, titles, letterbox |
+  | `stage-world.js` | the film's room in 3D: walls, light, the flight through the photos |
+  | `stage-room.js` | the questions, the scoreboard and the receipt on the stage |
+  | `room.mjs` | the room's rules and score, including last place |
+  | `sim-room.mjs` | simulated phones, for `demo:record -- --play` |
+  | `follow.js` | the film on the audience's phones, and their receipt |
+  | `awake.mp4` + `awake.swift` | the silent clip that keeps a phone's screen on, and what made it |
   | `stage-fx.js` + `stage-fx.css` | the lobby and the effects |
-  | `demo-bridge.js` | in every phone of the stage: forwards keys, takes the autoplay's taps |
-  | `autoplay.mjs` | `npm run demo:autoplay` (the teleprompter) |
+  | `demo-bridge.js` | in every phone of the stage: forwards keys, takes the player's taps |
+  | `ad-render.mjs` + `ad-score.mjs` | `npm run demo:ad`: the voice, and the music as code |
+  | `record-ad.mjs` | `npm run demo:record` |
+  | `autoplay.mjs` | `npm run demo:autoplay` |
   | `live.mjs` | the family bot |
   | `day1.mjs` | the Day-1 account |
   | `intake.mjs` + `photos.html` | the upload page |
@@ -252,11 +301,11 @@ The lobby's QR code ("Scan to follow along live") is a second link with a token 
 
   | File | What it is |
   | --- | --- |
-  | `family.json` | the family, the seed and the login |
+  | `family.json` | the family, the seed (the tied vote too) and the login |
   | `stage.json` | the scenes and captions |
-  | `live.json` | the bot's lines |
+  | `live.json` | the bot's comments and reactions, with their times |
   | `day1.json` | the Day-1 account |
 
 - **Logs** are in `demo/.logs/` (`demo/.logs/set-k/` for other port sets).
 
-**Privacy.** Family photos in `demo/gullick/photos/` and `demo/gullick/live/` are gitignored, and so are the generated `demo/.site*`, `demo/.logs` and `demo/gullick/.build`. All accounts and data exist only in the local emulators.
+**Privacy.** Family photos in `demo/gullick/photos/` and `demo/gullick/live/` are gitignored, and so are the generated `demo/.site*`, `demo/.logs`, `demo/.ad`, `demo/.ad-src` and `demo/gullick/.build`. All accounts and data exist only in the local emulators.

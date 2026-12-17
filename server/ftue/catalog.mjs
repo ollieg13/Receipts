@@ -22,7 +22,7 @@ export const STEPS = [
   "composer_opened", "media_added", "task_picked", "post_submitted", "post_succeeded", "invite_opened", "invite_sent", "reaction_added", "comment_sent",
 ];
 
-/** funnels the local report computes (and FTUE.md says to build in PostHog) */
+/** funnels the local report computes (and docs/FTUE.md says to build in PostHog) */
 export const FUNNELS = {
   "Activation": ["app_opened", "auth_screen_viewed", "auth_submitted", "signed_up", "party_entered", "composer_opened", "post_submitted", "post_succeeded"],
   "Arrived by invite link": ["app_opened", "signed_up", "party_joined", "composer_opened", "post_succeeded"],
@@ -157,7 +157,7 @@ export const CONTEXT = {
   entry: oneOf("direct", "invite"),
 };
 
-/** the markdown table of every event, for FTUE.md */
+/** the markdown table of every event, for docs/FTUE.md */
 export function catalogMarkdown() {
   const out = ["| Event | Recorded when | Properties | At most |", "|---|---|---|---|"];
   let phase = "";

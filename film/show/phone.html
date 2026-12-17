@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipts</title><link rel="icon" href="icon.png"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#dfe5e2">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}html,body{height:100%;overflow:hidden;background:#dfe5e2;font-family:-apple-system,"SF Pro Display",system-ui,Roboto,sans-serif;color:#14171a;-webkit-user-select:none;user-select:none}
+#film{position:fixed;left:50%;top:50%;width:min(100vw,48.93dvh);aspect-ratio:540/1104;transform:translate(-50%,-50%);border-radius:min(8vw,3.9dvh) min(8vw,3.9dvh) min(16vw,7.8dvh) min(16vw,7.8dvh);background:#f3f5f5;opacity:0;transition:opacity .35s;pointer-events:none}.show #film{opacity:1}#awake{position:fixed;width:2px;height:2px;left:0;top:0;opacity:.01}
+#wait{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .35s;background:radial-gradient(circle at 50% 38%,#eef2f0,#ccd6d3)}.show #wait{opacity:0;pointer-events:none}
+#wait img{width:84px;height:84px;border-radius:19px}h1{font-size:34px;font-weight:600;letter-spacing:-.02em;margin-top:22px}p{font-size:18px;line-height:1.4;color:#565e64;margin-top:10px;min-height:2.8em}
+button{margin-top:22px;font:600 18px/1 -apple-system,system-ui,Roboto,sans-serif;color:#fff;background:#0a7a33;border:0;border-radius:999px;padding:17px 34px}.ready button{visibility:hidden}
+</style></head><body>
+<video id="film" src="film.mp4" muted playsinline preload="auto" disablepictureinpicture></video>
+<div id="wait"><img src="icon.png" alt=""><h1>Receipts</h1><p id="say">This phone shows the app<br>in step with the film.</p><button id="go" type="button">Follow along</button></div>
+<script>
+// Keeps the video at the film's second. The server says {mode, t, at, now}; the clocks of phone and Mac are compared by the quickest of a few requests.
+const $ = (i) => document.getElementById(i), v = $("film"), body = document.body; let s = null, off = null, best = 1e9, awake = null, es = null, last = 0, hold = 0, fix = 0;
+async function clock() { for (let i = 0; i < 6; i++) { try { const a = performance.now(), n = +(await (await fetch("now", { cache: "no-store" })).text()), b = performance.now(); if (n && b - a < best) { best = b - a; off = n + (b - a) / 2 - b; } } catch {} await new Promise((r) => setTimeout(r, 120)); } }
+const want = () => (s.mode === "playing" ? s.t + Math.max(0, performance.now() + off - s.at) / 1000 : s.t);
+function step() {
+  if (!s || off === null) return; const on = s.mode !== "lobby", over = s.mode === "over"; body.classList.toggle("show", on && v.readyState > 1 && !(s.mode === "playing" && v.paused && !hold));
+  if (!on) { if (!v.paused) v.pause(); if (v.currentTime > 0.05) v.currentTime = 0; return; }
+  const t = Math.min(want(), (v.duration || 1e9) - 0.05), e = v.currentTime - t;
+  if (s.mode !== "playing" || t >= (v.duration || 1e9) - 0.1) { if (!v.paused) v.pause(); if (Math.abs(e) > 0.08 && !v.seeking) v.currentTime = t; return; }
+  if (v.paused) { const p = v.play(); if (p) p.then(() => { hold = 0; }, () => { if (!body.classList.contains("ready")) $("say").innerHTML = "Tap to follow the film."; }); }
+  if (v.seeking) return; const now = performance.now();
+  if (Math.abs(e) > 0.4) { if (now - last > 700) { last = now; v.currentTime = t + (v.readyState > 2 ? 0.06 : 0.25); } } else { // few changes of speed: each one can make Safari stutter
+    if (Math.abs(e) < 0.02) fix = 0; else if (Math.abs(e) > 0.07) fix = e > 0 ? -1 : 1; const r = 1 + fix * 0.06; if (v.playbackRate !== r) v.playbackRate = r; }
+}
+function listen() { es?.close(); es = new EventSource("events"); es.onmessage = (m) => { s = JSON.parse(m.data); if (off === null) off = s.now - performance.now(); if (body.classList.contains("ready")) $("say").innerHTML = "Ready. The film starts<br>on the big screen."; step(); }; }
+$("go").onclick = () => { body.classList.add("ready"); $("say").innerHTML = "Ready. The film starts<br>on the big screen."; const p = v.play(); if (p) p.then(() => { if (!s || s.mode !== "playing") v.pause(); step(); }, () => {});
+  if (navigator.wakeLock && isSecureContext) navigator.wakeLock.request("screen").catch(() => {}); else if (!awake) { awake = document.createElement("video"); awake.id = "awake"; awake.setAttribute("playsinline", ""); awake.src = "awake.mp4"; awake.loop = true; document.body.append(awake); awake.play().catch(() => {}); } };
+addEventListener("visibilitychange", () => { if (!document.hidden) { best = 1e9; clock(); listen(); if (awake?.paused) awake.play().catch(() => {}); } });
+setInterval(step, 250); setInterval(() => { best += 20; clock(); }, 20000); clock(); listen();
+window.sync = () => ({ mode: s && s.mode, err: s && off !== null ? +(v.currentTime - want()).toFixed(3) : null, t: v.currentTime, rate: v.playbackRate, rtt: +best.toFixed(1), paused: v.paused });
+</script></body></html>

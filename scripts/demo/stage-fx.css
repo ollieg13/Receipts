@@ -339,3 +339,13 @@ html.fx-hidden .fx-layer, html.fx-hidden .fx-top, html.fx-hidden .fx-confetti { 
 #fx-restart:hover, #fx-restart:focus-visible { opacity: 1; background: rgba(40,40,56,.85); color: #fff; }
 #fx-restart span { font-size: 15px; }
 body.fx-lobby #fx-restart { display: none; }
+
+/* ---------------------------------------------------------------- quiet: the ad plays (StageFX.quiet, set by stage-ad.js)
+   stage-fx.js makes no moments then; these hide anything already on its way and keep the phones plain. Taps
+   are the ad's own (its finger, .ad-tip). */
+body.fx-quiet :is(.fx-tray, .fx-card, .fx-emo, .fx-burst, .fx-score, .fx-stamp, .fx-minus, .fx-verdict, .fx-sweep, .fx-typing, .fx-tap, .fx-tag, .fx-aim, .fx-confetti) { display: none !important; }
+body.fx-quiet #phones .phone .device { translate: none; box-shadow: 0 0 0 1.5px #2c313b, inset 0 0 0 1.5px #1a1e25, 0 60px 120px -40px rgb(0 0 0 / 0.85), 0 24px 48px -24px rgb(0 0 0 / 0.7); animation: none; }
+body.fx-quiet #phones .phone .label b { color: inherit; }
+body.fx-quiet #flow.on .line::before { display: none; }
+body.fx-quiet #rail li.now { animation: none; }
+body.fx-quiet #card-cards .foot.fx-thanks { animation: none; background: none; color: inherit; }

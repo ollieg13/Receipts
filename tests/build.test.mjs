@@ -75,7 +75,7 @@ check("the service worker and manifest are the ones in assets/", () => {
   const m = JSON.parse(read(dir, "manifest.webmanifest"));
   assert(m.start_url === "/" && m.display === "standalone" && m.icons.length >= 2, "manifest incomplete");
 });
-// first-five-minutes statistics (FTUE.md): only when the config names the server
+// first-five-minutes statistics (docs/FTUE.md): only when the config names the server
 const withFtue = (url) => {
   const out = mkdtempSync(join(tmpdir(), "receipts-site-ftue-")), cfg = join(mkdtempSync(join(tmpdir(), "receipts-cfg-ftue-")), "c.json");
   writeFileSync(cfg, JSON.stringify({ apiKey: "k", authDomain: "x.web.app", projectId: "x", appId: "1:2:web:3", ...(url === undefined ? {} : { ftue: { url } }) }));

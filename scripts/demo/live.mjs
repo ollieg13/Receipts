@@ -5,15 +5,16 @@
 //
 // What it reacts to (lines and timings: demo/gullick/live.json; the Day 1 contract: demo/gullick/day1.json):
 //   - Ollie posts something new in the Gullick Family (GLKFM)  -> the family reacts and comments over ~15 s
-//   - Ollie voids Matthew's fake run                           -> Matthew protests, Nick answers
-//   - Ollie's ballot decides the penalty vote for Joe          -> Joe comments on the result, Grandma comments on Ollie's post,
-//                                                                 then one family member posts a photo (live.json ambient.after)
-//   - Day 1: a new party made by anyone outside the family     -> when Mom joins it (or the stage reaches "Everyone's in", or after
-//     (day1.account.email expected; a typo still counts)          day1.momWaitMs), the family joins one by one, Grandma posts first
+//   - Ollie voids Matthew's fake run                           -> Matthew and Nick comment under it
+//   - Ollie's ballot decides the penalty vote for Joe          -> Joe comments on the result, then one family member posts a
+//                                                                 photo
+//   - Day 1: a new party made by anyone outside the family     -> when the stage reaches "Everyone's in" (or day1.joinWaitMs after Mom
+//     (day1.account.email expected; a typo still counts)          joined, or day1.momWaitMs after the party appeared), the family joins
+//                                                                 one by one, Grandma posts first
 //
 // Every write is made AS that family member (an authenticated emulator context), so the real security rules check it, and every
 // document has exactly the shape the app writes (podium-or-penalty.html: makeCloud + firestoreShim). Detection uses a rules-disabled
-// context. All times follow the APP's clock, Date.now() + clockOffsetMs (run.mjs --rehearse runs the app ahead of the real clock):
+// context. All times follow the APP's clock, Date.now() + clockOffsetMs (run.mjs puts the app's clock on a Monday 09:30; --rehearse on another time):
 // the bell only counts activity newer than when it was last opened, and "just now" must read "just now" on the phones.
 // Everything is idempotent (deterministic ids, read-before-write) and every step re-checks the situation when its turn comes, so the
 // bot never fights the presenter: a deleted post, a void that was taken back or a reaction someone already made is simply skipped.
@@ -23,11 +24,11 @@
 //   { at, kind, member, who, emoji, text, party, target, scene, quote? }
 //   kind     "join" | "post" | "react" | "comment" | "void" | "vote" | "party" | "other"
 //   member   family key of who did it ("grandma"); who: their display name ("Grandma"); emoji: the reaction, else null
-//   text     one human line: "Grandma ❤️ Ollie's Workout", 'Matthew: "Enjoy first place while it lasts."', "Ollie posted Workout (+15)"
+//   text     one human line: "Grandma ❤️ Ollie's Workout", 'Matthew: "Nice. I still have time this week."', "Ollie posted Workout (+15)"
 //   party    the party code; target: the post id (reactions, comments, posts, the void) or null; scene: "later" for the family
 //            party, "day1" for a Day-1 party; quote: a comment's own words (comments only); at: ms epoch (real clock)
 //   The presenter's actions: {kind:"post", member:"ollie"} (his live post), {kind:"void", member:"ollie", target:<the fake>},
-//   {kind:"vote", member:"ollie" when his ballot is in it (else null), text:"Joe: Rake the leaves at Grandma's"},
+//   {kind:"vote", member:"ollie" when his ballot is in it (else null), text:"Joe: Rake the leaves"},
 //   {kind:"party", member:"ollie", scene:"day1"} (the Day-1 party appears), {kind:"join", member:"mom", scene:"day1"} (Mom joins).
 // status().touched lists what the presenter has changed since this bot started (the seed is untouched): "post" (a new post of
 // Ollie's), "void" (the fake is voided), "ballot" (Ollie's ballot is in), "party" (a new party other than the family's, a demo team
@@ -147,6 +148,9 @@ export function pickAmbient({ candidates, posts, flags, ownerUid, memberIds, uid
   return { ok: false, why: why.join("; ") || "no candidates" };
 }
 
+/** a line that depends on the verdict: {"<the winning penalty's text>": line, "*": any other}; a plain text is said either way */
+export const lineFor = (texts, winner) => (typeof texts === "string" ? texts : texts[winner] || texts["*"] || Object.values(texts)[0]);
+
 /** Problems with live.json (and the Day 1 contract it relies on), as sentences. Empty when everything is usable. */
 export function validateLive(live, family, day1 = null) {
   const out = [];
@@ -155,6 +159,7 @@ export function validateLive(live, family, day1 = null) {
   const steps = (where, list) => {
     if (list == null) return;
     if (!Array.isArray(list)) { out.push(`${where}: steps must be a list`); return; }
+    const usable = (v) => { const t = typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v) : [null]; return t.length > 0 && t.every((x) => typeof x === "string" && x.trim() && x.trim().length <= MAX_TEXT); };
     list.forEach((s, i) => {
       const at = `${where}[${i}]`;
       if (!s || typeof s !== "object") { out.push(`${at}: not an object`); return; }
@@ -163,11 +168,9 @@ export function validateLive(live, family, day1 = null) {
       const kinds = ["react", "comment", "appeal"].filter((k) => s[k] != null);
       if (kinds.length !== 1) out.push(`${at}: needs exactly one of react, comment, appeal`);
       if (s.react != null && !REACTION_EMOJI.includes(s.react)) out.push(`${at}: ${JSON.stringify(s.react)} isn't one of the app's reactions ${REACTION_EMOJI.join(" ")}`);
-      if (s.comment != null && !(typeof s.comment === "string" && s.comment.trim() && s.comment.trim().length <= MAX_TEXT)) out.push(`${at}: comment must be 1..${MAX_TEXT} characters`);
-      if (s.appeal != null) {
-        const texts = typeof s.appeal === "string" ? [s.appeal] : s.appeal && typeof s.appeal === "object" ? Object.values(s.appeal) : [null];
-        if (!texts.length || texts.some((t) => !(typeof t === "string" && t.trim() && t.trim().length <= MAX_TEXT))) out.push(`${at}: appeal texts must be 1..${MAX_TEXT} characters`);
-      }
+      // {"<the penalty that won>": text, "*": text}: one line per verdict
+      if (s.comment != null && !(usable(s.comment) && (typeof s.comment === "string" || where === "voteDecided.steps"))) out.push(`${at}: comment must be 1..${MAX_TEXT} characters (or, after the vote, one such text per verdict)`);
+      if (s.appeal != null && !usable(s.appeal)) out.push(`${at}: appeal texts must be 1..${MAX_TEXT} characters`);
       if (s.on != null && !["post", "fake", "ollieLatest"].includes(s.on)) out.push(`${at}: on must be post, fake or ollieLatest`);
     });
   };
@@ -276,7 +279,10 @@ export async function startLiveFamily(opts = {}) {
       catch (e) {
         const code = (e && e.code) || "";
         if (code === "live/duplicate") return skip(trigger, what, e.message); // another bot (or the presenter) got there first
-        if (i < 2 && /unavailable|deadline|aborted|internal|resource/.test(code)) { await sleep(700 * (i + 1)); continue; }
+        // a busy emulator (the film is heavy on a laptop) can time out while a rule looks something up: that comes back as a
+        // refusal too, an "evaluation error". Every write here is safe to try again (a fixed id, or a merge of the same value)
+        const busy = /unavailable|deadline|aborted|internal|resource/.test(code) || (code === "permission-denied" && /evaluation error/i.test(String(e.message)));
+        if (i < 2 && busy) { await sleep(700 * (i + 1)); if (stopped) return false; continue; }
         const why = code === "permission-denied" ? "refused by the security rules" : String((e && e.message) || e).slice(0, 200);
         record(trigger, what, { ok: false, error: why, ...extra });
         errors.push({ at: new Date().toISOString(), what, error: why });
@@ -353,8 +359,7 @@ export async function startLiveFamily(opts = {}) {
     if (post.memberId === uid) return skip(trigger, what, "it's their own post");
     if (!memberOf(code, uid) && !(await getDoc(`parties/${code}/members/${uid}`))) return skip(trigger, what, "not in this party");
     const cur = (await getDoc(`parties/${code}/reactions/${post.id}`)) || {};
-    if (cur[uid] && cur[uid][emoji] != null) return skip(trigger, what, "already reacted");
-    if (cur[uid] && Object.keys(cur[uid]).length >= 5) return skip(trigger, what, "no room for another reaction");
+    if (cur[uid] && Object.keys(cur[uid]).length) return skip(trigger, what, "already reacted"); // one each: a phone in the audience may be them
     const ok = await write(trigger, what, () => dbAs(uid).doc(`parties/${code}/reactions/${post.id}`).set({ [uid]: { [emoji]: appNow() } }, { merge: true }), { as: uid, doc: `reactions/${post.id}` });
     if (ok) emit({ kind: "react", member: key, who: firstName(nameIn(code, uid)), emoji, text: what, party: code, target: post.id });
     return ok;
@@ -388,7 +393,7 @@ export async function startLiveFamily(opts = {}) {
   async function appeal({ trigger, code, wk, key, texts }) {
     const uid = uidOf(key), v = await getDoc(`parties/${code}/punishments/${wk}`);
     const winner = v && v.winner ? v.winner.text : "";
-    const t = clip(typeof texts === "string" ? texts : (texts[winner] || texts["*"] || Object.values(texts)[0]));
+    const t = clip(lineFor(texts, winner));
     const what = `${firstName(nameIn(code, uid))} commented on the result${winner ? ` (${winner})` : ""}: "${t}"`;
     if (!v || v.phase !== "final") return skip(trigger, what, "the vote isn't decided");
     if (v.targetId !== uid) return skip(trigger, what, "it isn't their penalty");
@@ -457,7 +462,7 @@ export async function startLiveFamily(opts = {}) {
       if (s.appeal != null) return appeal({ trigger, code: ctx.code, wk: ctx.wk, key: s.member, texts: s.appeal });
       if (!post) return skip(trigger, `${M[s.member].name}'s ${s.react ? "reaction" : "comment"}`, s.on === "ollieLatest" ? "Ollie has no post this week" : "no post to answer");
       if (s.react) return react({ trigger, code: ctx.code, post, key: s.member, emoji: s.react });
-      if (s.comment) return comment({ trigger, code: ctx.code, post, key: s.member, text: s.comment });
+      if (s.comment) return comment({ trigger, code: ctx.code, post, key: s.member, text: lineFor(s.comment, ctx.winner) });
     });
   }
 
@@ -513,7 +518,7 @@ export async function startLiveFamily(opts = {}) {
     if (mine) touched.add("ballot");
     emit({ kind: "vote", member: mine ? (keyOfUid[G.presenterUid] || ownerKey) : null, who: mine ? firstName(nameIn(G.code, G.presenterUid)) : null,
       text: `${firstName(v.targetName || nameIn(G.code, v.targetId))}: ${v.winner ? v.winner.text : "decided"}`, target: null, week: wk });
-    runSteps("voteDecided", (live.voteDecided || {}).steps, { code: G.code, wk, still: () => !!G.puns[wk] && G.puns[wk].phase === "final", stillWhy: "the vote was re-opened" });
+    runSteps("voteDecided", (live.voteDecided || {}).steps, { code: G.code, wk, winner: v.winner ? v.winner.text : "", still: () => !!G.puns[wk] && G.puns[wk].phase === "final", stillWhy: "the vote was re-opened" });
     if (ambientOn("vote")) {
       // one per live post of Ollie's (the same id as with "post", so a restarted bot never posts a second one); without a
       // post of his this week, one per result
@@ -651,7 +656,7 @@ export async function startLiveFamily(opts = {}) {
         say(`live: ${o[momUid].name || "Mom"} joined ${code}`);
         record("day1", `${o[momUid].name || "Mom"} joined ${code}`, { ok: true, code });
         emit({ kind: "join", member: day1.invitee, who: o[momUid].name || (M[day1.invitee] || {}).name || "Mom", text: `${o[momUid].name || "Mom"} joined "${st.name}"`, party: code, scene: "day1" });
-        startDay1(st, `${M[day1.invitee].name} joined`);
+        later(Number(D1.joinWaitMs) || 0, () => startDay1(st, `${M[day1.invitee].name} joined`)); // the stage's "Everyone's in" beat comes first (trigger "day1")
       }
     });
     later(Number(D1.momWaitMs) || 60000, () => {
@@ -745,7 +750,7 @@ export async function startLiveFamily(opts = {}) {
         day1: [...day1Parties.values()].map(({ members, ...st }) => ({ ...st, members: Object.keys(members || {}).length })),
       };
     },
-    /** "day1": the family joins the newest Day 1 party now (without waiting for Mom). "ambient": someone posts now. */
+    /** "day1": the family joins the newest Day 1 party now (with or without Mom). "ambient": someone posts now. */
     async trigger(name) {
       if (name === "day1") { const st = latestDay1 && day1Parties.get(latestDay1); return st ? startDay1(st, "started by hand") : false; }
       if (name === "ambient") return live.ambient ? ambient("manual|" + Date.now()) : false;
@@ -759,7 +764,7 @@ export async function startLiveFamily(opts = {}) {
    ================================================================================================================================ */
 const HELP = `node scripts/demo/live.mjs [options]        (DEMO_PORT_SET=<k> picks the port set; default 0)
 
-  --offset <ms>         the app's clock offset (what /__health calls clockOffset; run.mjs --rehearse sets it)
+  --offset <ms>         the app's clock offset (what /__health calls clockOffset; negative when the app runs behind)
   --from-health <url>   read the offset from a running demo (default http://127.0.0.1:<app port>/__health)
   --quiet               only the live: lines
   -h, --help            this text
@@ -790,10 +795,10 @@ async function main(argv) {
       const r = await fetch(url, { signal: AbortSignal.timeout(2500) });
       const h = await r.json();
       offset = Number(h.clockOffset) || 0;
-      info(`App clock from ${url}: ${offset ? `${(offset / 3600000).toFixed(2)} h ahead (rehearsal)` : "the real clock"}`);
+      info(`App clock from ${url}: ${offset ? `${(Math.abs(offset) / 3600000).toFixed(2)} h ${offset > 0 ? "ahead of" : "behind"} this Mac` : "the real clock"}`);
     } catch {
       offset = 0;
-      info(`Couldn't read ${url}; using the real clock. In a rehearsal (--rehearse) pass --offset or --from-health.`);
+      info(`Couldn't read ${url}; using the real clock. A running demo's phones are usually on another one: pass --offset or --from-health.`);
     }
   }
   info(`Port set ${P.set}: firestore ${P.firestore}, auth ${P.auth}`);

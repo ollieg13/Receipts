@@ -3,7 +3,7 @@
   "party": "GLKFM",
   "freshMs": 180000,
   "ollieLivePost": {
-    "about": "Ollie posts anything new this week (the live Workout). The family piles in over about 15 seconds; Matthew and Grandma comment, so Ollie's bell lights up.",
+    "about": "Ollie posts anything new this week (the live Workout). The family reacts over about 15 seconds; Matthew and Grandma comment, so Ollie's bell lights up. A member who already reacted (a phone in the audience may be them) doesn't react again.",
     "member": "ollie",
     "steps": [
       {
@@ -12,24 +12,24 @@
         "react": "❤️"
       },
       {
-        "afterMs": 4500,
+        "afterMs": 4000,
         "member": "mom",
         "react": "🔥"
       },
       {
-        "afterMs": 6500,
+        "afterMs": 5500,
         "member": "matthew",
-        "comment": "Enjoy first place while it lasts. It's only Monday."
+        "comment": "Nice. I still have time this week."
       },
       {
-        "afterMs": 8500,
+        "afterMs": 7500,
         "member": "dad",
         "react": "💪"
       },
       {
-        "afterMs": 10000,
+        "afterMs": 9500,
         "member": "joe",
-        "react": "😂"
+        "react": "🔥"
       },
       {
         "afterMs": 11500,
@@ -44,51 +44,36 @@
       {
         "afterMs": 14500,
         "member": "grandma",
-        "comment": "Look at you go! Proud of you, sweetheart."
+        "comment": "Good work."
       }
     ]
   },
   "fakeVoided": {
-    "about": "Ollie voids Matthew's fake 26-mile run (Standings > Posts). Matthew protests under the fake, Nick answers, and Matthew complains on Ollie's own post.",
+    "about": "Ollie voids Matthew's fake 26-mile run (Standings > Posts). Matthew and Nick comment under it.",
     "postId": "w0_matthew_fake",
     "steps": [
       {
-        "afterMs": 3000,
+        "afterMs": 2600,
         "member": "matthew",
         "on": "fake",
-        "comment": "Objection! It was a VERY long hallway."
+        "comment": "Fair."
       },
       {
         "afterMs": 6000,
         "member": "nick",
         "on": "fake",
-        "comment": "Busted."
-      },
-      {
-        "afterMs": 9000,
-        "member": "matthew",
-        "on": "ollieLatest",
-        "comment": "Abuse of power. I'm telling Grandma."
+        "comment": "Thought so."
       }
     ]
   },
   "voteDecided": {
-    "about": "Ollie's ballot finishes the penalty vote for Joe. Joe answers on the result card (the app's one comment per penalty, shown to everyone on the Penalty tab), then Grandma comments on Ollie's post.",
+    "about": "Ollie's ballot finishes the penalty vote for Joe. Joe answers on the result card (the app's one comment per penalty, shown to everyone on the Penalty tab). Any of the four options can win (family.json currentVote is a dead heat); this is his answer to all of them. A line per option is possible too: {\"<the option's exact text>\": \"...\", \"*\": \"any other\"}.",
     "target": "joe",
     "steps": [
       {
-        "afterMs": 3500,
+        "afterMs": 2600,
         "member": "joe",
-        "appeal": {
-          "Rake the leaves at Grandma's": "Fine. But I'm borrowing Dad's leaf blower.",
-          "*": "Fine. I'll do it. Under protest."
-        }
-      },
-      {
-        "afterMs": 7500,
-        "member": "grandma",
-        "on": "ollieLatest",
-        "comment": "Joe, the rakes are in the shed. I'll make lemonade."
+        "appeal": "OK, I'll do it Saturday."
       }
     ]
   },
@@ -107,7 +92,7 @@
       {
         "member": "dad",
         "task": "t_dishes",
-        "caption": "Breakfast dishes. All of them."
+        "caption": "Breakfast dishes"
       },
       {
         "member": "tracy",
@@ -129,7 +114,8 @@
     ]
   },
   "day1": {
-    "about": "Day 1 (demo/gullick/day1.json): the presenter signs up (day1.account.email) and starts a party. When the invitee (Mom) joins it from her phone, day1.joiners join one by one (each as themselves, exactly the way the app joins) and Grandma posts the first photo. The stage's \"Everyone's in\" step (stage.json beat 'bot': 'day1') also starts them, 3 s after it shows, if Mom hasn't joined by then; and if neither happened momWaitMs after the party appeared, the rest of the family joins anyway (Mom stays the presenter's beat). Any new party whose owner is not a family member counts as Day 1 (\"Try a demo team\" parties don't); an owner email other than day1.account.email (a typo on stage) is only mentioned in the log. Only parties made during this run or less than recentPartyMs ago count. If the party has no tasks, Grandma first adds fallbackTask to it (as the app's Add task does).",
+    "about": "Day 1 (demo/gullick/day1.json): the presenter signs up (day1.account.email) and starts a party. The invitee (Mom) joins it from her phone. Then, on the stage's \"Everyone's in\" step (stage.json beat 'bot': 'day1'; at once if Mom is in, 3 s later if she isn't), day1.joiners join one by one (each as themselves, exactly the way the app joins) and Grandma posts the first photo. Without a stage they join joinWaitMs after Mom; and if she never came, momWaitMs after the party appeared (Mom stays the presenter's beat). Any new party whose owner is not a family member counts as Day 1 (\"Try a demo team\" parties don't); an owner email other than day1.account.email (a typo on stage) is only mentioned in the log. Only parties made during this run or less than recentPartyMs ago count. If the party has no tasks, Grandma first adds fallbackTask to it (as the app's Add task does).",
+    "joinWaitMs": 9000,
     "momWaitMs": 180000,
     "recentPartyMs": 1800000,
     "fallbackTask": {
@@ -156,7 +142,7 @@
       {
         "afterMs": 7000,
         "member": "mollie",
-        "comment": "Grandma wins Day 1. Obviously."
+        "comment": "Nice."
       }
     ]
   }

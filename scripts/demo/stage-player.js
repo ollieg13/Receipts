@@ -1,9 +1,10 @@
-/* The self-playing show: the stage page plays the whole 5-minute demo by itself, the way the presenter would.
+/* The self-playing show: the stage page plays the whole demo by itself, with the taps the presenter would make.
    Served by scripts/demo/stage.mjs at /__stage/player.js (read on every request) and loaded by scripts/demo/stage.html
    after its own script, so window.Stage exists (its config may still be loading: the player waits for it).
 
    CONTRACT [C] (this file + the window.Stage block at the end of stage.html)
-     window.StagePlayer = { play(opts?), pause(), resume(), stop(), get state, get busy, page, script, totalMs, setShow(steps|null) }
+     window.StagePlayer = { play(opts?), pause(), resume(), stop(), get state, get busy, page, script, totalMs, setShow(steps|null),
+                            rect(phone, sel) }
        play({fast?, reset?})  starts the show. Before it: unless the demo is fresh (serverState().fresh === true and the
                               Day-1 phone shows the sign-in screen), POST /__stage/reset (the same as npm run demo:reset)
                               and wait until every phone has restarted and drawn. reset: true forces it, false skips it.
@@ -20,6 +21,8 @@
        script                 [{id, at, scene, beat, label, say, cue?}] the show (at: seconds from the start; cue: the word
                               the step's line waits at for its moment, see "player:cue")
        setShow(steps)         plays these steps instead (tests, experiments); null = the show again
+       rect(phone, sel)       -> Promise<{x, y, w, h, vw, vh} | null>: where that element is on a phone's screen now (CSS px): what
+                              a close-up is framed on
      Events on window (CustomEvent detail):
        "player:state"  {state, error?, step?}
        "player:step"   {index, total, id, scene, beat, say, label, atMs, durationMs, speakMs, elapsedMs, cue}
@@ -29,7 +32,8 @@
        "player:cue"    {index, word, speakMs}   the moment the rest of the line belongs to (the post step: "Photo, post,
                        plus 15: I'm first." waits for the Post tap); say words `word`.. in speakMs. The step holds until
                        they are said (the next step may start a little later than its time)
-       "player:aim"    {phone, label, rect, stageRect, durationMs}   the finger is about to tap there (durationMs from now)
+       "player:aim"    {phone, label, sel, rect, stageRect, durationMs}   the finger is about to tap there (durationMs from now: 380,
+                       600 for the taps the film shows close up); sel: the button's selector
        "player:tap"    {phone, label, rect, stageRect}               a tap; rect in the phone's CSS px ({x, y, w, h, vw, vh}
                        from the bridge), stageRect = the same box in stage-page px (getBoundingClientRect space)
        "player:type"   {phone, text, rect, stageRect, durationMs}    typing starts (the password shows as dots)
@@ -42,12 +46,18 @@
      A sleeping Mac (or a page frozen for more than 6 s while it was in front) doesn't eat into the show: the show's clock
      skips that gap, so the steps after it keep their pace instead of rushing to catch up with the wall clock.
 
-   THE SHOW: the same steps, words and times as the old scripts/demo/autoplay.mjs show() (the presenter's script; keep them
-   in step with demo/README.md "The show"): Title 0:00, Day 1 0:25, start a party 0:40, invite 1:05, Mom 1:15, everyone
-   1:25, Five weeks later 1:40, post 1:55, the reactions right after (2:06 at the earliest), void 2:30, vote 3:00,
-   standings 3:30, coming next 4:05, end about 4:40 (the run is "done" at 4:40). A step that is ready early waits for its
-   time; one that runs late starts the next one late (the next time catches it up). The words are held for as long as
-   saying them takes.
+   THE SHOW (the interactive ad; the voiceover, questions and cues are scripts/demo/ad-copy.json): Title 0:00, Setup 0:17, invite 0:31,
+   Mom and the room join 0:37, everyone 0:43, Five weeks later 0:53, post 1:07 (the room taps to post it), reactions 1:21, void 1:33 (the room says real or fake), vote 2:00 (the room's pick
+   is Ollie's ballot, and his ballot breaks the tie), standings 2:28 (last place is in the room), coming next 2:44, end 3:08.
+   The room (scripts/demo/stage-room.js, window.StageRoom) is optional: without it, or in a fast run, its steps don't wait.
+   Waiting for the room never becomes dead air: with nobody playing (no phone follows and no key was pressed, StageRoom.playing)
+   a question stands for 3.5 s or isn't asked; with everyone's answer in, it closes. Either way the show's clock jumps over the
+   time that was saved, so the steps after it move up with it (nobody playing: about 30 s shorter in all).
+   A step that is ready early waits for its time; one that runs late starts the next one late (the next time catches it up).
+   The words are held for as long as saying them takes.
+   OFF SCREEN: the account and the party's name are filled in on the Day-1 phone while the title plays (hidden: no finger, no
+   events, quick). What isn't done 16 s in is done in front of everybody, first thing in the next step, and the show gets that
+   much longer instead of rushing to catch up. A phone that focuses a field of its own never keeps the keyboard.
 
    HOW A TAP WORKS (robust on a projector): wait for the button (25 s; a step can say it is already done, e.g. "already on
    Home" for Skip), aim (player:aim), tap (the bridge: el.click() on the app's own button), then wait for an explicit
@@ -60,6 +70,9 @@
    The reactions beat scrolls Ollie's, Mom's and Grandma's feeds to Ollie's new post (its id from the live feed's post
    event; the bridge's reveal), so the real hearts and comment counts tick up on screen; the void beat scrolls Mom and
    Grandma back to the top (their rank cards).
+   FILM MODE (the stage page with ?film=1; npm run demo:record): play() runs buildFilm() instead: 240 seconds on fixed times, cut to the
+   score (scripts/demo/film-copy.json has the pictures and the words). Nothing is spoken and nobody is asked anything. "until" holds
+   a tap for its exact second; "bg" works on phones that are out of the picture (hidden, no finger) while another shot has the frame.
    Commands go to each phone's bridge (scripts/demo/demo-bridge.js, contract [B]) by postMessage; an answer counts only
    from that phone's own origin and window. After each tap the stage takes the keyboard back (Stage.takeKeys()), so P and
    Esc keep working. */
@@ -67,8 +80,10 @@
   "use strict";
   if (window.StagePlayer) return;
   const CMD = "receipts-stage", BRIDGE = "receipts-demo-bridge";
-  const END_S = 280; // about 4:40: the end of "Coming next" (the doc's budget)
+  const END_S = 188; // 3:08: the end of "Coming next" (the room joins, pushes, answers, judges and votes on the way; alone it is about 30 s shorter)
   const WPS = 2.6; // speaking pace, words a second (the old autoplay's say())
+  const AIM_MS = 380, MACRO_MS = 600; // the finger's way to its button; on a close-up the eye needs longer
+  const ALONE_MS = 3500; // how long a question stands when nobody is playing: long enough to read it, short enough to stay a film
 
   /* ------------------------------------------------------------ the show's data
      Defaults = demo/gullick/day1.json, family.json and live.json (tests/demo-bridge.test.mjs checks they still match);
@@ -76,117 +91,307 @@
      the shared demo password itself (typeSecret). */
   const DEFAULTS = {
     email: "ollie@example.com", name: "Ollie", colorIdx: 6, colorButton: "Color 7", partyName: "Gullick Family",
-    description: "Family workouts, runs and walks", firstPost: "First one in! Morning walk 🌤️",
-    fakePostId: "w0_matthew_fake", liveTask: "t_workout", note: "Morning workout 💪", penalty: "Rake the leaves",
+    description: "Family workouts, runs and walks",
+    fakePostId: "w0_matthew_fake", liveTask: "t_workout", note: "Morning workout", penalty: "Rake the leaves",
   };
-  /* what the ad's voiceover says (scripts/demo/ad-copy.json, npm run demo:ad): the show's timing follows these words */
+  /* what the ad's voiceover says when nobody in the room plays (scripts/demo/ad-copy.json has the other branches): the
+     show's timing follows these words */
   const SAY = {
-    title: "Every family makes plans. Work out more. Read more. Help around the house. And by Wednesday they're gone. Meet Receipts: the weekly game for families and friend groups. Do the thing, post a photo as proof, and score points. Finish last and you do the penalty everyone votes on.",
-    signup: "It starts with a brand-new phone. An email, a password and you're in.",
-    create: "Start a party for your crew. Name it, describe it in one sentence, and Receipts suggests the tasks, each one worth points. Workouts, reading, chores you choose.",
-    invite: "Then share one link. That's the whole invite.",
-    join: "Mom taps it and she's in.",
-    family: "Soon the whole family's playing. Thirteen players. One scoreboard. And of course Grandma posts first.",
-    home: "Five weeks later. Monday morning. Ollie's in third place, five points behind his cousin Matthew.",
-    post: "So Ollie does his workout. Tap plus. Pick the task. Add the photo. Post. Plus fifteen points and he's in first.",
-    reacts: "And everyone sees it, instantly. Grandma loves it. Mom's on fire. And Matthew? Not thrilled. When the whole family's watching you actually do the thing.",
-    void: "Now Matthew. Void! Matthew claimed he ran twenty-six miles before breakfast but the photo is a couch. Minus fifteen points: he drops from twenty-one to six. Nice try, Matthew.",
-    vote: "Joe's in last place so Joe does a penalty. Ollie casts the final ballot and the verdict is in. Joe rakes the leaves at Grandma's. And yes he'll need receipts. Every week, the family suggests the penalty and everyone votes in secret.",
-    standings: "Every Monday, the standings reset. Win weeks. Build streaks. Earn badges. And keep every photo. Last place this week could be first place next week.",
-    next: "Coming soon: the iPhone app, with push notifications. Invites by QR code. Sign in with Apple. Home-screen widgets with your rank. And a family jury for suspicious posts. Receipts. Do the thing. Post the proof.",
+    title: "It's easy to set a goal on Monday. By Wednesday, nobody's checking. Receipts is a weekly points game for families and friends. You finish a task, post a photo, and earn points for it.",
+    create: "To start a group, you describe it in a sentence. Receipts suggests the tasks, and what each one is worth. After that, it's ready to use.",
+    invite: "You invite people with a link.",
+    join: "They open it, and they're in.",
+    family: "Everyone shares one scoreboard, and every post is visible to the whole group.",
+    home: "This is a group five weeks in. This account is in third place, five points behind first.",
+    post: "A workout is worth fifteen points, which is enough for first place. The post goes up, and the points count right away.",
+    reacts: "The rest of the group can react and comment.",
+    void: "The photo has to match the task. This one claims a twenty-six mile run before breakfast. It's a TV remote on a bed. The group's owner can void it, and the points are removed.",
+    vote: "Whoever finishes last does a penalty. The group votes on what it is. This vote is tied, with one ballot left. That result is live in the app.",
+    standings: "Scores reset every Monday, so everyone starts the next week at zero.",
+    next: "Planned next: an iPhone app, QR code invites, and group votes on whether to void a post. Receipts. Weekly goals, with photo proof.",
   };
 
   /* Conditions (what a phone shows): "selector" | {sel, text?, enabled?} | {any: [...]} | {all: [...]} | {not: c}.
-     Actions: {do: "stage" | "tap" | "type" | "secret" | "photo" | "wait" | "click" | "scroll" | "sleep", ...}. */
+     Actions: {do: "stage" | "tap" | "type" | "secret" | "photo" | "wait" | "click" | "scroll" | "sleep" | "until" | "reveal" | "invite", ...}, and for the
+     room: "open" {ask, ms, lead, alone} puts a question to the room (and carries on): it can be read for `lead` ms before it
+     can be answered for `ms`; alone: false = not asked when nobody is playing. "gather" {ask} waits for its answers, "spare"
+     {by, is, ms} gives back time only a room needs, when outcome(by) is `is` ("none"). "sleep" {ms, film}: the film may hold the
+     step up to `film` ms longer (StageAd.holding: the slip is up, or the voice is still speaking). "invite" opens the link on Mom's phone.
+     Any action: if: "push:short" = only with that outcome; hidden: true = done off screen, quickly, without a finger (the
+     account form, under the title). What is not finished by the step's hideBy (s) is done on screen in the next step. */
   const act = (s) => `[data-act="${s}"]`; // the app's own buttons; tabs are tapped in the dock (.dock-btn): the rank card on
   // Home is a [data-act="tab"][data-tab="standings"] too, but a presenter taps the tab bar
   const HOME = { all: [".app-shell", { not: ".tut" }] }; // inside the party, no tour on top
   const stage = (scene, beat) => ({ do: "stage", scene, beat });
   const wordAt = (say, w) => String(say).trim().split(/\s+/).indexOf(w); // -1: no cue
   const tap = (phone, label, target, o) => Object.assign({ do: "tap", phone, label, target }, o || {});
+  /* a tap whose words the room picks: StageRoom.choiceText(ask) replaces the text of its target, done and after (and the label) */
+  const roomTap = (ask, t) => Object.assign(t, { room: ask });
   function buildShow(o) {
     const fake = `${act("toggle-void")}[data-id="${o.fakePostId}"]`;
     const reviewReady = { all: [act("onb-confirm-review"), { any: [".ai-row", ".alert.note"] }] };
     return [
-      { id: "title", at: 0, scene: "title", beat: "title", label: "Title", say: SAY.title, acts: [stage("title", "title")] },
-      { id: "signup", at: 25, scene: "day1", beat: "signup", label: "Sign up", say: SAY.signup, acts: [
-        stage("day1", "signup"),
-        tap("day1", "Create account", `${act("fb-mode")}[data-v="signup"]`, { done: `${act("fb-mode")}[data-v="signup"][aria-current="true"]`, after: `${act("fb-mode")}[data-v="signup"][aria-current="true"]`, afterMs: 4000 }),
-        { do: "type", phone: "day1", sel: "#fb-email", text: o.email },
-        { do: "secret", phone: "day1", sel: "#fb-pass", name: "password" },
-        tap("day1", "Create account (the button)", act("fb-email-submit"), { after: `${act("onb-mode")}[data-mode="create"]`, afterMs: 25000, afterLabel: "Let's get started" }),
+      { id: "title", at: 0, scene: "title", beat: "title", label: "Title", say: SAY.title, hideBy: 16, acts: [
+        stage("title", "title"),
+        { do: "until", s: 1 },
+        // the account and the party's basics, on the hidden Day-1 phone: nobody came to watch a form
+        ...[
+          tap("day1", "Create account", `${act("fb-mode")}[data-v="signup"]`, { done: `${act("fb-mode")}[data-v="signup"][aria-current="true"]`, after: `${act("fb-mode")}[data-v="signup"][aria-current="true"]`, afterMs: 4000 }),
+          { do: "type", phone: "day1", sel: "#fb-email", text: o.email },
+          { do: "secret", phone: "day1", sel: "#fb-pass", name: "password" },
+          tap("day1", "Create account (the button)", act("fb-email-submit"), { done: `${act("onb-mode")}[data-mode="create"]`, after: `${act("onb-mode")}[data-mode="create"]`, afterMs: 25000, afterLabel: "Let's get started" }),
+          tap("day1", "Start a party", `${act("onb-mode")}[data-mode="create"]`, { done: "#f-party", after: "#f-party" }),
+          { do: "type", phone: "day1", sel: "#f-party", text: o.partyName },
+          { do: "type", phone: "day1", sel: "#f-name", text: o.name },
+          tap("day1", o.colorButton || "the colour", `${act("av-color")}[data-i="${o.colorIdx}"]`, { done: `${act("av-color")}[data-i="${o.colorIdx}"].on`, after: `${act("av-color")}[data-i="${o.colorIdx}"].on`, afterMs: 3000, settle: 300 }),
+          tap("day1", "Continue", act("onb-continue-basics"), { done: `${act("onb-pick-mode")}[data-mode="themed"]`, after: `${act("onb-pick-mode")}[data-mode="themed"]` }),
+          tap("day1", "Suggested task list", `${act("onb-pick-mode")}[data-mode="themed"]`, { done: "#f-theme", after: "#f-theme" }),
+        ].map((x) => Object.assign(x, { hidden: true })),
       ] },
-      { id: "create", at: 40, scene: "day1", beat: "create", label: "Start a party", say: SAY.create, acts: [
+      { id: "create", at: 17, scene: "day1", beat: "create", label: "Setup", say: SAY.create, acts: [
         stage("day1", "create"),
-        tap("day1", "Start a party", `${act("onb-mode")}[data-mode="create"]`, { done: "#f-party", after: "#f-party" }),
-        { do: "type", phone: "day1", sel: "#f-party", text: o.partyName },
-        { do: "type", phone: "day1", sel: "#f-name", text: o.name },
-        tap("day1", o.colorButton || "the colour", `${act("av-color")}[data-i="${o.colorIdx}"]`, { after: `${act("av-color")}[data-i="${o.colorIdx}"].on`, afterMs: 3000, settle: 300 }),
-        tap("day1", "Continue", act("onb-continue-basics"), { after: `${act("onb-pick-mode")}[data-mode="themed"]` }),
-        tap("day1", "Suggested task list", `${act("onb-pick-mode")}[data-mode="themed"]`, { after: "#f-theme" }),
+        { do: "until", s: 1.5 },
         { do: "type", phone: "day1", sel: "#f-theme", text: o.description },
         tap("day1", "Suggest tasks", act("onb-theme-generate"), { after: reviewReady, afterMs: 30000, afterLabel: "the task list" }),
+        { do: "until", s: 9.4 }, // the tasks and their points, close up
         // Create party has no busy state: a second tap would make a second party, so it is tapped once, after the list
         // has finished drawing, and given long enough. Then the tour (or Home, when the app skips the tour).
-        tap("day1", "Create party", act("onb-confirm-review"), { ready: reviewReady, after: { any: [act("tut-skip"), ".app-shell"] }, afterMs: 45000, retap: false, afterLabel: "the new party" }),
-        tap("day1", "Skip (the tour)", act("tut-skip"), { done: HOME, after: { not: ".tut" }, wait: 30000 }),
+        tap("day1", "Create party", act("onb-confirm-review"), { ready: reviewReady, after: { any: [act("tut-skip"), ".app-shell"] }, afterMs: 45000, retap: false, settle: 100, aimMs: MACRO_MS, afterLabel: "the new party" }),
+        tap("day1", "Skip (the tour)", act("tut-skip"), { done: HOME, after: { not: ".tut" }, wait: 30000, hidden: true }),
       ] },
-      { id: "invite", at: 65, scene: "day1", beat: "invite", label: "Invite", say: SAY.invite, acts: [
-        tap("day1", "Invite", act("share-invite"), { after: { sel: ".sheet", text: "Invite" }, afterLabel: "the invite sheet" }),
+      { id: "invite", at: 31, scene: "day1", beat: "invite", label: "Invite", say: SAY.invite, acts: [
+        tap("day1", "Invite", act("share-invite"), { after: { sel: ".sheet", text: "Invite" }, settle: 100, afterLabel: "the invite sheet" }),
         stage("day1", "invite"),
+        { do: "until", s: 1.6 },
+        { do: "invite" }, // Mom's phone opens the link now, behind the code, so that her Join button is there when the film gets to her
+        { do: "spare", by: "phones", ms: 2000 }, // the room's own code is only shown to a room
       ] },
-      { id: "join", at: 75, scene: "day1", beat: "join", label: "Mom joins", say: SAY.join, acts: [
+      { id: "join", at: 37, scene: "day1", beat: "join", label: "Mom joins", say: SAY.join, acts: [
         stage("day1", "join"), // the stage's Next opens the invite link on Mom's phone
+        { do: "open", ask: "join", ms: 4200, lead: 400, alone: false }, // the room joins when she does
         tap("mom", "Join the party", act("do-join"), { wait: 30000, nudge: "invite", nudgeAfterMs: 12000, after: { any: [act("tut-skip"), ".app-shell"] }, afterMs: 15000, afterLabel: "the party on Mom's phone" }),
-        { do: "click", phone: "day1", target: act("close-modal"), label: "close the invite" },
-        tap("mom", "Skip (Mom's tour)", act("tut-skip"), { done: HOME, after: { not: ".tut" }, wait: 6000, optional: true }),
+        { do: "click", phone: "day1", target: act("close-modal"), label: "close the invite", quiet: true },
+        tap("mom", "Skip (Mom's tour)", act("tut-skip"), { done: HOME, after: { not: ".tut" }, wait: 6000, optional: true, hidden: true }),
+        { do: "gather", ask: "join" },
       ] },
-      { id: "family", at: 85, scene: "day1", beat: "family", label: "Everyone's in", say: SAY.family, acts: [
-        stage("day1", "family"),
-        { do: "wait", phone: "day1", cond: { sel: "body", text: String(o.firstPost || "First one in").slice(0, 12) }, ms: 40000, optional: true, label: "the family joins; waiting for Grandma's first post" },
-      ] },
-      { id: "home", at: 100, scene: "later", beat: "home", label: "Monday", say: SAY.home, acts: [
+      { id: "family", at: 43, scene: "day1", beat: "family", label: "Everyone's in", say: SAY.family, acts: [stage("day1", "family")] }, // the family joins by itself (live.json)
+      { id: "home", at: 53, scene: "later", beat: "home", label: "Monday", say: SAY.home, acts: [
         stage("later", "home"),
+        // three phones, three screens (they all opened on the same feed): Mom looks at the standings, Grandma at the posts
+        { do: "click", phone: "mom", target: `.dock-btn${act("tab")}[data-tab="standings"]`, label: "Mom's standings", quiet: true, optional: true },
+        { do: "scroll", phone: "grandma", dy: 900 },
         { do: "wait", phone: "ollie", cond: act("open-create"), ms: 40000, label: "Ollie's phone to load" },
       ] },
-      { id: "post", at: 115, scene: "later", beat: "post", label: "Post", say: SAY.post, acts: [
+      { id: "post", at: 67, scene: "later", beat: "post", label: "Post", say: SAY.post, acts: [
         stage("later", "post"),
+        { do: "open", ask: "push", ms: 7200, lead: 800 }, // the room taps him on while he gets it done
+        { do: "click", phone: "mom", target: `.dock-btn${act("tab")}[data-tab="home"]`, label: "Mom's home", quiet: true, optional: true },
+        { do: "scroll", phone: "grandma", dy: -6000 },
         tap("ollie", "+ (post)", act("open-create"), { after: `${act("pick-task")}[data-id="${o.liveTask}"]` }),
         tap("ollie", "Workout", `${act("pick-task")}[data-id="${o.liveTask}"]`, { after: act("confirm-log") }),
         { do: "photo", phone: "ollie", target: act("pick-photo"), after: { sel: act("confirm-log"), enabled: true } },
         { do: "type", phone: "ollie", sel: "#log-note", text: o.note },
-        tap("ollie", "Post", act("confirm-log"), { after: { not: act("confirm-log") }, afterMs: 10000, afterLabel: "the post", cue: true }),
-      ], cue: { word: wordAt(SAY.post, "Post.") } }, // "So Ollie does his workout..." fills the wait; "Post. Plus fifteen..." comes with the Post tap
-      { id: "reacts", at: 126, scene: "later", beat: "post", label: "Reactions", say: SAY.reacts, acts: [
+        { do: "ready", ask: "push" }, // the form is filled in: from now on a full meter closes the question
+        { do: "gather", ask: "push" },
+        { do: "sleep", ms: 2300, if: "push:short" }, // the voice says it will be posted anyway
+        tap("ollie", "Post", act("confirm-log"), { after: { not: act("confirm-log") }, afterMs: 10000, aimMs: MACRO_MS, afterLabel: "the post", cue: true }),
+      ], cue: { word: wordAt(SAY.post, "The") } }, // the first sentences fill the wait; the last one comes with the Post tap
+      { id: "reacts", at: 81, scene: "later", beat: "post", label: "Reactions", say: SAY.reacts, acts: [
         { do: "reveal", member: "ollie", phones: ["ollie", "mom", "grandma"], ms: 6000, optional: true, label: "the phones scroll to Ollie's post" },
-        { do: "wait", phone: "ollie", cond: ".badge-n", ms: 30000, optional: true, label: "waiting for the family's reactions (about 15 s)" },
-        { do: "sleep", ms: 4000, fastMs: 1000 },
+        { do: "until", s: 1.4 },
+        { do: "open", ask: "cheer", ms: 4200, lead: 600, alone: false }, // the room's reactions, on his phone
+        { do: "gather", ask: "cheer", keep: true },
       ] },
-      { id: "void", at: 150, scene: "later", beat: "void", label: "Void", say: SAY.void, acts: [
+      { id: "void", at: 93, scene: "later", beat: "void", label: "Void", say: SAY.void, acts: [
         stage("later", "void"),
         { do: "scroll", phone: "mom", dy: -6000 }, { do: "scroll", phone: "grandma", dy: -6000 }, // back to their rank cards
-        tap("ollie", "Standings", `.dock-btn${act("tab")}[data-tab="standings"]`, { after: `${act("board-view")}[data-v="feed"]` }),
-        tap("ollie", "Posts", `${act("board-view")}[data-v="feed"]`, { after: fake }),
-        tap("ollie", "Void (under Matthew's post)", fake, { done: fake + ".on", after: fake + ".on", afterMs: 5000 }),
-        { do: "sleep", ms: 4000, fastMs: 1500 },
+        tap("ollie", "Standings", `.dock-btn${act("tab")}[data-tab="standings"]`, { after: `${act("board-view")}[data-v="feed"]`, hidden: true }),
+        tap("ollie", "Posts", `${act("board-view")}[data-v="feed"]`, { after: fake, hidden: true }),
+        { do: "reveal", target: fake, phones: ["ollie"], optional: true, label: "Matthew's post" },
+        { do: "until", s: 6.9 }, // his photo fills the screen from 5.9
+        { do: "open", ask: "fake", ms: 9000, lead: 1000 }, { do: "gather", ask: "fake" }, // real or fake? the room says
+        { do: "sleep", ms: 4200, fastMs: 100 }, // the answer is read out, the picture moves in, then the void
+        tap("ollie", "Void (under Matthew's post)", fake, { done: fake + ".on", after: fake + ".on", afterMs: 5000, aimMs: MACRO_MS }),
+        { do: "sleep", ms: 4600, fastMs: 1500, film: 3000 }, // "Voided", "-15", who can void
       ] },
-      { id: "vote", at: 180, scene: "later", beat: "vote", label: "Vote", say: SAY.vote, acts: [
+      { id: "vote", at: 120, scene: "later", beat: "vote", label: "Vote", say: SAY.vote, acts: [
         stage("later", "vote"),
-        tap("ollie", "Penalty", `${act("tab")}[data-tab="vote"]`, { after: { sel: act("approve-toggle"), text: o.penalty }, afterMs: 20000, afterLabel: "the ballot" }),
-        tap("ollie", "Rake the leaves at Grandma's", { sel: act("approve-toggle"), text: o.penalty }, { done: { sel: act("approve-toggle") + ".picked", text: o.penalty }, after: { sel: act("approve-toggle") + ".picked", text: o.penalty }, afterMs: 4000 }),
-        tap("ollie", "Submit ballot", act("submit-ballot"), { after: { not: { sel: act("submit-ballot"), text: "Submit ballot" } }, afterMs: 10000, afterLabel: "the result" }),
-        { do: "sleep", ms: 5000, fastMs: 1500 },
+        { do: "click", phone: "ollie", target: `${act("board-view")}[data-v="board"]`, quiet: true, optional: true }, // Standings will open on the leaderboard again
+        tap("ollie", "Penalty", `${act("tab")}[data-tab="vote"]`, { after: { sel: act("approve-toggle"), text: o.penalty }, afterMs: 20000, hidden: true, afterLabel: "the ballot" }),
+        { do: "until", s: 7 }, // how the penalty works
+        { do: "open", ask: "penalty", ms: 9000, lead: 2400 }, { do: "gather", ask: "penalty" }, // the room's pick is Ollie's ballot
+        roomTap("penalty", tap("ollie", "Rake the leaves at Grandma's", { sel: act("approve-toggle"), text: o.penalty }, { done: { sel: act("approve-toggle") + ".picked", text: o.penalty }, after: { sel: act("approve-toggle") + ".picked", text: o.penalty }, afterMs: 4000, settle: 350 })),
+        tap("ollie", "Submit ballot", act("submit-ballot"), { after: { not: { sel: act("submit-ballot"), text: "Submit ballot" } }, afterMs: 10000, aimMs: MACRO_MS, afterLabel: "the result" }),
+        { do: "sleep", ms: 5200, fastMs: 1500, film: 3000 }, // the slip, then "live in the app"
       ] },
-      { id: "standings", at: 210, scene: "later", beat: "standings", label: "Standings", say: SAY.standings, acts: [
+      { id: "standings", at: 148, scene: "later", beat: "standings", label: "Standings", say: SAY.standings, acts: [
         stage("later", "standings"),
-        tap("ollie", "Standings", `.dock-btn${act("tab")}[data-tab="standings"]`, { after: act("board-view") }),
-        { do: "click", phone: "ollie", target: `${act("board-view")}[data-v="board"]`, label: "Leaderboard" },
-        { do: "sleep", ms: 1200, fastMs: 300 },
-        { do: "scroll", phone: "ollie", dy: 500 },
-        { do: "sleep", ms: 2500, fastMs: 800 },
-        tap("ollie", "Profile", `${act("tab")}[data-tab="you"]`, { after: `${act("tab")}[data-tab="you"][aria-current="true"]`, afterMs: 5000 }),
+        tap("ollie", "Standings", `.dock-btn${act("tab")}[data-tab="standings"]`, { after: act("board-view"), hidden: true }),
+        { do: "click", phone: "ollie", target: `${act("board-view")}[data-v="board"]`, label: "Leaderboard", quiet: true },
+        { do: "spare", by: "crowd", ms: 7000 }, // nobody played: the 31 becomes a 0, and on
+        { do: "spare", by: "crowd", is: "few", ms: 6000 }, // a handful: the board and its reset, nobody is last
       ] },
-      { id: "next", at: 245, scene: "next", beat: "next", label: "Coming next", say: SAY.next, acts: [stage("next", "next")] },
+      { id: "next", at: 164, scene: "next", beat: "next", label: "Coming next", say: SAY.next, acts: [
+        stage("next", "next"),
+        { do: "spare", by: "crowd", ms: 5500 }, // nobody has a receipt to read: the end card stands half as long
+      ] },
+    ];
+  }
+
+  /* ------------------------------------------------------------ the film (?film=1)
+     Times are fixed: the score and scripts/demo/film-copy.json are cut to them. s = seconds into the step. tapAt: the tap itself
+     lands on that second (the finger sets off before it). bg: done on phones that are out of the picture, one after the other,
+     while the film goes on; what fails there is reported and skipped. A screen that the camera shows is set up at least 3 s
+     earlier, so nothing loads or scrolls in front of it without being meant. */
+  const FILM = (() => { try { return new URLSearchParams(location.search).get("film") === "1"; } catch { return false; } })();
+  const FILM_END_S = 240;
+  const tapAt = (s, phone, label, target, o) => tap(phone, label, target, Object.assign({ hitS: s }, o || {}));
+  const at = (s) => ({ do: "until", s });
+  const bg = (...acts) => ({ do: "bg", acts: acts.map((x) => Object.assign({ hidden: true, optional: true }, x)) });
+  const dock = (t) => `.dock-btn${act("tab")}[data-tab="${t}"]`;
+  const quiet = (phone, target, label, o) => Object.assign({ do: "click", phone, target, label: label || "", quiet: true, optional: true }, o || {});
+  const view = (phone, target, o) => Object.assign({ do: "reveal", target, phones: [phone], optional: true, label: "setting the next screen" }, o || {});
+  /* a page of someone's own profile. The profile tab opens where it was left; a second tap takes it back to its first screen */
+  const own = (phone, page, ready) => [quiet(phone, dock("you")), quiet(phone, dock("you")),
+    ...(page === "summary" ? [tap(phone, "Weekly summary", act("open-statement"), { after: ".sheet" })]
+      : page === "stats" ? [tap(phone, "Stats", `${act("profile-tab")}[data-t="stats"]`, { after: ready || ".heat" })]
+        : [tap(phone, "More", `${act("profile-tab")}[data-t="more"]`, { after: `${act("you-page")}[data-you="${page}"]` }), tap(phone, page, `${act("you-page")}[data-you="${page}"]`, { after: ready })]),
+    ...(page === "summary" ? [] : [{ do: "scroll", phone, dy: -6000 }])];
+  const goHome = (phone) => [quiet(phone, act("close-modal")), quiet(phone, act("close-lightbox")), tap(phone, "Home", dock("home"), { after: ".board-card" }), { do: "scroll", phone, dy: -6000 }];
+  const pick = (phone, sel, value) => ({ do: "pick", phone, sel, value }); // a <select>
+  function buildFilm(o) {
+    const fake = `${act("toggle-void")}[data-id="${o.fakePostId}"]`, me = "gk_ollie", him = "gk_matthew";
+    const reviewReady = { all: [act("onb-confirm-review"), { any: [".ai-row", ".alert.note"] }] };
+    const signup = buildShow(o)[0].acts.filter((x) => x.hidden);
+    const board = (phone) => [tap(phone, "Standings", dock("standings"), { after: act("board-view") }), quiet(phone, `${act("board-view")}[data-v="board"]`)];
+    const story = (id) => `${act("story-open")}[data-id="${id}"]`;
+    const ballotOpt = { sel: act("approve-toggle"), text: o.penalty }, ballotPicked = { sel: act("approve-toggle") + ".picked", text: o.penalty };
+    return [
+      { id: "title", at: 0, scene: "title", beat: "title", label: "Title", hideBy: 17, acts: [stage("title", "title"), at(0.4), ...signup] },
+      { id: "create", at: 18, scene: "day1", beat: "create", label: "Describe your group", acts: [
+        stage("day1", "create"),
+        at(0.8),
+        { do: "type", phone: "day1", sel: "#f-theme", text: o.description, perChar: 76 },
+        tapAt(4.3, "day1", "Suggest tasks", act("onb-theme-generate"), { after: reviewReady, afterMs: 30000, afterLabel: "the task list", settle: 0 }),
+        { do: "scroll", phone: "day1", dy: 190 }, // past the list's head, to the tasks
+        at(11.9),
+        { do: "type", phone: "day1", sel: ".ai-list .ai-row:nth-child(3) .ai-pts", text: "20", perChar: 260, optional: true },
+        at(14.15), // the camera leaves this phone here, and comes back to it 1.85 s later
+        tap("day1", "Create party", act("onb-confirm-review"), { ready: reviewReady, after: { any: [act("tut-skip"), ".app-shell"] }, afterMs: 45000, retap: false, settle: 0, hidden: true, afterLabel: "the new party" }),
+        tap("day1", "Skip (the tour)", act("tut-skip"), { done: HOME, after: { not: ".tut" }, wait: 30000, hidden: true }),
+      ] },
+      { id: "invite", at: 34, scene: "day1", beat: "invite", label: "Invite with a link", acts: [
+        stage("day1", "invite"),
+        tapAt(1.4, "day1", "Invite", act("share-invite"), { after: { sel: ".sheet", text: "Invite" }, settle: 0, afterLabel: "the invite sheet" }),
+        { do: "invite" },
+        at(5.3),
+        quiet("day1", act("close-modal"), "close the invite"),
+        tapAt(6.9, "mom", "Join the party", act("do-join"), { wait: 30000, nudge: "invite", nudgeAfterMs: 9000, after: { any: [act("tut-skip"), ".app-shell"] }, afterMs: 15000, settle: 0, afterLabel: "the party on Mom's phone" }),
+        tap("mom", "Skip (Mom's tour)", act("tut-skip"), { done: HOME, after: { not: ".tut" }, wait: 6000, optional: true, hidden: true }),
+      ] },
+      { id: "family", at: 43, scene: "day1", beat: "family", label: "People on one scoreboard", acts: [stage("day1", "family"),
+        bg(view("grandma", ".post")) ] }, // the third phone of the next chapter's first shot shows a photo
+      { id: "home", at: 55, scene: "later", beat: "home", label: "Where you stand", acts: [
+        stage("later", "home"),
+        { do: "wait", phone: "ollie", cond: act("open-create"), ms: 40000, label: "Ollie's phone to load" },
+      ] },
+      { id: "post", at: 70, scene: "later", beat: "post", label: "Photo or video proof", acts: [
+        stage("later", "post"),
+        bg({ do: "scroll", phone: "grandma", dy: -6000 }),
+        tapAt(1.4, "ollie", "+ (post)", act("open-create"), { after: `${act("pick-task")}[data-id="${o.liveTask}"]`, settle: 0 }),
+        tapAt(3.3, "ollie", "Workout", `${act("pick-task")}[data-id="${o.liveTask}"]`, { after: act("confirm-log"), settle: 0 }),
+        at(4.3),
+        { do: "photo", phone: "ollie", target: act("pick-photo"), after: { sel: act("confirm-log"), enabled: true }, settle: 0 },
+        at(6.4),
+        { do: "type", phone: "ollie", sel: "#log-note", text: o.note, perChar: 70 },
+        tapAt(9.5, "ollie", "Post", act("confirm-log"), { after: { not: act("confirm-log") }, afterMs: 10000, aimMs: MACRO_MS, settle: 0, afterLabel: "the post" }),
+        bg({ do: "reveal", member: "ollie", phones: ["mom", "grandma"], ms: 6000, label: "the other phones scroll to the new post" }),
+        at(15.75),
+        bg({ do: "reveal", member: "ollie", phones: ["ollie"], ms: 1000, optional: true, label: "the phone scrolls to the new post" }),
+      ] },
+      { id: "reacts", at: 86, scene: "later", beat: "post", label: "Live on every phone", acts: [
+        at(5.6),
+        bg({ do: "scroll", phone: "mom", dy: -6000 }),
+        bg(...board("grandma"), pick("grandma", act("rival-a"), me), pick("grandma", act("rival-b"), "gk_keilah"), view("grandma", ".matchup", { closest: ".matchup" })),
+        { do: "tapPost", member: "ollie", act: "comments-open", phone: "ollie", hitS: 6.7, label: "Comments", optional: true },
+      ] },
+      { id: "story", at: 97, scene: "later", beat: "standings", label: "Stories", acts: [
+        bg(quiet("ollie", act("close-modal")), ...board("ollie"), { do: "scroll", phone: "ollie", dy: -6000 }),
+        tapAt(1.6, "mom", "A story", story("gk_keilah"), { after: ".lightbox", afterMs: 5000, settle: 0, optional: true }),
+        tapAt(3.1, "mom", "Close", ".lightbox", { after: { not: ".lightbox" }, afterMs: 3000, settle: 0, optional: true }),
+        tapAt(4.0, "mom", "The next story", story("gk_maddy"), { after: ".lightbox", afterMs: 5000, settle: 0, optional: true }),
+      ] },
+      { id: "board", at: 105, scene: "later", beat: "standings", label: "Standings", acts: [
+        bg(quiet("mom", act("close-lightbox")), ...own("mom", "objectives", ".challenges"), view("mom", ".challenges", { closest: ".challenges" })),
+        at(3.4),
+        pick("ollie", act("period"), "overall"),
+        at(6.7),
+        pick("ollie", act("period"), "this"),
+        at(9.1),
+        view("ollie", ".kings", { closest: ".block" }),
+      ] },
+      { id: "compare", at: 117, scene: "later", beat: "standings", label: "Compare two people", acts: [
+        bg(...own("ollie", "stats")),
+        at(2.4),
+        pick("grandma", act("rival-b"), him),
+      ] },
+      { id: "profile", at: 127, scene: "later", beat: "standings", label: "Your record", acts: [
+        bg(tap("grandma", "Penalty", dock("vote"), { after: ".ballot" }), view("grandma", ".ballot", { closest: ".ballot" })),
+        at(5.55),
+        view("ollie", ".cells", { closest: ".cells" }),
+        at(8.2),
+        view("ollie", ".badges", { closest: ".badges", block: "start" }),
+      ] },
+      { id: "goals", at: 139, scene: "later", beat: "standings", label: "Weekly challenges", acts: [
+        bg(tap("ollie", "Standings", dock("standings"), { after: `${act("board-view")}[data-v="feed"]` }), tap("ollie", "Posts", `${act("board-view")}[data-v="feed"]`, { after: fake }), view("ollie", fake)),
+      ] },
+      { id: "void", at: 147, scene: "later", beat: "void", label: "Posts can be voided", acts: [
+        stage("later", "void"),
+        bg(...own("mom", "summary")),
+        at(12.8),
+        tapAt(14.0, "ollie", "Void", fake, { done: fake + ".on", after: fake + ".on", afterMs: 5000, aimMs: MACRO_MS, settle: 0 }),
+      ] },
+      { id: "vote", at: 167, scene: "later", beat: "vote", label: "Last place does a penalty", acts: [
+        stage("later", "vote"),
+        quiet("ollie", `${act("board-view")}[data-v="board"]`),
+        tap("ollie", "Penalty", dock("vote"), { after: ballotOpt, afterMs: 20000, hidden: true, afterLabel: "the ballot" }),
+        at(4.0),
+        bg(...goHome("grandma"), view("grandma", ".post-video", { closest: ".post" })),
+        at(6.85),
+        view("ollie", act("submit-ballot"), { block: "center" }),
+        tapAt(10.6, "ollie", "Rake the leaves", ballotOpt, { done: ballotPicked, after: ballotPicked, afterMs: 4000, settle: 0 }),
+        tapAt(12.5, "ollie", "Submit ballot", act("submit-ballot"), { after: { not: { sel: act("submit-ballot"), text: "Submit ballot" } }, afterMs: 10000, aimMs: MACRO_MS, settle: 0, afterLabel: "the result" }),
+        at(16.7),
+        bg(...board("ollie"), pick("ollie", act("period"), "this"), { do: "scroll", phone: "ollie", dy: -6000 }),
+      ] },
+      { id: "reset", at: 190, scene: "later", beat: "standings", label: "Scores reset every Monday", acts: [
+        stage("later", "standings"),
+        bg(...own("grandma", "hallOfFame", ".awards")),
+      ] },
+      { id: "summary", at: 198, scene: "later", beat: "standings", label: "Weekly summary", acts: [
+        bg(...own("ollie", "settings", act("set-theme")), quiet("ollie", `${act("set-theme")}[data-v="dark"]`), ...goHome("ollie")),
+        at(6.2),
+        bg(quiet("mom", act("close-modal")), ...own("mom", "party", "#ct-name"), view("mom", "#ct-name", { closest: ".card", block: "center" }),
+          { do: "type", phone: "mom", sel: "#ct-name", text: "Practice Spanish" }, { do: "type", phone: "mom", sel: "#ct-cat", text: "Mind" }),
+      ] },
+      { id: "more", at: 208, scene: "later", beat: "standings", label: "More", acts: montage() },
+      { id: "next", at: 220, scene: "later", beat: "standings", label: "Planned next", acts: [
+        bg(quiet("mom", act("close-modal")), ...goHome("mom")), bg(quiet("grandma", act("close-modal")), ...goHome("grandma")) ] },
+      { id: "end", at: 229, scene: "later", beat: "standings", label: "Receipts", acts: [] },
+    ];
+  }
+  /* the montage: film-copy.json (more.world) cuts on each bar; here each screen is made ready while the shots before it have the
+     frame: own tasks (mom, ready since "summary"), suggested points (cards), a video post (grandma), dark mode (ollie, ready),
+     light mode (grandma, the same screen), the standings as an image (mom), several groups (ollie) */
+  const BAR_S = 12 / 7;
+  function montage() {
+    const n = (k) => at(k * BAR_S + 0.1);
+    return [
+      bg(...goHome("grandma"), view("grandma", ".post-video", { closest: ".post" })),
+      n(1), bg(tap("mom", "Standings", dock("standings"), { after: act("share-results") }), quiet("mom", act("share-results"))),
+      n(3), bg({ do: "scroll", phone: "grandma", dy: -6000 }),
+      n(4), bg(...own("ollie", "settings", act("set-theme")), quiet("ollie", `${act("set-theme")}[data-v="system"]`), tap("ollie", "Home", dock("home"), { after: act("open-parties") }), quiet("ollie", act("open-parties"))),
+      n(7), bg(quiet("ollie", act("close-modal")), { do: "scroll", phone: "ollie", dy: -6000 }),
     ];
   }
 
@@ -195,7 +400,7 @@
   const words = (s) => String(s || "").trim().split(/\s+/).filter(Boolean).length;
   const speakMs = (s) => Math.round((words(s) / WPS) * 1000);
   const holdMs = (s) => Math.max(2000, speakMs(s));
-  const ABORT = new Error("stopped");
+  const ABORT = new Error("stopped"), DEFER = new Error("later, on screen");
   const STOPPED = "autoplay stopped"; // the report's label when a run ended in error (P starts a new one); a stuck run keeps its last action
   class StepError extends Error {}
   const emit = (name, detail) => { try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch {} };
@@ -292,9 +497,10 @@
     for (;;) {
       await gate(run);
       if (await check(key, c)) return true;
+      if (run.hidden && run.hideBy && activeNow(run) > run.hideBy) throw DEFER; // not done under the title: on screen, then
       if (nudge && !nudged && activeNow(run) > end - ms + nudge.afterMs) { nudged = true; try { nudge.fn(); } catch {} }
       if (activeNow(run) > end) return false;
-      await sleep(run, run.fast ? 150 : 250);
+      await sleep(run, run.fast || run.hidden ? 120 : 250);
     }
   }
   function setState(state, error) {
@@ -342,8 +548,17 @@
     run.pausedTotal += gap - 1000;
   }, 1000);
 
+  /* a phone that focuses one of its own fields (the app does, when a form appears) takes the keyboard with it: while the show
+     plays it is taken back, or P and Esc would do nothing. Not when someone clicked into that phone */
+  let clickedAt = 0;
+  window.addEventListener("message", (e) => { if (e.data && e.data.source === BRIDGE && e.data.type === "focus") clickedAt = Date.now(); });
+  window.addEventListener("blur", () => setTimeout(() => {
+    const run = P.run;
+    if (run && !run.finished && !run.paused && !run.stuck && P.state === "playing" && Date.now() - clickedAt > 2000) { try { S().takeKeys(); } catch {} }
+  }, 0));
+
   /* ------------------------------------------------------------ actions */
-  const settleMs = (run, a) => (run.fast ? 150 : a.settle != null ? a.settle : 550);
+  const settleMs = (run, a) => (run.fast || run.hidden ? 120 : a.settle != null ? a.settle : 550);
   async function moveStage(run, sceneId, beatId) {
     const st = S(), cfg = st.config;
     const si = cfg.scenes.findIndex((s) => s.key === sceneId);
@@ -355,20 +570,21 @@
     setAction(run, null, `stage: ${cfg.scenes[si].beats[bi].label || cfg.scenes[si].name}`);
     if (prev && cur.scene === prev[0] && cur.beat === prev[1]) st.next(); // the Next button: a beat's action (the invite) runs too
     else st.go(si, bi);
-    await sleep(run, run.fast ? 300 : 900);
+    await sleep(run, run.fast ? 300 : run.film ? 0 : 900);
   }
   async function aimAndTap(run, a, target) {
     const t = leaf(target);
-    if (!run.fast) {
+    if (!run.fast && !run.hidden) {
       const r = await cmd(a.phone, "rect", [t.sel, t.text || null, { scroll: true }], 5000);
       if (r.ok && r.value) {
-        emit("player:aim", { phone: a.phone, label: a.label, rect: r.value, stageRect: toStage(a.phone, r.value), durationMs: 380 });
-        await sleep(run, 380);
+        emit("player:aim", { phone: a.phone, label: a.label, sel: t.sel, rect: r.value, stageRect: toStage(a.phone, r.value), durationMs: a.aimMs || AIM_MS });
+        await sleep(run, a.aimMs || AIM_MS);
       }
+      if (a.hitS != null) await sleep(run, a.hitS * 1000 - 25 - (activeNow(run) - run.stepT0)); // 25 ms: the way to the phone and back
     }
     await gate(run);
     const r = await cmd(a.phone, "click", [t.sel, t.text || null], 6000);
-    if (r.ok && r.value) emit("player:tap", { phone: a.phone, label: a.label, rect: r.rect, stageRect: toStage(a.phone, r.rect) });
+    if (r.ok && r.value && !run.hidden) emit("player:tap", { phone: a.phone, label: a.label, rect: r.rect, stageRect: toStage(a.phone, r.rect) });
     if (a.cue && r.ok && r.value) fireCue(run);
     try { S().takeKeys(); } catch {}
     return r;
@@ -391,6 +607,7 @@
     return () => {};
   }
   async function doTap(run, a) {
+    if (a.hitS != null && !run.hidden && !run.fast) await sleep(run, a.hitS * 1000 - (a.aimMs || AIM_MS) - 160 - (activeNow(run) - run.stepT0));
     const who = phoneName(a.phone), target = leaf(a.target);
     setAction(run, a.phone, `${who}: tap ${a.label}`);
     if (a.done && (await check(a.phone, a.done))) return;
@@ -425,15 +642,15 @@
     const who = phoneName(a.phone);
     setAction(run, a.phone, `${who}: type ${secret ? "the password" : `"${a.text}"`}`);
     if (!(await waitFor(run, a.phone, a.sel, a.wait || 20000))) throw new StepError(`the field ${a.sel} didn't appear on ${who}'s phone`);
-    const ms = run.fast ? 15 : 55, n = secret ? 12 : Array.from(String(a.text)).length;
+    const ms = run.fast ? 15 : run.hidden ? 20 : a.perChar || 55, n = secret ? 12 : Array.from(String(a.text)).length;
     const rr = await cmd(a.phone, "rect", [a.sel, null, { scroll: true }], 5000);
     const rect = rr.ok ? rr.value : null;
-    emit("player:type", { phone: a.phone, text: secret ? "••••••••" : String(a.text), rect, stageRect: toStage(a.phone, rect), durationMs: n * ms });
+    if (!run.hidden) emit("player:type", { phone: a.phone, text: secret ? "••••••••" : String(a.text), rect, stageRect: toStage(a.phone, rect), durationMs: n * ms });
     await gate(run);
     const r = secret ? await cmd(a.phone, "typeSecret", [a.sel, a.name, ms], n * ms + 10000) : await cmd(a.phone, "type", [a.sel, String(a.text), ms], n * ms + 8000);
     if (!r.ok || !r.value) throw new StepError(`couldn't type into ${a.sel} on ${who}'s phone${r.error ? ": " + r.error : ""}`);
     try { S().takeKeys(); } catch {}
-    await sleep(run, run.fast ? 60 : 250);
+    await sleep(run, run.fast || run.hidden ? 60 : 250);
   }
   async function doPhoto(run, a) {
     const who = phoneName(a.phone);
@@ -444,7 +661,7 @@
     const t = leaf(a.target), rr = await cmd(a.phone, "rect", [t.sel, t.text || null, { scroll: true }], 5000);
     if (rr.ok && rr.value) {
       const stageRect = toStage(a.phone, rr.value);
-      if (!run.fast) { emit("player:aim", { phone: a.phone, label: "Photo", rect: rr.value, stageRect, durationMs: 380 }); await sleep(run, 380); }
+      if (!run.fast) { emit("player:aim", { phone: a.phone, label: "Photo", sel: t.sel, rect: rr.value, stageRect, durationMs: AIM_MS }); await sleep(run, AIM_MS); }
       emit("player:tap", { phone: a.phone, label: "Photo", rect: rr.value, stageRect });
     }
     let file = await run.photo;
@@ -462,10 +679,64 @@
     }
     throw new StepError(`${who}'s phone didn't take the photo`);
   }
+  /* the room (scripts/demo/stage-room.js): null in a fast run or without it */
+  const roomOf = (run) => (!run.fast && !run.film && window.StageRoom && typeof window.StageRoom.open === "function" ? window.StageRoom : null);
+  const nobody = (R) => { try { return R.playing === false; } catch { return false; } };
+  function roomChoice(run, a) {
+    const R = roomOf(run);
+    let t = null;
+    try { t = R ? R.choiceText(a.room) : null; } catch {}
+    if (!t) return a;
+    const w = (c) => (c && typeof c === "object" && c.sel ? Object.assign({}, c, { text: t }) : c);
+    return Object.assign({}, a, { label: t, target: w(a.target), done: w(a.done), after: w(a.after) });
+  }
+  function fits(run, cond) { // "push:short": that question's outcome; never in a fast run
+    const R = roomOf(run), [by, is] = String(cond).split(":");
+    try { return !!R && R.outcome(by) === is; } catch { return false; }
+  }
   async function doAct(run, a) {
     switch (a.do) {
       case "stage": return moveStage(run, a.scene, a.beat);
-      case "tap": return doTap(run, a);
+      case "tap": return doTap(run, a.room ? roomChoice(run, a) : a);
+      case "open": { // the question goes out to the phones and the big screen; the show goes on until "gather"
+        const R = roomOf(run);
+        if (!R) return;
+        const lead = a.lead || 0, full = (a.ms || 9000) + lead, t = activeNow(run), alone = nobody(R);
+        if (alone && a.alone === false) { run.asks[a.ask] = { until: t, full: t, skip: true }; return; }
+        const ms = alone ? Math.min(full, ALONE_MS) : full;
+        run.asks[a.ask] = { until: t + ms, full: t + full };
+        try { R.open(a.ask, Math.max(0, ms - lead), lead); } catch {}
+        return;
+      }
+      case "ready": { // what the phone on stage had to get done first is done (the push: the form is filled in)
+        const R = roomOf(run);
+        try { if (R && R.formReady) R.formReady(a.ask); } catch {}
+        return;
+      }
+      case "gather": { // until its time is up (the show's clock: a pause holds it), or everyone in the room has answered
+        const R = roomOf(run), q = run.asks[a.ask];
+        if (!R || !q) return;
+        if (q.skip) { delete run.asks[a.ask]; return; }
+        setAction(run, null, nobody(R) ? "a question for the room" : "the room is answering");
+        while (activeNow(run) < q.until) {
+          let all = false;
+          try { all = !!R.allIn(a.ask); } catch {}
+          if (all) { await sleep(run, 900); break; }
+          await sleep(run, 120);
+        }
+        delete run.asks[a.ask];
+        await gate(run);
+        if (!a.keep) run.t0 -= Math.max(0, q.full - activeNow(run)); // the time nobody needed: the rest of the show moves up
+        try { await Promise.race([R.close(a.ask), rawSleep(1500)]); } catch {}
+        return;
+      }
+      case "spare": { // time that only a (full) room needs: without one the rest of the show moves up
+        const R = roomOf(run);
+        let fits = false;
+        try { fits = !!R && R.outcome(a.by) === (a.is || "none"); } catch {}
+        if (fits) run.t0 -= a.ms || 0;
+        return;
+      }
       case "type": return doType(run, a, false);
       case "secret": return doType(run, a, true);
       case "photo": return doPhoto(run, a);
@@ -477,21 +748,53 @@
       case "click": {
         const t = leaf(a.target);
         const r = await cmd(a.phone, "click", [t.sel, t.text || null], 6000);
-        if (r.ok && r.value) emit("player:tap", { phone: a.phone, label: a.label || "", rect: r.rect, stageRect: toStage(a.phone, r.rect) });
+        if (r.ok && r.value && !a.quiet) emit("player:tap", { phone: a.phone, label: a.label || "", rect: r.rect, stageRect: toStage(a.phone, r.rect) });
         try { S().takeKeys(); } catch {}
         return sleep(run, run.fast ? 100 : 300);
       }
       case "scroll": await cmd(a.phone, "scroll", [a.dy || 0]); return;
-      case "reveal": { // scroll these phones to a member's live post (its like button's article), all at once
+      case "reveal": { // scroll these phones to a member's live post (its like button's article), or to a target, all at once
         setAction(run, null, a.label || "scrolling to the new post");
         let id = null;
         const end = activeNow(run) + (a.ms || 6000);
-        while (!(id = livePostId(a.member || "ollie"))) { if (activeNow(run) > end) throw new StepError("no live post in the feed to scroll to (is the family bot on?)"); await sleep(run, 200); }
-        const sel = `[data-act="react"][data-id="${id}"]`;
+        while (!a.target && !(id = livePostId(a.member || "ollie"))) { if (activeNow(run) > end) throw new StepError("no live post in the feed to scroll to (is the family bot on?)"); await sleep(run, 200); }
+        const sel = a.target || `[data-act="react"][data-id="${id}"]`;
         await Promise.all((a.phones || []).map((k) => cmd(k, "reveal", [sel, null, { closest: a.closest || "article", block: a.block || "center" }], 5000)));
         return sleep(run, run.fast ? 100 : 500);
       }
-      case "sleep": return sleep(run, run.fast ? (a.fastMs != null ? a.fastMs : 300) : a.ms || 0);
+      case "bg": { // the phones that are out of the picture: the film doesn't wait for them
+        const own = Object.create(run); // its own hidden/hideBy; the clock, pause and stop are the run's
+        Object.defineProperties(own, { hidden: { value: true, writable: true }, hideBy: { value: 0, writable: true }, label: { value: "", writable: true } });
+        (async () => {
+          for (const x of a.acts) {
+            try { await doAct(own, x); }
+            catch (e) { if (e === ABORT) return; console.warn("film: " + (x.label || x.do) + " (" + (x.phone || "") + "): " + ((e && e.message) || e)); }
+          }
+        })();
+        return;
+      }
+      case "pick": { // a <select> on a phone: "this" = its first option (this week)
+        const v = a.value === "this" ? null : a.value;
+        const r = await cmd(a.phone, "select", [a.sel, v], 4000);
+        if (!r.ok && v) await cmd(a.phone, "type", [a.sel, v, 0], 4000); // an older bridge: the last of its change events has the whole value
+        return;
+      }
+      case "tapPost": { // a button of a member's newest live post
+        const id = livePostId(a.member);
+        if (!id) throw new StepError("no live post yet");
+        return doTap(run, Object.assign({ settle: 0, after: ".sheet", afterMs: 4000 }, a, { target: `[data-act="${a.act}"][data-id="${id}"]` }));
+      }
+      case "until": return run.fast ? sleep(run, 100) : sleep(run, (a.s || 0) * 1000 - (activeNow(run) - run.stepT0));
+      case "sleep": {
+        await sleep(run, run.fast ? (a.fastMs != null ? a.fastMs : 300) : a.ms || 0);
+        const end = activeNow(run) + (run.fast ? 0 : a.film || 0), holding = () => { try { return !!(window.StageAd && window.StageAd.holding); } catch { return false; } };
+        while (activeNow(run) < end && holding()) await sleep(run, 60);
+        return;
+      }
+      case "invite": { // quietly: the stage's own toast about it is for a presenter
+        try { S().invite(); const t = document.getElementById("toast"); if (t) t.classList.remove("on"); } catch {}
+        return;
+      }
       default: throw new StepError("unknown action " + a.do);
     }
   }
@@ -586,23 +889,35 @@
       await gate(run);
       run.index = i;
       run.label = ""; // the actions say what they do
-      const now = elapsed(run), nextAt = (steps[i + 1] ? steps[i + 1].at : END_S) * 1000;
-      const durationMs = run.fast ? Math.max(1500, holdMs(s.say) / 6) : Math.max(nextAt - now, holdMs(s.say));
+      const now = elapsed(run), nextAt = (steps[i + 1] ? steps[i + 1].at : run.film ? FILM_END_S : END_S) * 1000;
+      const durationMs = run.fast ? Math.max(1500, holdMs(s.say) / 6) : run.film ? Math.max(0, nextAt - now) : Math.max(nextAt - now, holdMs(s.say));
       const nw = words(s.say), cw = s.cue && Number(s.cue.word) > 0 && Number(s.cue.word) < nw && !run.fast ? Number(s.cue.word) : 0;
       run.cue = cw ? { index: i, word: cw, firstMs: Math.round((cw / WPS) * 1000), restMs: Math.round(((nw - cw) / WPS) * 1000), at: 0, t0: 0 } : null;
       emit("player:step", { index: i, total: steps.length, id: s.id, scene: s.scene, beat: s.beat, say: s.say || "", label: s.label || "", atMs: (s.at || 0) * 1000, durationMs, speakMs: speakMs(s.say), elapsedMs: now,
         cue: cw ? { word: cw, speakMs: run.cue.firstMs } : null });
       report();
-      const t0 = activeNow(run);
+      const t0 = (run.stepT0 = activeNow(run));
       if (run.cue) run.cue.t0 = t0;
       try {
-        for (const a of s.acts || []) {
+        const own = s.acts || [], lead = own[0] && own[0].do === "stage" ? 1 : 0, late = run.carry || [], acts = own.slice(0, lead).concat(late, own.slice(lead)); // what the last step couldn't hide comes first, on this step's scene
+        const lateFrom = late.length ? lead : -1, lateTo = lead + late.length;
+        let lateT = 0;
+        run.carry = null;
+        run.hideBy = s.hideBy && !run.fast ? t0 + s.hideBy * 1000 : 0;
+        for (let k = 0; k < acts.length; k++) {
+          const a = acts[k];
           await gate(run);
+          if (k === lateFrom) lateT = activeNow(run);
+          if (k === lateTo && lateT) { const spent = activeNow(run) - lateT; run.t0 += spent; run.stepT0 += spent; lateT = 0; } // the show is that much longer
+          if (a.if && !fits(run, a.if)) continue;
+          if (a.hidden && run.hideBy && activeNow(run) > run.hideBy) { run.carry = acts.slice(k).map((x) => Object.assign({}, x, { hidden: false })); break; }
+          run.hidden = !!a.hidden;
           try { await doAct(run, a); }
           catch (e) {
+            if (e === DEFER) { run.carry = acts.slice(k).map((x) => Object.assign({}, x, { hidden: false })); break; } // the rest of it on screen, first thing in the next step
             if (e === ABORT || !a.optional) throw e;
             setAction(run, a.phone, `(${(e && e.message) || e}: moving on)`);
-          }
+          } finally { run.hidden = false; }
         }
       } catch (e) {
         if (e === ABORT || !(e instanceof StepError)) throw e;
@@ -610,7 +925,7 @@
         continue;
       }
       if (run.cue) fireCue(run); // the cue's tap never came (it was done already): the words go on now
-      let hold = holdMs(s.say) - (activeNow(run) - t0);
+      let hold = run.film ? 0 : holdMs(s.say) - (activeNow(run) - t0);
       // until the rest is said (after the first words, if the cue came before they were said)
       if (run.cue && run.cue.at) hold = Math.max(hold, Math.max(run.cue.at, run.cue.t0 + run.cue.firstMs) + run.cue.restMs - activeNow(run));
       if (!run.fast) await sleep(run, hold);
@@ -640,11 +955,12 @@
       if (cur.stuck || cur.paused) resume();
       return cur.promise;
     }
-    const steps = P.show || buildShow(Object.assign({}, DEFAULTS, (S() && S().config && S().config.autoplay) || {}));
+    const film = FILM && !P.show && !opts.fast;
+    const steps = P.show || (film ? buildFilm : buildShow)(Object.assign({}, DEFAULTS, (S() && S().config && S().config.autoplay) || {}));
     const run = {
       id: ++runSeq, fast: !!opts.fast, reset: opts.reset === true ? true : opts.reset === false ? false : null, steps,
       aborted: false, paused: false, stuck: false, pausedAt: 0, pausedTotal: 0, t0: 0, index: -1, label: "", errors: [], finished: false,
-      photo: null, photoLabel: "", gen: null, endAt: P.show ? 0 : END_S, cue: null,
+      photo: null, photoLabel: "", gen: null, endAt: P.show ? 0 : film ? FILM_END_S : END_S, cue: null, asks: {}, film,
     };
     P.run = run;
     setState("resetting");
@@ -708,7 +1024,7 @@
     play({ fast: !!s.play.fast, reset: s.play.reset === false ? false : s.play.reset === true ? true : undefined });
   });
 
-  const script = buildShow(DEFAULTS).map((s) => ({ id: s.id, at: s.at, scene: s.scene, beat: s.beat, label: s.label, say: s.say, ...(s.cue ? { cue: s.cue.word } : {}) }));
+  const script = (FILM ? buildFilm : buildShow)(DEFAULTS).map((s) => ({ id: s.id, at: s.at, scene: s.scene, beat: s.beat, label: s.label, say: s.say, ...(s.cue ? { cue: s.cue.word } : {}) }));
   window.StagePlayer = {
     play, pause, resume, stop,
     get state() { return P.state; },
@@ -718,8 +1034,9 @@
     get step() { return P.run ? P.run.index : -1; },
     get fast() { return !!(P.run && P.run.fast); },
     get elapsedMs() { return P.run ? Math.round(elapsed(P.run)) : 0; },
-    script, totalMs: END_S * 1000, defaults: Object.assign({}, DEFAULTS),
+    script, film: FILM, totalMs: (FILM ? FILM_END_S : END_S) * 1000, defaults: Object.assign({}, DEFAULTS),
     setShow(steps) { P.show = Array.isArray(steps) ? steps : null; },
+    rect: (phone, sel) => cmd(phone, "rect", [sel], 2000).then((r) => (r.ok && r.value) || null),
   };
   report();
 })();

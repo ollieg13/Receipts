@@ -1,5 +1,5 @@
 // The FTUE server as a Cloudflare Worker: the free way to put it on the internet. It keeps nothing itself; a report is
-// only acknowledged once PostHog has taken it, otherwise the app holds on to it and sends it again. See FTUE.md.
+// only acknowledged once PostHog has taken it, otherwise the app holds on to it and sends it again. See docs/FTUE.md.
 //   cd server/ftue && npx wrangler secret put POSTHOG_API_KEY && npx wrangler deploy
 // Settings (wrangler.toml [vars] or secrets): POSTHOG_API_KEY, POSTHOG_HOST, FTUE_ORIGINS.
 import { createIngest } from "./core.mjs";

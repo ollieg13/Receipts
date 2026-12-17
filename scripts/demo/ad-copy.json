@@ -1,193 +1,1194 @@
 {
-  "_": "The ad's voiceover and on-screen taglines, one entry per step of the stage show (scripts/demo/stage-player.js). npm run demo:ad renders the voice (macOS say) and the music into demo/.ad/; the stage plays them (scripts/demo/stage-ad.js). vo: what the voice says when the step starts ('...' = a short pause). cue (the post step): said at the Post tap. extra: more lines, at seconds after the step starts or at \\\"tap:<label start>\\\" (when the player taps it). supers: big taglines, at = seconds after the step starts (or \"cue\"), *word* = accent colour. Keep stage-player.js's SAY lines the same words, since the show's timing follows them.",
+  "_": "The interactive ad (3:08 with a room, about 2:45 alone): voiceover, titles, pictures, camera, 3D shots, music, the questions the room answers, and what the audience's phones do; one entry per step of the stage show (scripts/demo/stage-player.js; step times there). npm run demo:ad renders the voice and the score into demo/.ad/; stage-ad.js plays it, stage-world.js is the 3D world, stage-room.js is the room on the big screen, room.mjs keeps the room's score, follow.js is the phone. WHEN (at): seconds after the step starts | \"cue\" (the Post tap) | \"aim:<label start>\" (the finger sets off, 0.38 s before its tap; 0.6 s for the taps that are shown close up) | \"tap:<label start>\" | \"room:<question>\" (the moment its answers close); delay = seconds after that. IF: a cue with \"if\": \"players:none\" (or phones:some, crowd:full ...) plays only then. BRANCHES: a voice line or text can be {\"by\": <question or fact>, \"is\": {<outcome>: text, \"else\": text}}: by a question id = its outcome (an option key; \"tie\"; \"none\" when nobody answered; push: made | short | none); by \"phones\" = some | none (a phone follows now); by \"players\" = some | none (someone scored); by \"crowd\" = full (room.lastPlaceMin or more ranked and room.lastPlace on) | few (1 or more) | none. An empty text says nothing. TOKENS: {following} {players} {reactions} {taps} {push_seconds} {winner} {winner_points} {promise_total} {promise_top} {fake_pct} {fake_line} {penalty_text}. VOICE: vo (at the step's start, after delay), cue (at the Post tap), extra [{at, vo}]; '...' = a pause (never sent to a speech engine); a recording is only played while its words are the copy's. act: the score's section (open | day1 | later | tension | resolve | finale). titles: card (words on black; size in px of a 1920 stage), chapter (small label), logo (end card, black on paper white), big (giant type BEHIND the phones; from -> text rolls the number), room (a fact about this room; min = not under that number). frame (the whole screen): photo {src, crop: [x, y] (what stands in the middle of the frame, as parts of the photo: 0.5, 0.5 = its middle), text, sub, lift (gamma), dim: <question> (darker while it is open), push {at, delay, on: [x, y], zoom, dur} (the camera goes in on that spot: change it, and the line that names the thing, when the photo changes), hold | until}, slip {label, text, hold} (the penalty, black on paper). No names and no comments of the demo's family over the picture: they are data on the phones. world: mood (open | day1 | later | tension | resolve | finale | black), shot (front | hero-left | hero-right | fan | orbit | drift | macro {focus, sel, zoom}: close on one element of a live phone; cut: true = no move, a cut), wall (a flight through the family's real photos for dur s, weeks counted), pulse (light). camera: frame target at zoom over dur. music: hit | lift | rise | hush (faint room tone stays) | silence {dur} (music and room tone to zero, the voice stays; a hit ends it at once). room (the big screen): promises | collapse | code (the real QR code on paper) | board | last {stage: dark | lit | reset} | rebuild (the goals come back) | receipt | hide. phone (audience phones): card, tab, reveal, coming, light (the whole screen glows in time with the score: beats, weeks), rank, slip, receipt, end. Between its turns a phone says \"Watch the screen\".",
   "voice": {
-    "name": "Samantha",
-    "rate": 182
+    "name": "auto",
+    "rate": 172,
+    "fallback": "Daniel"
+  },
+  "finale": {
+    "hitAt": 12.5,
+    "logoAt": 7.5
+  },
+  "room": {
+    "questions": {
+      "promise": {
+        "title": "What's one thing you want to do this week?",
+        "sub": "Pick one. It appears on the big screen.",
+        "options": [
+          {
+            "key": "move",
+            "text": "Exercise"
+          },
+          {
+            "key": "read",
+            "text": "Read"
+          },
+          {
+            "key": "call",
+            "text": "Call home"
+          },
+          {
+            "key": "sleep",
+            "text": "Sleep earlier"
+          }
+        ],
+        "points": 0
+      },
+      "join": {
+        "title": "Join the group",
+        "sub": "",
+        "options": [
+          {
+            "key": "in",
+            "text": "Join"
+          }
+        ],
+        "points": 5,
+        "done": "You're in."
+      },
+      "push": {
+        "title": "Tap to post it",
+        "sub": "",
+        "kind": "taps",
+        "perPlayer": 25,
+        "perPhone": 18,
+        "points": 10,
+        "hold": "Keep tapping",
+        "made": "{taps} taps in {push_seconds} seconds",
+        "short": "Not enough taps"
+      },
+      "cheer": {
+        "title": "React to the post",
+        "sub": "",
+        "react": true,
+        "options": [
+          {
+            "key": "heart",
+            "text": "❤️"
+          },
+          {
+            "key": "fire",
+            "text": "🔥"
+          },
+          {
+            "key": "clap",
+            "text": "👏"
+          },
+          {
+            "key": "laugh",
+            "text": "😂"
+          },
+          {
+            "key": "strong",
+            "text": "💪"
+          }
+        ],
+        "points": 5
+      },
+      "fake": {
+        "title": "Real or fake?",
+        "sub": "“Ran 26 miles before breakfast”",
+        "photo": "fake",
+        "options": [
+          {
+            "key": "real",
+            "text": "Real"
+          },
+          {
+            "key": "fake",
+            "text": "Fake"
+          }
+        ],
+        "correct": "fake",
+        "points": 5,
+        "bonus": 10
+      },
+      "penalty": {
+        "title": "Pick the penalty",
+        "sub": "The vote is tied. Yours is the last ballot.",
+        "from": "currentVote",
+        "options": [],
+        "points": 5,
+        "short": [
+          "Rake the leaves",
+          "Plan the next game night",
+          "Make breakfast for everyone",
+          "Walk the dog for a week"
+        ]
+      }
+    },
+    "points": {},
+    "lastPlace": true,
+    "lastPlaceMin": 5,
+    "lastPlaceTask": "Ask the first question.",
+    "last": {
+      "title": "You finished last",
+      "sub": "Your penalty:",
+      "button": "OK",
+      "others": "You didn't finish last",
+      "stage": "Last place: check your phone"
+    }
   },
   "steps": {
     "title": {
-      "delay": 1.2,
-      "vo": "Every family makes plans. Work out more. Read more. Help around the house. And by Wednesday... they're gone. ... Meet Receipts: the weekly game for families and friend groups. Do the thing, post a photo as proof, and score points. Finish last... and you do the penalty everyone votes on.",
-      "supers": [
+      "act": "open",
+      "delay": 0.6,
+      "vo": "It's easy to set a goal on Monday. By Wednesday, nobody's checking.",
+      "extra": [
         {
-          "at": 1.5,
-          "text": "Plans fade by *Wednesday.*",
-          "hold": 6.5
+          "at": 8.2,
+          "vo": "Receipts is a weekly points game for families and friends. You finish a task, post a photo, and earn points for it."
+        }
+      ],
+      "titles": [],
+      "room": [
+        {
+          "at": 0.5,
+          "do": "promises"
         },
         {
-          "at": 11,
-          "text": "Do it. *Prove it.* Score it.",
-          "hold": 7
+          "at": 4.7,
+          "do": "collapse"
         }
-      ]
-    },
-    "signup": {
-      "vo": "It starts with a brand-new phone. An email, a password... and you're in.",
-      "supers": [
+      ],
+      "world": [
         {
-          "at": 0.6,
-          "text": "Sign up in *seconds.*",
-          "hold": 6
+          "at": 0,
+          "do": "mood",
+          "mood": "black"
+        },
+        {
+          "at": 8.0,
+          "do": "mood",
+          "mood": "open"
+        },
+        {
+          "at": 8.0,
+          "do": "pulse",
+          "k": 1
+        }
+      ],
+      "camera": [
+        {
+          "at": 7.9,
+          "target": "wide",
+          "zoom": 1.08,
+          "dur": 0.01
+        },
+        {
+          "at": 8.0,
+          "target": "wide",
+          "zoom": 1.0,
+          "dur": 9
+        }
+      ],
+      "music": [
+        {
+          "at": 6.6,
+          "do": "silence",
+          "dur": 1.4
+        },
+        {
+          "at": 8.0,
+          "do": "hit"
+        }
+      ],
+      "phone": [
+        {
+          "at": 8.0,
+          "do": "light",
+          "beats": 8
+        },
+        {
+          "at": 8.0,
+          "do": "card",
+          "kind": "logo",
+          "text": "Receipts",
+          "hold": 3.4
+        }
+      ],
+      "frame": [
+        {
+          "at": 11.9,
+          "do": "photo",
+          "src": "/__stage/photo/S27",
+          "crop": [
+            0.5,
+            0.42
+          ],
+          "lift": 1.0,
+          "text": "Workout",
+          "sub": "15 points",
+          "hold": 1.65
+        },
+        {
+          "at": 13.5,
+          "do": "photo",
+          "src": "/__stage/photo/S06",
+          "crop": [
+            0.5,
+            0.45
+          ],
+          "lift": 1.0,
+          "text": "Read 30 minutes",
+          "sub": "10 points",
+          "hold": 1.65
+        },
+        {
+          "at": 15.1,
+          "do": "photo",
+          "src": "/__stage/photo/S08",
+          "crop": [
+            0.5,
+            0.33
+          ],
+          "lift": 1.0,
+          "text": "Walk 30 minutes",
+          "sub": "8 points",
+          "hold": 1.95
         }
       ]
     },
     "create": {
-      "vo": "Start a party for your crew. Name it, describe it in one sentence, and Receipts suggests the tasks, each one worth points. Workouts, reading, chores... you choose.",
-      "supers": [
+      "act": "day1",
+      "delay": 0.5,
+      "vo": "To start a group, you describe it in a sentence.",
+      "extra": [
         {
-          "at": 6,
-          "text": "Tasks worth *points.*",
-          "hold": 8
+          "at": "tap:Suggest tasks",
+          "delay": 0.2,
+          "vo": "Receipts suggests the tasks, and what each one is worth."
+        },
+        {
+          "at": "tap:Create party",
+          "delay": 0.2,
+          "vo": "After that, it's ready to use."
         }
-      ]
+      ],
+      "titles": [
+        {
+          "at": 0.3,
+          "kind": "chapter",
+          "text": "Setup",
+          "hold": 35
+        }
+      ],
+      "world": [
+        {
+          "at": 0,
+          "do": "mood",
+          "mood": "day1"
+        },
+        {
+          "at": 0,
+          "do": "shot",
+          "shot": "hero-left",
+          "focus": "day1",
+          "cut": true
+        },
+        {
+          "at": 0.5,
+          "do": "shot",
+          "shot": "macro",
+          "focus": "day1",
+          "sel": "#f-theme",
+          "zoom": 2.6,
+          "cut": true
+        },
+        {
+          "at": "aim:Suggest tasks",
+          "do": "shot",
+          "shot": "hero-left",
+          "focus": "day1",
+          "cut": true
+        },
+        {
+          "at": "tap:Suggest tasks",
+          "delay": 0.9,
+          "do": "shot",
+          "shot": "macro",
+          "focus": "day1",
+          "sel": ".ai-row",
+          "zoom": 3.0,
+          "cut": true
+        },
+        {
+          "at": "tap:Suggest tasks",
+          "delay": 5.35,
+          "do": "shot",
+          "shot": "hero-left",
+          "focus": "day1",
+          "cut": true
+        },
+        {
+          "at": "aim:Create party",
+          "do": "shot",
+          "shot": "hero-left",
+          "focus": "day1",
+          "cut": true
+        },
+        {
+          "at": "tap:Create party",
+          "do": "pulse",
+          "k": 0.7
+        }
+      ],
+      "camera": [
+        {
+          "at": 0,
+          "target": "day1",
+          "zoom": 1.14,
+          "dur": 2.5
+        }
+      ],
+      "music": [
+        {
+          "at": "tap:Create party",
+          "do": "lift"
+        }
+      ],
+      "phone": []
     },
     "invite": {
-      "vo": "Then share one link. That's the whole invite.",
-      "supers": [
+      "act": "day1",
+      "delay": 0.3,
+      "vo": "You invite people with a link.",
+      "titles": [],
+      "world": [
         {
-          "at": 0.6,
-          "text": "One link. *Whole family.*",
-          "hold": 6
+          "at": 0,
+          "do": "shot",
+          "shot": "front",
+          "focus": "day1",
+          "cut": true
         }
-      ]
+      ],
+      "camera": [
+        {
+          "at": 0,
+          "target": "day1",
+          "zoom": 1.1,
+          "dur": 4
+        }
+      ],
+      "room": [
+        {
+          "at": 1.2,
+          "if": "phones:some",
+          "do": "code",
+          "text": "Scan to join",
+          "hold": 4.8
+        }
+      ],
+      "music": [
+        {
+          "at": 4.0,
+          "do": "rise"
+        }
+      ],
+      "phone": []
     },
     "join": {
-      "vo": "Mom taps it... and she's in.",
-      "supers": []
+      "act": "day1",
+      "delay": 0.4,
+      "vo": "They open it, and they're in.",
+      "extra": [],
+      "titles": [],
+      "world": [
+        {
+          "at": 0,
+          "do": "shot",
+          "shot": "hero-left",
+          "focus": "mom",
+          "cut": true
+        },
+        {
+          "at": "tap:Join the party",
+          "do": "pulse",
+          "k": 0.7
+        }
+      ],
+      "camera": [
+        {
+          "at": 0,
+          "target": "mom",
+          "zoom": 1.12,
+          "dur": 2
+        }
+      ],
+      "music": [
+        {
+          "at": "tap:Join the party",
+          "do": "hit"
+        }
+      ],
+      "phone": []
     },
     "family": {
-      "vo": "Soon the whole family's playing. Thirteen players. One scoreboard. And of course... Grandma posts first.",
-      "supers": [
+      "act": "day1",
+      "delay": 0.3,
+      "vo": "Everyone shares one scoreboard, and every post is visible to the whole group.",
+      "titles": [
         {
-          "at": 0.8,
-          "text": "13 players. *1 scoreboard.*",
-          "hold": 6.5
+          "at": 4.0,
+          "kind": "big",
+          "from": "1",
+          "text": "13",
+          "hold": 5.4
+        },
+        {
+          "at": 5.0,
+          "if": "phones:some",
+          "kind": "room",
+          "text": "and {following} in this room",
+          "min": 1,
+          "hold": 4.4
         }
-      ]
+      ],
+      "world": [
+        {
+          "at": 0.2,
+          "do": "shot",
+          "shot": "macro",
+          "focus": "day1",
+          "sel": "div.strip",
+          "zoom": 2.4,
+          "cut": true
+        },
+        {
+          "at": 3.9,
+          "do": "shot",
+          "shot": "orbit",
+          "cut": true
+        }
+      ],
+      "camera": [
+        {
+          "at": 0,
+          "target": "wide",
+          "zoom": 1.0,
+          "dur": 2
+        },
+        {
+          "at": 3,
+          "target": "wide",
+          "zoom": 1.05,
+          "dur": 7
+        }
+      ],
+      "music": [
+        {
+          "at": 8.0,
+          "do": "rise"
+        }
+      ],
+      "phone": []
     },
     "home": {
-      "vo": "Five weeks later. Monday morning. Ollie's in third place, five points behind his cousin Matthew.",
-      "supers": [
+      "act": "later",
+      "delay": 0.5,
+      "vo": "This is a group five weeks in.",
+      "extra": [
         {
-          "at": 1,
-          "text": "Monday morning: *3rd place.*",
+          "at": 4.7,
+          "vo": "This account is in third place, five points behind first."
+        }
+      ],
+      "titles": [
+        {
+          "at": 4.6,
+          "kind": "chapter",
+          "text": "Five weeks later",
           "hold": 7
+        },
+        {
+          "at": 7.4,
+          "kind": "big",
+          "text": "#3",
+          "hold": 5
+        }
+      ],
+      "world": [
+        {
+          "at": 0,
+          "do": "mood",
+          "mood": "later"
+        },
+        {
+          "at": 0,
+          "do": "wall",
+          "dur": 4.0,
+          "weeks": 5
+        },
+        {
+          "at": 4.0,
+          "do": "pulse",
+          "k": 1
+        },
+        {
+          "at": 4.0,
+          "do": "shot",
+          "shot": "fan"
+        },
+        {
+          "at": 5.8,
+          "do": "shot",
+          "shot": "macro",
+          "focus": "ollie",
+          "sel": "[data-act=\"tab\"][data-tab=\"standings\"]:not(.dock-btn)",
+          "zoom": 3.0,
+          "cut": true
+        },
+        {
+          "at": 7.4,
+          "do": "shot",
+          "shot": "hero-right",
+          "focus": "ollie",
+          "cut": true
+        }
+      ],
+      "camera": [
+        {
+          "at": 0,
+          "target": "wide",
+          "zoom": 1.06,
+          "dur": 0.01
+        },
+        {
+          "at": 7.4,
+          "target": "ollie",
+          "zoom": 1.06,
+          "dur": 6
+        }
+      ],
+      "music": [],
+      "phone": [
+        {
+          "at": 0,
+          "do": "light",
+          "beats": 8,
+          "weeks": 5
+        },
+        {
+          "at": 4.0,
+          "do": "tab",
+          "tab": "home"
         }
       ]
     },
     "post": {
-      "vo": "So Ollie does his workout. Tap plus. Pick the task. Add the photo.",
-      "cue": "Post. Plus fifteen points... and he's in first.",
-      "supers": [
+      "act": "later",
+      "delay": 0.3,
+      "vo": {
+        "by": "phones",
+        "is": {
+          "some": "Tap your phone to post this workout. It's worth fifteen points, which is enough for first place.",
+          "else": "A workout is worth fifteen points, which is enough for first place."
+        }
+      },
+      "cue": "The post goes up, and the points count right away.",
+      "extra": [
+        {
+          "at": "room:push",
+          "delay": 0.2,
+          "vo": {
+            "by": "push",
+            "is": {
+              "short": "That wasn't enough taps, so we'll post it anyway.",
+              "else": ""
+            }
+          }
+        }
+      ],
+      "titles": [
         {
           "at": "cue",
-          "text": "+15. *First place.*",
-          "hold": 5.5,
-          "sfx": "ding"
+          "kind": "big",
+          "text": "+15",
+          "hold": 2.4
+        },
+        {
+          "at": "cue",
+          "delay": 2.45,
+          "kind": "big",
+          "text": "#1",
+          "hold": 3.0
+        }
+      ],
+      "world": [
+        {
+          "at": 0,
+          "do": "shot",
+          "shot": "hero-left",
+          "focus": "ollie",
+          "cut": true
+        },
+        {
+          "at": "aim:Post",
+          "do": "shot",
+          "shot": "macro",
+          "focus": "ollie",
+          "sel": "[data-act=\"confirm-log\"]",
+          "zoom": 3.0,
+          "cut": true
+        },
+        {
+          "at": "cue",
+          "do": "shot",
+          "shot": "hero-left",
+          "focus": "ollie",
+          "cut": true
+        },
+        {
+          "at": "cue",
+          "do": "pulse",
+          "k": 1
+        }
+      ],
+      "camera": [
+        {
+          "at": 0,
+          "target": "ollie",
+          "zoom": 1.16,
+          "dur": 0.01
+        }
+      ],
+      "music": [
+        {
+          "at": "aim:Post",
+          "do": "silence",
+          "dur": 1.2,
+          "delay": 0.2
+        },
+        {
+          "at": "cue",
+          "do": "hit"
+        }
+      ],
+      "phone": [
+        {
+          "at": "cue",
+          "do": "light",
+          "beats": 4
+        },
+        {
+          "at": "cue",
+          "delay": 2,
+          "do": "reveal",
+          "member": "ollie"
         }
       ]
     },
     "reacts": {
-      "vo": "And everyone sees it, instantly. Grandma loves it. Mom's on fire. And Matthew? Not thrilled. ... When the whole family's watching... you actually do the thing.",
-      "supers": [
+      "act": "later",
+      "delay": 0.6,
+      "vo": "The rest of the group can react and comment.",
+      "extra": [],
+      "titles": [],
+      "world": [
         {
-          "at": 0.8,
-          "text": "Everyone *sees it.*",
-          "hold": 7
+          "at": 0.3,
+          "do": "shot",
+          "shot": "front",
+          "focus": "ollie",
+          "cut": true
         },
         {
-          "at": 13,
-          "text": "So you *actually do it.*",
-          "hold": 7
+          "at": 4.2,
+          "do": "shot",
+          "shot": "macro",
+          "focus": "ollie",
+          "sel": ".post:not(:has(.post-more)) .rx-row",
+          "zoom": 2.6,
+          "cut": true
+        },
+        {
+          "at": 8.2,
+          "do": "shot",
+          "shot": "fan",
+          "cut": true
         }
-      ]
+      ],
+      "camera": [
+        {
+          "at": 0.3,
+          "target": "ollie",
+          "zoom": 1.2,
+          "dur": 0.9
+        }
+      ],
+      "music": [],
+      "phone": []
     },
     "void": {
-      "vo": "Now... Matthew.",
-      "supers": [
-        {
-          "at": "tap:Void",
-          "text": "Fake post? *Void.* −15",
-          "hold": 7,
-          "sfx": "thud"
-        },
-        {
-          "at": 13.5,
-          "text": "Nice try, *Matthew.*",
-          "hold": 7
-        }
-      ],
+      "act": "tension",
+      "delay": 0.4,
+      "vo": "The photo has to match the task.",
       "extra": [
         {
+          "at": 2.6,
+          "vo": "This one claims a twenty-six mile run before breakfast."
+        },
+        {
+          "at": "room:fake",
+          "delay": 0.9,
+          "vo": {
+            "by": "fake",
+            "is": {
+              "fake": "Most of you said fake. It's a TV remote on a bed.",
+              "real": "Most of you said real. It's a TV remote on a bed.",
+              "tie": "You're split. It's a TV remote on a bed.",
+              "none": "It's a TV remote on a bed."
+            }
+          }
+        },
+        {
           "at": "tap:Void",
-          "vo": "Void! Matthew claimed he ran twenty-six miles before breakfast... but the photo is a couch. Minus fifteen points: he drops from twenty-one to six. ... Nice try, Matthew."
+          "delay": 0.4,
+          "vo": "The group's owner can void it, and the points are removed."
         }
-      ]
+      ],
+      "titles": [
+        {
+          "at": "tap:Void",
+          "kind": "big",
+          "text": "Voided",
+          "hold": 1.4
+        },
+        {
+          "at": "tap:Void",
+          "delay": 1.45,
+          "kind": "big",
+          "text": "−15",
+          "hold": 1.6
+        }
+      ],
+      "world": [
+        {
+          "at": 0,
+          "do": "mood",
+          "mood": "tension"
+        },
+        {
+          "at": 0.2,
+          "do": "shot",
+          "shot": "hero-right",
+          "focus": "ollie",
+          "cut": true
+        },
+        {
+          "at": "aim:Void",
+          "do": "shot",
+          "shot": "macro",
+          "focus": "ollie",
+          "sel": "[data-act=\"toggle-void\"][data-id=\"w0_matthew_fake\"]",
+          "zoom": 3.0,
+          "cut": true
+        },
+        {
+          "at": "tap:Void",
+          "delay": 0.1,
+          "do": "shot",
+          "shot": "hero-right",
+          "focus": "ollie",
+          "cut": true
+        },
+        {
+          "at": "tap:Void",
+          "do": "pulse",
+          "k": 0.9
+        }
+      ],
+      "camera": [
+        {
+          "at": 0.2,
+          "target": "ollie",
+          "zoom": 1.16,
+          "dur": 2
+        }
+      ],
+      "frame": [
+        {
+          "at": 5.9,
+          "do": "photo",
+          "src": "/__stage/photo/fake",
+          "text": "“Ran 26 miles before breakfast”",
+          "sub": "15 points claimed",
+          "dim": "fake",
+          "until": "aim:Void",
+          "push": {
+            "at": "room:fake",
+            "delay": 1.2,
+            "on": [
+              0.6,
+              0.785
+            ],
+            "zoom": 1.5,
+            "dur": 2.5
+          },
+          "crop": [
+            0.5,
+            0.6
+          ],
+          "lift": 1.2
+        }
+      ],
+      "music": [
+        {
+          "at": 5.9,
+          "do": "hush",
+          "dur": 2.0
+        },
+        {
+          "at": "tap:Void",
+          "do": "hit"
+        }
+      ],
+      "phone": []
     },
     "vote": {
-      "vo": "Joe's in last place... so Joe does a penalty.",
-      "supers": [
-        {
-          "at": 0.8,
-          "text": "Last place? *Penalty.*",
-          "hold": 4
-        },
-        {
-          "at": "tap:Submit ballot",
-          "text": "The family *decides.*",
-          "hold": 9,
-          "sfx": "gavel"
-        },
-        {
-          "at": 17,
-          "text": "Voted in *secret.*",
-          "hold": 7
-        }
-      ],
+      "act": "tension",
+      "delay": 0.4,
+      "vo": "Whoever finishes last does a penalty. The group votes on what it is.",
       "extra": [
         {
-          "at": "tap:Submit ballot",
-          "vo": "Ollie casts the final ballot... and the verdict is in. Joe rakes the leaves at Grandma's. And yes... he'll need receipts."
+          "at": 6.9,
+          "vo": {
+            "by": "phones",
+            "is": {
+              "some": "This vote is tied, with one ballot left. It's yours.",
+              "else": "This vote is tied, with one ballot left."
+            }
+          }
         },
         {
-          "at": 17,
-          "vo": "Every week, the family suggests the penalty... and everyone votes in secret."
+          "at": "tap:Submit ballot",
+          "delay": 3.9,
+          "vo": "That result is live in the app."
+        }
+      ],
+      "titles": [],
+      "world": [
+        {
+          "at": 0.2,
+          "do": "shot",
+          "shot": "hero-left",
+          "focus": "ollie",
+          "cut": true
+        },
+        {
+          "at": "aim:Submit ballot",
+          "do": "shot",
+          "shot": "macro",
+          "focus": "ollie",
+          "sel": ".ballot > button:nth-child(3)",
+          "zoom": 2.4,
+          "cut": true
+        },
+        {
+          "at": "tap:Submit ballot",
+          "delay": 1.3,
+          "do": "shot",
+          "shot": "fan",
+          "cut": true
+        }
+      ],
+      "camera": [
+        {
+          "at": 0.2,
+          "target": "ollie",
+          "zoom": 1.14,
+          "dur": 2
+        }
+      ],
+      "frame": [
+        {
+          "at": "tap:Submit ballot",
+          "delay": 1.3,
+          "do": "slip",
+          "hold": 2.5,
+          "label": "Penalty",
+          "text": {
+            "by": "penalty",
+            "is": {
+              "o0": "Rake the leaves",
+              "o1": "Plan the next game night",
+              "o2": "Make breakfast for everyone",
+              "o3": "Walk the dog for a week",
+              "else": "Rake the leaves"
+            }
+          }
+        }
+      ],
+      "music": [
+        {
+          "at": "tap:Submit ballot",
+          "delay": 0.95,
+          "do": "silence",
+          "dur": 0.35
+        },
+        {
+          "at": "tap:Submit ballot",
+          "delay": 1.3,
+          "do": "hit"
+        }
+      ],
+      "phone": [
+        {
+          "at": "tap:Submit ballot",
+          "delay": 1.3,
+          "do": "slip",
+          "ask": "penalty",
+          "hold": 2.5
         }
       ]
     },
     "standings": {
-      "vo": "Every Monday, the standings reset. Win weeks. Build streaks. Earn badges. And keep every photo. ... Last place this week... could be first place next week.",
-      "supers": [
+      "act": "resolve",
+      "delay": 0.5,
+      "vo": {
+        "by": "crowd",
+        "is": {
+          "none": "Scores reset every Monday, so everyone starts the next week at zero.",
+          "else": "Your answers earned points too. This is how the room did."
+        }
+      },
+      "extra": [
         {
-          "at": 1,
-          "text": "Weeks won. *Streaks.* Badges.",
-          "hold": 9
+          "at": 6.4,
+          "vo": {
+            "by": "crowd",
+            "is": {
+              "full": "One of you finished last.",
+              "few": "Scores reset every Monday.",
+              "else": ""
+            }
+          }
         },
         {
-          "at": 13,
-          "text": "New week. *New chance.*",
-          "hold": 8
+          "at": 12.0,
+          "vo": {
+            "by": "crowd",
+            "is": {
+              "full": "Scores reset every Monday.",
+              "else": ""
+            }
+          }
+        }
+      ],
+      "titles": [
+        {
+          "at": 2.0,
+          "if": "crowd:none",
+          "kind": "big",
+          "from": "31",
+          "text": "0",
+          "hold": 5.5
+        }
+      ],
+      "world": [
+        {
+          "at": 0,
+          "do": "mood",
+          "mood": "resolve"
+        },
+        {
+          "at": 0,
+          "do": "shot",
+          "shot": "drift",
+          "focus": "ollie",
+          "cut": true
+        }
+      ],
+      "room": [
+        {
+          "at": 0.3,
+          "if": "players:some",
+          "do": "board"
+        },
+        {
+          "at": 6.0,
+          "if": "crowd:full",
+          "do": "last",
+          "stage": "dark"
+        },
+        {
+          "at": 8.6,
+          "if": "crowd:full",
+          "do": "last",
+          "stage": "lit"
+        },
+        {
+          "at": 12.4,
+          "if": "crowd:full",
+          "do": "last",
+          "stage": "reset"
+        },
+        {
+          "at": 6.8,
+          "if": "crowd:few",
+          "do": "last",
+          "stage": "reset"
+        }
+      ],
+      "camera": [
+        {
+          "at": 0,
+          "target": "wide",
+          "zoom": 1.0,
+          "dur": 2.5
+        }
+      ],
+      "music": [
+        {
+          "at": 6.0,
+          "if": "crowd:full",
+          "do": "silence",
+          "dur": 1.2
+        },
+        {
+          "at": 8.6,
+          "if": "crowd:full",
+          "do": "hit"
+        },
+        {
+          "at": 12.4,
+          "if": "crowd:full",
+          "do": "lift"
+        },
+        {
+          "at": 6.8,
+          "if": "crowd:few",
+          "do": "lift"
+        },
+        {
+          "at": 2.0,
+          "if": "crowd:none",
+          "do": "hit"
+        }
+      ],
+      "phone": [
+        {
+          "at": 5.0,
+          "if": "players:some",
+          "do": "rank",
+          "hold": 1.0
         }
       ]
     },
     "next": {
-      "vo": "Coming soon: the iPhone app, with push notifications. Invites by QR code. Sign in with Apple. Home-screen widgets with your rank. And a family jury for suspicious posts.",
-      "supers": [
-        {
-          "at": 0.8,
-          "text": "Coming *soon.*",
-          "hold": 6
-        },
-        {
-          "at": 26.3,
-          "text": "Do the thing. *Post the proof.*",
-          "hold": 12
-        }
-      ],
+      "act": "finale",
+      "delay": 0.6,
+      "vo": "Planned next: an iPhone app, QR code invites, and group votes on whether to void a post.",
       "extra": [
         {
-          "at": 26.3,
-          "vo": "Receipts. ... Do the thing. ... Post the proof."
+          "at": 8.0,
+          "vo": {
+            "by": "promise",
+            "is": {
+              "none": "",
+              "else": "These are the goals you picked at the start."
+            }
+          }
+        },
+        {
+          "at": 9.4,
+          "vo": {
+            "by": "promise",
+            "is": {
+              "none": "Receipts. Weekly goals, with photo proof.",
+              "else": ""
+            }
+          }
+        },
+        {
+          "at": 10.2,
+          "vo": {
+            "by": "promise",
+            "is": {
+              "none": "",
+              "else": "When you've done yours, add a photo."
+            }
+          }
+        }
+      ],
+      "titles": [
+        {
+          "at": 12.5,
+          "kind": "logo",
+          "text": "Weekly goals with photo proof",
+          "hold": "end"
+        }
+      ],
+      "world": [
+        {
+          "at": 0,
+          "do": "mood",
+          "mood": "finale"
+        },
+        {
+          "at": 7.5,
+          "do": "mood",
+          "mood": "black"
+        }
+      ],
+      "room": [
+        {
+          "at": 7.7,
+          "do": "rebuild",
+          "dur": 2.2
+        },
+        {
+          "at": 12.5,
+          "do": "receipt"
+        }
+      ],
+      "camera": [
+        {
+          "at": 0,
+          "target": "wide",
+          "zoom": 1.06,
+          "dur": 0.01
+        },
+        {
+          "at": 0.2,
+          "target": "wide",
+          "zoom": 1.0,
+          "dur": 7
+        }
+      ],
+      "roll": {
+        "from": 0.8,
+        "every": 1.0,
+        "size": 84,
+        "title": "Planned next"
+      },
+      "music": [],
+      "phone": [
+        {
+          "at": 0.3,
+          "do": "coming",
+          "items": [
+            "iPhone app",
+            "QR code invites",
+            "Sign in with Apple",
+            "Home screen widgets",
+            "Better task suggestions",
+            "Group votes to void a post"
+          ],
+          "from": 0.8,
+          "to": 6.8,
+          "title": "Planned next"
+        },
+        {
+          "at": 7.5,
+          "do": "card",
+          "text": "",
+          "hold": 7.4
+        },
+        {
+          "at": 15.0,
+          "do": "receipt"
         }
       ]
     }

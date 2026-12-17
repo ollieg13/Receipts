@@ -6,10 +6,11 @@
   R restart this scene's phones (Shift+R from scratch; in Day 1 also frees the Day-1 email), I send the Day-1 invite,
   C captions, B blank, T restart the timer, ? help. In a phone scene, letters/digits/Space act after 450 ms and a burst of
   them (typing meant for a phone) is ignored. A new run of the demo (a new server boot) reloads this page onto the lobby.
-  Esc closes help and zoom, then stops the autoplay; in fullscreen it is held for
-  the page (keyboard lock). The page opens on a lobby (#lobby, stage-fx.js): Enter/P plays the show by itself
-  (stage-player.js), → / 1 presents it yourself. P play/pause, L lobby, S subtitles; a navigation key during the autoplay
-  pauses it.
+  Esc closes help and zoom, then stops the autoplay; in fullscreen it is held for the page (keyboard lock).
+  The page opens on a lobby (#lobby: markup and look here, behaviour in stage-fx.js, the room's promises in stage-room.js):
+  the code to join with, large, and Play. Enter/P plays the show by itself (stage-player.js), → / 1 presents it yourself. In
+  the lobby L is the light (on for a classroom, off for a dark room; remembered on this laptop) and T the test card for the
+  projector. Elsewhere P play/pause, L lobby, S subtitles; a navigation key during the autoplay pauses it.
   Inside a phone (scripts/demo/demo-bridge.js): PageDown/PageUp, Ctrl+Shift+Right/Left, Ctrl+Shift+1-4, Ctrl+Shift+Z.
 -->
 <html lang="en">
@@ -191,6 +192,71 @@
   #fatal h2 { margin: 0 0 8px; font-size: 22px; }
   #fatal pre { white-space: pre-wrap; color: var(--warn); font: 13px/1.5 var(--mono); }
   #fatal button { margin-top: 12px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+
+  /* ---- the lobby: a poster. Left the code to join with, flat and still, black on white; right what to do, the address, the
+     room's promises as they come in (stage-room.js fills #lb-ask and #lb-in and sizes the code to whole pixels), Play in the
+     corner. No phones (no code): the name of the thing takes the code's place. The presenter's strip goes with the pointer. */
+  #lobby { background: #07090a; }
+  #lobby .lb-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #lobby .lo { position: absolute; inset: calc(var(--u) * 92px) calc(var(--u) * 96px); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: calc(var(--u) * 84px); align-items: center; }
+  #lobby .lo-code { display: block; width: auto; }
+  #lobby .lo-card { width: calc(var(--u) * 884px); height: calc(var(--u) * 884px); display: grid; place-items: center; overflow: hidden; background: #fff; }
+  #lobby .lo-card img { display: block; flex: none; width: calc(var(--u) * 944px); height: calc(var(--u) * 944px); image-rendering: pixelated; }
+  #lobby .lo-code.stale .lo-card { display: none; }
+  #lobby .lo-code.stale ~ .lo-side :is(.lo-call, .lo-url) { visibility: hidden; }
+  #lobby .lb-qr-wait { display: none; place-items: center; align-content: center; gap: calc(var(--u) * 24px); width: calc(var(--u) * 884px); height: calc(var(--u) * 884px); padding: calc(var(--u) * 90px); border: 2px solid rgb(255 255 255 / 0.22); border-radius: 0; background: rgb(0 0 0 / 0.3); text-align: center; }
+  #lobby .lo-code.stale .lb-qr-wait { display: grid; }
+  #lobby .lb-qr-wait b { font: 700 calc(var(--u) * 72px)/1.1 var(--font); letter-spacing: -0.02em; color: var(--text); }
+  #lobby .lb-qr-wait span { max-width: none; font: 500 calc(var(--u) * 44px)/1.25 var(--font); letter-spacing: -0.01em; color: var(--text-2); }
+  #lobby .lo-name { display: none; }
+  #lobby .lo-side { position: relative; align-self: stretch; display: flex; flex-direction: column; min-width: 0; }
+  #lobby .lo-call { margin: 0; font: 800 italic calc(var(--u) * 96px)/1 var(--font); font-stretch: 75%; letter-spacing: -0.022em; white-space: nowrap; color: #fff; }
+  #lobby .lo-url { margin: calc(var(--u) * 20px) 0 0; font: 600 calc(var(--u) * 60px)/1.1 var(--font); font-stretch: 84%; letter-spacing: -0.02em; white-space: nowrap; color: #fff; user-select: text; -webkit-user-select: text; }
+  #lobby .lo-url.note { font-size: calc(var(--u) * 46px); color: rgb(255 255 255 / 0.86); }
+  #lobby .lo-ask { position: relative; flex: 1; margin-top: calc(var(--u) * 40px); }
+  #lobby .lo-in { position: absolute; left: 0; bottom: calc(var(--u) * -6px); font: 800 italic calc(var(--u) * 72px)/1 var(--font); font-stretch: 75%; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--accent); }
+  #lobby .lo-play { position: absolute; right: calc(var(--u) * 96px); bottom: calc(var(--u) * 84px); display: flex; align-items: center; gap: calc(var(--u) * 24px); }
+  #lobby .lo-play > div { order: -1; text-align: right; }
+  #lobby .lb-play { position: relative; flex: none; width: calc(var(--u) * 84px); height: calc(var(--u) * 84px); border-radius: 50%; border: calc(var(--u) * 3px) solid rgb(255 255 255 / 0.75); padding: 0; display: grid; place-items: center; background: none; color: #fff; box-shadow: none; animation: none; transition: background 200ms var(--ease), color 200ms var(--ease); }
+  #lobby .lb-play:hover { background: #fff; color: #000; transform: none; filter: none; }
+  #lobby .lb-play > svg { width: 40%; height: 40%; margin-left: 7%; fill: currentColor; }
+  #lobby .lb-play .fx-spin { position: absolute; inset: 22%; width: auto; height: auto; border-width: calc(var(--u) * 4px); opacity: 0; }
+  #lobby.starting .lb-play > svg { opacity: 0; } #lobby.starting .lb-play .fx-spin { opacity: 1; }
+  #lobby.noplay .lb-play { opacity: 0.4; cursor: not-allowed; }
+  #lobby .lo-play b { display: block; font: 600 calc(var(--u) * 44px)/1.1 var(--font); letter-spacing: -0.015em; color: rgb(255 255 255 / 0.8); white-space: nowrap; }
+  #lobby #lb-play-sub { display: none; }
+  #lobby .lb-foot { position: absolute; left: calc(var(--u) * 96px); right: calc(var(--u) * 96px); bottom: calc(var(--u) * 22px); display: flex; align-items: center; gap: calc(var(--u) * 26px); padding: 0; font: 500 calc(var(--u) * 20px)/1 var(--ui); color: rgb(255 255 255 / 0.62); transition: opacity 300ms var(--ease); }
+  body.idle #lobby .lb-foot { opacity: 0; }
+  #lobby .lb-foot button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  #lobby .lb-foot button:hover { color: #fff; }
+  #lobby .lb-fresh { display: inline-flex; align-items: center; gap: calc(var(--u) * 9px); }
+  #lobby .lb-fresh:empty { display: none; }
+  #lobby .lb-fresh i { width: calc(var(--u) * 10px); height: calc(var(--u) * 10px); border-radius: 50%; background: var(--accent); }
+  #lobby .lb-fresh.old i { background: var(--warn); }
+  #lobby .lb-keys { margin-left: auto; }
+  #lobby .lb-keys kbd { font: 600 calc(var(--u) * 18px)/1 var(--ui); min-width: 0; padding: calc(var(--u) * 3px) calc(var(--u) * 8px); border: 1px solid rgb(255 255 255 / 0.3); border-radius: 5px; background: none; color: #fff; }
+  #lobby.no-qr .lo { grid-template-columns: minmax(0, 1fr) calc(var(--u) * 760px); gap: calc(var(--u) * 100px); }
+  #lobby.no-qr .lo-name { display: block; }
+  #lobby.no-qr :is(.lo-call, .lo-url, .lo-in) { display: none; }
+  #lobby.no-qr .lo-ask { margin-top: calc(var(--u) * 60px); }
+  #lobby .lo-name .lb-logo { display: block; position: static; width: calc(var(--u) * 190px); height: calc(var(--u) * 210px); margin-left: calc(var(--u) * -22px); overflow: visible; }
+  #lobby .lo-name .lb-logo::before { display: none; }
+  #lobby .lo-name .lb-logo svg { position: static; width: 100%; height: 100%; animation: none; }
+  #lobby .lo-name .lb-logo .paper { fill: var(--accent); } #lobby .lo-name .lb-logo .ln { fill: none; stroke: #07090a; stroke-width: 1.7; stroke-linecap: round; stroke-dashoffset: 0; animation: none; }
+  #lobby .lo-name h1 { margin: calc(var(--u) * 26px) 0 0; }
+  #lobby .lo-name .lb-word { display: block; font: 800 italic calc(var(--u) * 268px)/0.9 var(--font); font-stretch: 75%; letter-spacing: -0.03em; color: #fff; white-space: nowrap; }
+  #lobby .lo-name .lb-word span { animation: none; }
+  #lobby .lo-name p { margin: calc(var(--u) * 36px) 0 0; font: 600 calc(var(--u) * 62px)/1.14 var(--font); letter-spacing: -0.022em; color: rgb(255 255 255 / 0.82); max-width: 15em; text-wrap: balance; }
+  #lobby.play .lo { animation: lo-in 700ms var(--ease) both; }
+  @keyframes lo-in { from { opacity: 0; } to { opacity: 1; } }
+
+  /* the test card (T in the lobby): what this projector, in this light, still shows */
+  #card-test { position: fixed; inset: 0; z-index: 62; display: none; background: #000; color: #fff; padding: calc(var(--u) * 96px); cursor: pointer; }
+  #card-test.on { display: grid; grid-template-rows: 1fr auto auto; gap: calc(var(--u) * 56px); }
+  #card-test .row { display: grid; grid-template-columns: repeat(6, 1fr); }
+  #card-test .row i { display: flex; align-items: flex-end; padding: calc(var(--u) * 28px); font: 700 calc(var(--u) * 60px)/1 var(--font); }
+  #card-test p { margin: 0; letter-spacing: -0.015em; }
+  #card-test .p60 { font: 600 calc(var(--u) * 60px)/1.1 var(--font); } #card-test .p44 { font: 500 calc(var(--u) * 44px)/1.2 var(--font); }
 </style>
 </head>
 <body class="kind-title">
@@ -204,33 +270,31 @@
 <div id="phones"><div id="flow"><span class="k">Invite link</span><div class="line"></div><span class="code"></span></div></div>
 <div id="caption" role="status" aria-live="polite"><i></i><span></span></div>
 
-<!-- The lobby, before the title: the QR code to follow along on a phone, Play (the show plays by itself) and "Present it
-     yourself". scripts/demo/stage-fx.js fills it in and shows it when the page opens on the title (?lobby=0 skips it,
-     ?lobby=1 forces it; L toggles it); its look is in stage-fx.css. Without those two files it stays hidden. -->
+<!-- The lobby, before the title: the code to join with, and Play (the show plays by itself). scripts/demo/stage-fx.js runs it:
+     it fills in the ids and shows it when the page opens on the title (?lobby=0 skips it, ?lobby=1 forces it, L opens it
+     again later); scripts/demo/stage-room.js puts the room's promises in #lb-ask, its number in #lb-in and the address in
+     #lb-url. Without stage-fx.js and stage-fx.css it stays hidden. -->
 <div id="lobby" hidden aria-label="Receipts live demo: lobby">
-  <div class="lb-bg" aria-hidden="true"><i class="lb-blob a"></i><i class="lb-blob b"></i><i class="lb-blob c"></i><div class="lb-dots"></div><div class="lb-floaters"></div></div>
-  <div class="lb-main">
-    <div class="lb-left">
-      <div class="lb-kicker lb-in" style="--i:0"><span class="lb-live"><i></i>Live demo</span><span>Real phones, real app, a real family</span></div>
-      <h1 class="lb-brand"><span class="lb-logo" id="lb-logo"></span><span class="lb-word" id="lb-word">Receipts</span></h1>
-      <p class="lb-pitch lb-in" id="lb-pitch" style="--i:1"></p>
-      <div class="lb-party lb-in" style="--i:2"><div class="lb-faces" id="lb-faces"></div><div><b id="lb-party">The Gullick Family</b><span id="lb-party-sub"></span></div></div>
-      <div class="lb-stats" id="lb-stats"></div>
-      <div class="lb-actions lb-in" style="--i:7">
-        <button type="button" id="lb-play" class="lb-play" aria-label="Play the demo"><span class="lb-ring"></span><span class="lb-ring b"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg><span class="fx-spin"></span></button>
-        <div class="lb-play-text"><b id="lb-play-label">Play the demo</b><span id="lb-play-sub"></span></div>
-        <button type="button" id="lb-self" class="lb-self">Present it yourself <span aria-hidden="true">→</span></button>
-      </div>
-    </div>
-    <aside class="lb-qr" id="lb-qr" hidden>
-      <div class="lb-qr-card"><img id="lb-qr-img" alt="QR code: follow the demo live on your phone"><i class="scan"></i><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div>
-      <b>Scan to follow along live</b>
-      <span>On the same Wi-Fi: pick who you are and watch the family's phone in your hand.</span>
-      <div class="lb-qr-wait" id="lb-qr-wait" role="status"><i class="fx-spin"></i><b>Reset first</b><span>The code to follow along appears once the demo data is fresh (Reset demo, bottom left): a reset would cut off phones that scanned it before.</span></div>
+  <div class="lb-bg" aria-hidden="true"></div>
+  <div class="lo">
+    <aside class="lo-code" id="lb-qr" aria-label="Scan to follow along live" hidden>
+      <div class="lo-card"><img id="lb-qr-img" alt="QR code: take part on your phone"></div>
+      <div class="lb-qr-wait" id="lb-qr-wait" role="status"><i class="fx-spin"></i><b>Reset first</b><span>The code appears once the demo data is fresh.</span></div>
     </aside>
+    <div class="lo-name"><span class="lb-logo" id="lb-logo"></span><h1><span class="lb-word" id="lb-word">Receipts</span></h1><p id="lb-pitch"></p></div>
+    <div class="lo-side">
+      <h2 class="lo-call">Scan to join</h2>
+      <p class="lo-url" id="lb-url"></p>
+      <section class="lo-ask" id="lb-ask"></section>
+      <div class="lo-in" id="lb-in" role="status"></div>
+    </div>
   </div>
-  <div class="lb-foot"><span class="lb-fresh" id="lb-fresh"></span><button type="button" id="lb-reset" class="lb-link">Reset demo</button><span class="lb-keys"><kbd>P</kbd> play · <kbd>→</kbd> present · <kbd>L</kbd> lobby · <kbd>F</kbd> fullscreen · <kbd>?</kbd> keys</span></div>
+  <div class="lo-play"><button type="button" id="lb-play" class="lb-play" aria-label="Play the demo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg><span class="fx-spin"></span></button>
+    <div><b id="lb-play-label">Play</b><span id="lb-play-sub"></span></div></div>
+  <div class="lb-foot"><span class="lb-fresh" id="lb-fresh"></span><button type="button" id="lb-reset">Reset demo</button><button type="button" id="lb-self">Present it yourself</button><span class="lb-keys"><kbd>Space</kbd> <kbd>P</kbd> play · <kbd>L</kbd> lights <span id="lb-lights">on</span> · <kbd>T</kbd> test card · <kbd>→</kbd> present · <kbd>F</kbd> fullscreen · <kbd>?</kbd> keys</span></div>
+  <div hidden><span id="lb-party"></span><span id="lb-party-sub"></span><span id="lb-faces"></span><span id="lb-stats"></span></div><!-- stage-fx.js still fills these in -->
 </div>
+<div id="card-test" aria-hidden="true"></div>
 
 <div id="bar" role="toolbar" aria-label="Presenter controls">
   <button id="b-prev" type="button" title="Back (Left, PageUp)" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -522,7 +586,7 @@
     const m = metrics();
     document.documentElement.style.setProperty("--u", String(m.u));
     const scene = scenes[st.scene], want = new Map();
-    if (scene.kind === "phones") {
+    if (scene.kind === "phones" && !st.bare) {
       const list = scene.phones;
       if (st.zoom && list.some((p) => p.key === st.zoom)) {
         const s = Math.min((m.H - 36 * m.u - m.LH) / DH, (m.W - 80 * m.u) / DW);
@@ -600,7 +664,7 @@
     const changed = si !== st.scene || !st.entered;
     if (!st.t0 && how !== "init") st.t0 = Date.now();
     const from = st.entered ? st.scene : -1;
-    st.scene = si; st.beat = bi; st.entered = true;
+    st.scene = si; st.beat = bi; st.entered = true; st.bare = false;
     if (changed) {
       st.zoom = null;
       if (from >= 0) {
@@ -728,8 +792,8 @@
       row(k("P"), "Play the whole show by itself (it resets the demo first unless it is fresh; outside the lobby press " + k("P") + " twice); " + k("P") + " again pauses and resumes") +
       row(k("Esc"), "Close help, zoom back, then stop the autoplay (the stage stays where it is and is yours)") +
       row(k("S"), "The autoplay's subtitles on and off") +
-      row(k("L"), "The lobby (the QR code to follow along, Play) on and off; " + k("→") + " closes it again where you were") +
-      row("In the lobby", k("Enter") + " or " + k("P") + " plays; " + k("→") + " " + k("Space") + " " + k("1") + " present it yourself from the title; " + k("2") + "…" + k("4") + " jump to that scene") +
+      row(k("L"), "The lobby (the code to join with, Play); " + k("→") + " or " + k("Esc") + " closes it again where you were") +
+      row("In the lobby", k("Space") + " " + k("Enter") + " " + k("P") + " play; " + k("→") + " present it yourself; " + k("L") + " lights on / off (now " + lights() + ", remembered); " + k("T") + " the projector's test card; " + k("1") + "…" + k("4") + " answer the question, or jump to that scene") +
       row(k("→") + " " + k("←") + " " + k("1") + "…", "During the autoplay: pause it (press again to move on yourself)") +
       row("Stuck", "Do the step by hand in the phone, then " + k("P") + ", " + k("→") + " or the clicker's " + k("PageDown") + ": the autoplay carries on with the next step") +
       "</table><h3>When a phone has the keyboard</h3><table>" +
@@ -851,6 +915,7 @@
       const ph = a && a.tagName === "IFRAME" ? phones.find((p) => p.iframe === a) : null;
       if (ph) st.lastFocus = ph.def.key;
     }, 0));
+    document.body.classList.add("idle"); // no pointer, no presenter's strip, until the mouse moves
     const bar = $("bar");
     let barT = 0, idleT = 0;
     const showBar = () => {
@@ -901,8 +966,8 @@
     hotkey(k, e);
   }
   /* The lobby (window.StageFX, scripts/demo/stage-fx.js) and the self-playing show (window.StagePlayer, stage-player.js).
-     While the lobby is up, → / Space / PageDown / 1 present it yourself (the title), 2-4 jump straight to that scene, Enter
-     or P plays. While the show plays, a navigation key pauses it (the presenter takes over from there); P pauses and
+     While the lobby is up, → / PageDown / 1 present it yourself (the title), 2-4 jump straight to that scene (1-4 answer the
+     room's question while it stands there: stage-room.js), Space, Enter or P plays, L and T: lobbyKey(). While the show plays, a navigation key pauses it (the presenter takes over from there); P pauses and
      resumes; Esc stops it (after closing help and zoom, as before). */
   const fxApi = () => window.StageFX || null;
   const playerApi = () => window.StagePlayer || null;
@@ -941,8 +1006,18 @@
       }
     } catch (err) { toast("The autoplay couldn't start: " + esc((err && err.message) || err)); }
   }
+  /* keys that mean something else in the lobby: Space plays, L is the light, T the test card (any key takes it away) */
+  function lobbyKey(k, repeat) {
+    const card = $("card-test");
+    if (card.classList.contains("on")) { if (!repeat) testCard(false); return true; }
+    if ((k === " " || k === "Spacebar") && fxApi().lobby.atStart) { if (!repeat) playPause(); return true; } // (opened mid-show it only closes: → below)
+    if (k === "l" || k === "L") { if (!repeat) toast("Lights " + lights(lights() === "on" ? "off" : "on")); return true; }
+    if (k === "t" || k === "T") { if (!repeat) testCard(true); return true; }
+    return false;
+  }
   function hotkey(k, e) {
     const repeat = !!(e && e.repeat), stop = () => { if (e) e.preventDefault(); };
+    if (lobbyUp() && lobbyKey(k, repeat)) return stop();
     const fwd = k === "ArrowRight" || k === "PageDown" || k === " " || k === "Spacebar", back = k === "ArrowLeft" || k === "PageUp", digit = /^[1-9]$/.test(k);
     if ((fwd || back || digit) && lobbyUp()) {
       stop();
@@ -997,6 +1072,30 @@
     }
   }
 
+  /* The light the film is graded for (stage-world.js: StageWorld.grade): "on" = a classroom with its lights on, "off" = a dark
+     room or a file. L in the lobby; kept on this laptop. lights() says which, lights("off") changes it. */
+  const LIGHTS_KEY = "receipts-stage:lights";
+  function lights(v) {
+    let now = "on";
+    try { now = localStorage.getItem(LIGHTS_KEY) === "off" ? "off" : "on"; } catch {}
+    if (v !== undefined) { now = v === "off" ? "off" : "on"; try { localStorage.setItem(LIGHTS_KEY, now); } catch {} applyLights(now); }
+    return now;
+  }
+  function applyLights(v) {
+    document.body.classList.toggle("lights-off", v === "off");
+    $("lb-lights").textContent = v;
+    try { if (window.StageWorld && window.StageWorld.grade) window.StageWorld.grade(v); } catch {}
+  }
+  addEventListener("load", () => applyLights(lights())); // the world's file is loaded after this script
+  /* the test card: six greys with their levels (if two of them look the same from the last row, the room is too bright for the
+     dark parts of the film), and the film's two text sizes */
+  function testCard(on) {
+    const c = $("card-test");
+    if (on && !c.firstChild) c.innerHTML = '<div class="row">' + [16, 31, 51, 75, 105, 136].map((n) => '<i style="background:rgb(' + [n, n, n] + ");color:" + (n > 90 ? "#000" : "#fff") + '">' + n + "</i>").join("") + '</div><p class="p60">Text at 60 px</p><p class="p44">Text at 44 px</p>';
+    c.classList.toggle("on", !!on);
+  }
+  $("card-test").addEventListener("click", () => testCard(false));
+
   /* ------------------------------------------------------------ window.Stage (contract [C])
      The API of this page for the self-playing show (/__stage/player.js = scripts/demo/stage-player.js) and the effects
      (/__stage/fx.js). config is null until /__stage.json has loaded ("stage:ready" then fires). Events on window:
@@ -1005,6 +1104,8 @@
        "stage:state"  the /__stage/state object                     after every poll (once a second)
        "stage:day1-reset"  {}                                       Shift+R in Day 1 (the Day-1 account is being deleted)
      retired: true once a newer stage window took over (this one stopped its phones, polls and autoplay).
+     lights() -> "on" | "off"; lights(v) changes it (L in the lobby). bare(true): the phones leave the picture (the room's
+     scoreboard has it), until bare(false) or the next beat.
      phone(key) -> {key, iframe, el, origin, port, label, ready, startedAt, on} | null (ready: the app has drawn since its
      last (re)start at startedAt; on: in this scene). go(si, bi) is a jump (no auto-invite); next() is the Next button. */
   let lastServer = null;
@@ -1028,6 +1129,8 @@
     invite() { if (cfg) sendInvite(false); },
     takeKeys() { takeKeysBack(); },
     serverState() { return lastServer; },
+    lights,
+    bare(on) { if (cfg && !!on !== !!st.bare) { st.bare = !!on; layout(true); } },
     get retired() { return !!st.retired; },
   };
   init();
@@ -1036,6 +1139,8 @@
 <link rel="stylesheet" href="/__stage/fx.css">
 <script src="/__stage/fx.js"></script>
 <script src="/__stage/player.js"></script>
+<script src="/__stage/world.js"></script>
+<script src="/__stage/room.js"></script>
 <script src="/__stage/ad.js"></script>
 </body>
 </html>

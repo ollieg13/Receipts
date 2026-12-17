@@ -18,7 +18,7 @@ Nothing here has been built or run yet, because Xcode wasn't installed when this
 
 ## Part 2: Run it in the Simulator
 ```bash
-cd /Users/johgull/code/receipts
+cd receipts   # the folder this repository is in
 npx cap sync ios
 npx cap open ios
 ```

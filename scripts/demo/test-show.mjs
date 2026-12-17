@@ -2,37 +2,46 @@
 // npm run test:demo-show: every test of the stage show, on a port set of its own, so it never touches a running demo.
 //
 //   tests/demo-intake.test.mjs   the photo upload page (no emulators)
+//   tests/demo-room.test.mjs     the interactive ad's room (room.mjs): what counts, points, ranks, who comes last, receipts, on
+//                                the film's real questions (pure logic, no ports)
 //   tests/demo-stage.test.mjs    the stage server (its state: the lobby's audience link, the live event feed, fresh, Play, the
 //                                player's report; the QR code, the live photo, the player/fx files, the reset route), run.mjs's
-//                                options and helpers, photos.py --slots / --list (no emulators)
-//   tests/demo-phone.test.mjs    run.mjs's phone gateway: your own phone (presenter) and the audience's (who gets in, what each
-//                                may do, what it rewrites; no emulators)
+//                                options and helpers, the Monday clock on every day of the week, photos.py --slots / --list
+//                                (no emulators); the room's routes, the wall, the film's big stills
+//   tests/demo-phone.test.mjs    run.mjs's phone gateway: your own phone (presenter) and the audience's (who gets in, the family
+//                                name it deals, what each may do, what it rewrites; following the film and playing in the room;
+//                                the clip that keeps a screen on; no emulators)
 //   tests/demo-fx.test.mjs       the stage's lobby and show effects (stage-fx.js/.css, the lobby and keys in stage.html):
 //                                offline, boots bare, subtitles keep every word, the live feed's new-events rule (no ports)
 //   tests/demo-bridge.test.mjs   the self-playing show: demo-bridge.js's commands, window.Stage, stage-player.js (the script,
 //                                reset/fresh, stuck/resume, pause, Play from the terminal) and autoplay.mjs, in a headless
 //                                Chrome of its own with lab phones (no emulators; ports 30100-30199, picked by the set)
-//   tests/demo.test.mjs          the five-weeks-later beats on the real page script, rules enforced
-//   tests/demo-live.test.mjs     the live family bot answering the presenter (and Day 1), and the events it reports
+//   tests/demo.test.mjs          the five-weeks-later beats on the real page script, rules enforced: on the Monday clock, and now
+//   tests/demo-live.test.mjs     the live family bot answering the presenter (and Day 1), on the film's times, and the events it
+//                                reports
 //   tests/demo-day1.test.mjs     Day 1: sign-up, party, invite, Mom joins, prepareDay1 / day1Status, start.html
-//   tests/demo-reset.test.mjs    npm run demo:reset: the reseed is exact, the bot re-arms and never doubles anything, Day 1 again
-//   tests/demo-full.test.mjs     only with --full (about 3 min more): the real run.mjs --ports <k> --rehearse, the whole show
-//                                played against it, run.mjs --reset, the show again, then SIGTERM (after the others: it needs
-//                                the set's ports for its own emulators)
+//   tests/demo-reset.test.mjs    npm run demo:reset: the reseed is exact, the bot re-arms and never doubles anything, Day 1 again;
+//                                the real run.mjs --reset puts the app's clock back to its Monday 09:30
+//   tests/demo-full.test.mjs     only with --full (about 3 min more): the real run.mjs --ports <k>, the whole show
+//                                played against it, simulated phones in the room (sim-room.mjs; needs a Wi-Fi address),
+//                                run.mjs --reset, the show again, then SIGTERM (after the others: it needs the set's ports
+//                                for its own emulators)
 //
-// The last three run inside `firebase emulators:exec --only auth,firestore` started with a generated firebase.json for
-// the port set (scripts/demo/ports.mjs emulatorConfig), from demo/.logs/set-<k>/ so the emulator logs land there.
+// show, live, day1 and reset run inside `firebase emulators:exec --only auth,firestore` started with the same firebase.json and
+// rules npm run demo writes (run.mjs writeEmulatorConfig), from demo/.logs/set-<k>/ so the emulator logs land there.
 // Port set: DEMO_PORT_SET, default 8 (never 0: those tests wipe the emulators, and set 0 is the real demo's).
-//   options: --only intake,stage,phone,fx,bridge,show,live,day1,reset   run some of them;  --full  also tests/demo-full.test.mjs
+//   options: --only intake,room,stage,phone,fx,bridge,show,live,day1,reset   run some of them;  --full  also tests/demo-full.test.mjs
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROOT, portSet, portSetIndex, setPaths, emulatorConfig } from "./ports.mjs";
+import { ROOT, portSet, portSetIndex, setPaths } from "./ports.mjs";
+import { writeEmulatorConfig } from "./run.mjs";
 
 const TESTS = {
   intake: { file: "tests/demo-intake.test.mjs", emulators: false },
+  room: { file: "tests/demo-room.test.mjs", emulators: false },
   stage: { file: "tests/demo-stage.test.mjs", emulators: false },
   phone: { file: "tests/demo-phone.test.mjs", emulators: false },
   fx: { file: "tests/demo-fx.test.mjs", emulators: false },
@@ -81,7 +90,7 @@ async function main(argv) {
     else if (argv[i].startsWith("--only=")) only = argv[i].slice(7).split(",").map((s) => s.trim()).filter(Boolean);
     else if (argv[i] === "--inner") innerMode = true;
     else if (argv[i] === "--full") only = [...only.filter((n) => n !== "full"), "full"];
-    else if (argv[i] === "-h" || argv[i] === "--help") { console.log("node scripts/demo/test-show.mjs [--only intake,stage,phone,fx,bridge,show,live,day1,reset,full] [--full]   (DEMO_PORT_SET, default 8)"); return 0; }
+    else if (argv[i] === "-h" || argv[i] === "--help") { console.log("node scripts/demo/test-show.mjs [--only intake,room,stage,phone,fx,bridge,show,live,day1,reset,full] [--full]   (DEMO_PORT_SET, default 8)"); return 0; }
     else { console.error(`Unknown option ${argv[i]}`); return 2; }
   }
   const bad = only.filter((n) => !TESTS[n]);
@@ -105,9 +114,7 @@ async function main(argv) {
     codes.push([n, await run(process.execPath, [path.join(ROOT, TESTS[n].file)], { cwd: ROOT, env })]);
   }
   if (emu.length) {
-    const logs = setPaths(k).logs, cfg = path.join(logs, "firebase.test.json");
-    mkdirSync(logs, { recursive: true });
-    writeFileSync(cfg, JSON.stringify(emulatorConfig(k), null, 2) + "\n");
+    const logs = setPaths(k).logs, cfg = writeEmulatorConfig(k, { monday: true, file: path.join(logs, "firebase.test.json") });
     const cli = path.join(ROOT, "node_modules", "firebase-tools", "lib", "bin", "firebase.js");
     if (!existsSync(cli)) { console.error("firebase-tools isn't in node_modules (npm install)."); return 1; }
     const innerCmd = `${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(ROOT, "scripts", "demo", "test-show.mjs"))} --inner --only ${emu.join(",")}`;

@@ -3,7 +3,7 @@
 //   npm run ftue:report                 last 30 days
 //   npm run ftue:report -- --days 7
 //   npm run ftue:report -- --data /path/to/ftue-data --json
-//   npm run ftue:report -- --catalog    the table of every event (the one in FTUE.md)
+//   npm run ftue:report -- --catalog    the table of every event (the one in docs/FTUE.md)
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -89,7 +89,7 @@ const list = (pairs, n = 8) => pairs.slice(0, n).map(([k, v]) => `${k} ${v}`).jo
 
 export function render(a, days) {
   const L = [`First five minutes · last ${days} days`, "─".repeat(78)];
-  if (!a.installs) { L.push("No events yet. They arrive once the app is built with ftue.url pointing at this server (see FTUE.md)."); return L.join("\n"); }
+  if (!a.installs) { L.push("No events yet. They arrive once the app is built with ftue.url pointing at this server (see docs/FTUE.md)."); return L.join("\n"); }
   L.push(`Devices   ${a.installs} (${a.newcomers} new, ${a.returning} signing back in)`);
   L.push(`Activated ${a.activated} of ${a.newcomers} new made a post (${pct(a.activated, a.newcomers)})${a.activated ? `, typically after ${secs(a.secondsToFirstPost)} on screen` : ""}${a.demoOnly ? ` · ${a.demoOnly} more posted only in a demo team` : ""}`);
   for (const f of a.funnels) {

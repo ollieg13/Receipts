@@ -1,5 +1,5 @@
 {
-  "about": "Scene 'Day 1' of the stage show: a brand-new account signs up on stage, starts a party, and invites the family. scripts/demo/day1.mjs prepares it (deletes this account and every party it owns, so the same email can sign up again); scripts/demo/live.mjs makes the family join and Grandma post first. The password is family.json login.password.",
+  "about": "Scene 'Day 1' of the stage show: a brand-new account signs up on stage, starts a party, and invites the family. scripts/demo/day1.mjs prepares it (deletes this account and every party it owns, so the same email can sign up again); scripts/demo/live.mjs makes the family join and Grandma post first. The password is family.json login.password. joiners: ms after the film's \"Everyone's in\" step starts: all of them are in before its giant 13, at 4 s.",
   "account": {
     "email": "ollie@example.com",
     "name": "Ollie",
@@ -25,52 +25,52 @@
   "joiners": [
     {
       "member": "dad",
-      "afterMs": 1500
+      "afterMs": 300
     },
     {
       "member": "grandma",
-      "afterMs": 2600
+      "afterMs": 900
     },
     {
       "member": "mollie",
-      "afterMs": 3500
+      "afterMs": 1350
     },
     {
       "member": "tracy",
-      "afterMs": 4300
+      "afterMs": 1650
     },
     {
       "member": "joe",
-      "afterMs": 5000
+      "afterMs": 1950
     },
     {
       "member": "matthew",
-      "afterMs": 5800
+      "afterMs": 2200
     },
     {
       "member": "keilah",
-      "afterMs": 6400
+      "afterMs": 2450
     },
     {
       "member": "nick",
-      "afterMs": 7100
+      "afterMs": 2700
     },
     {
       "member": "maddy",
-      "afterMs": 7700
+      "afterMs": 2950
     },
     {
       "member": "zach",
-      "afterMs": 8400
+      "afterMs": 3150
     },
     {
       "member": "olivia",
-      "afterMs": 9000
+      "afterMs": 3350
     }
   ],
   "firstPost": {
     "member": "grandma",
-    "afterMs": 12000,
+    "afterMs": 5200,
     "taskMatch": [
       "walk",
       "steps",
@@ -78,7 +78,7 @@
       "run",
       "workout"
     ],
-    "caption": "First one in! Morning walk 🌤️",
+    "caption": "Morning walk",
     "shot": "S02"
   },
   "freshPath": "/__start?fresh=1",

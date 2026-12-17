@@ -1,7 +1,7 @@
 // The stage show's plumbing, without emulators: scripts/demo/stage.mjs (stageConfig and the stage server's routes, the
 // reset generation; the lobby's audience link and QR code, the live event feed, fresh, Play and the player's report, the
-// live photo, the player/fx files, POST /__stage/reset), the helpers of scripts/demo/run.mjs (parseArgs and its flags, the port sets, the build post-processing,
-// the phone servers and their TCP pass-through, the rehearsal clock, the sign-in helper's data) and the contract of
+// live photo, the player/fx files, POST /__stage/reset; the interactive ad's room, the photo wall), the helpers of scripts/demo/run.mjs (parseArgs and its flags, the port sets, the build post-processing,
+// the phone servers and their TCP pass-through, the Monday clock on any day of the year, the sign-in helper's data) and the contract of
 // scripts/demo/photos.py --slots / --list (what the photo upload page and the shooting list read).
 //
 //   DEMO_PORT_SET=8 node tests/demo-stage.test.mjs      (npm run test:demo-show runs it on set 8)
@@ -15,7 +15,7 @@ import vm from "node:vm";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, statSync, symlinkSync } from "node:fs";
 import { ROOT, portSet, portSetIndex, setPaths, emulatorConfig } from "../scripts/demo/ports.mjs";
-import { stageConfig, createStageServer, resolvePort, invitePath, freshSupported, STAGE_FILES, BRIDGE_SOURCE, createEventFeed, normalizeEvent, playerReport, keepReport, EVENT_KINDS, localHostName, STAGE_PAGE_VERSION } from "../scripts/demo/stage.mjs";
+import { AV_COLORS, stageConfig, createStageServer, resolvePort, invitePath, freshSupported, STAGE_FILES, BRIDGE_SOURCE, createEventFeed, normalizeEvent, playerReport, keepReport, EVENT_KINDS, localHostName, STAGE_PAGE_VERSION, createPhotoBook, WALL_LEFT_OUT } from "../scripts/demo/stage.mjs";
 
 const K = process.env.DEMO_PORT_SET ? portSetIndex() : 8;
 if (K === 0) { console.error("tests/demo-stage.test.mjs binds the stage's ports, so it never runs on port set 0 (the real demo). Use DEMO_PORT_SET=1..9."); process.exit(1); }
@@ -448,6 +448,11 @@ await check("localHostName: 127.0.0.1, localhost and [::1] on any port; nothing 
       eq([q.status, q.headers["content-type"], q.headers["cache-control"]], [200, "image/svg+xml; charset=utf-8", "no-store"]);
       const { qrSvg } = await import("../scripts/demo/intake.mjs");
       eq(q.text, qrSvg(url), "the QR code of exactly that link");
+      // for the film's 800 px: the same modules, each a whole number of pixels, at a whole pixel
+      const big = (await request(P.stage, "GET", "/__stage/qr.svg?px=800")).text, m = /viewBox="0 0 800 800".*<rect width="800" height="800" fill="#fff"\/>.*<path transform="translate\((\d+) \1\) scale\((\d+)\)"/s.exec(big), n = Number(/viewBox="0 0 (\d+)/.exec(q.text)[1]);
+      assert(m, big.slice(0, 300)); eq([Number(m[2]), Number(m[1])], [Math.floor(800 / n), Math.floor((800 - n * Math.floor(800 / n)) / 2)]);
+      eq(/ d="([^"]+)"/.exec(big)[1], / d="([^"]+)"/.exec(q.text)[1], "the same code");
+      for (const px of ["20", "99999", "x", ""]) eq((await request(P.stage, "GET", "/__stage/qr.svg?px=" + px)).text, q.text, "px=" + px + ": as it is");
       hooks.phone = { audienceUrl: url.replace("abcdef", "ghijkl") };
       assert((await request(P.stage, "GET", "/__stage/qr.svg")).text !== q.text, "a new link, a new code");
       hooks.phone = { audienceUrl: "javascript:alert(1)", audience: -2 };
@@ -536,6 +541,117 @@ await check("localHostName: 127.0.0.1, localhost and [::1] on any port; nothing 
     });
   } finally { await close(s); }
 }
+{
+  const F = path.join(TMP, "room"); mkdirSync(path.join(F, "ad"), { recursive: true });
+  const JPG = (n) => { const b = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, n, 0, n + 1, 1, 1, 0x11, 0, 0xff, 0xd9]); return "data:image/jpeg;base64," + b.toString("base64"); };
+  const fakeShot = family.thisWeek.posts.find((p) => p.fake).shot;
+  const copyFile = path.join(F, "ad-copy.json"), copy = readJson(STAGE_FILES.adCopy);
+  writeFileSync(copyFile, JSON.stringify(copy)); writeFileSync(path.join(F, "ad", "ad.json"), '{"rendered":true}');
+  const shots = { [fakeShot]: { photo: JPG(40), source: "photo" }, S06: { photo: JPG(50), source: "photo" }, S05: { photo: JPG(60), source: "art" } };
+  for (const id of WALL_LEFT_OUT) shots[id] = { photo: JPG(70), source: "photo" };
+  writeFileSync(path.join(F, "photos.json"), JSON.stringify({ version: 1, shots }));
+  const s = await listen(createStageServer({ ports: P, files: { adCopy: copyFile, adDir: path.join(F, "ad"), cardsDir: path.join(F, "cards"), photos: path.join(F, "photos.json") } }), P.stage);
+  const page = { Origin: `http://127.0.0.1:${P.stage}`, "Sec-Fetch-Site": "same-origin" };
+  const doIt = (b, headers = page) => request(P.stage, "POST", "/__stage/room", { headers, body: typeof b === "string" ? b : JSON.stringify(b) });
+  const view = async () => (await request(P.stage, "GET", "/__stage/room")).json;
+  try {
+    await check("GET /__stage/ad/copy.json: the film's script as it is on disk now (an edit shows on the next request); ad.json still from demo/.ad", async () => {
+      const a = await request(P.stage, "GET", "/__stage/ad/copy.json");
+      eq([a.status, a.headers["content-type"], a.headers["cache-control"]], [200, "application/json; charset=utf-8", "no-store"]);
+      eq(a.json, copy, "ad-copy.json");
+      writeFileSync(copyFile, JSON.stringify({ ...copy, edited: 1 }));
+      eq((await request(P.stage, "GET", "/__stage/ad/copy.json")).json.edited, 1, "read on every request");
+      eq((await request(P.stage, "GET", "/__stage/ad/ad.json")).json, { rendered: true });
+      rmSync(copyFile); eq((await request(P.stage, "GET", "/__stage/ad/copy.json")).status, 404, "no script");
+      writeFileSync(copyFile, JSON.stringify(copy));
+      for (const p of ["/__stage/ad/../ad-copy.json", "/__stage/ad/ad-copy.json", "/__stage/ad/%2e%2e%2fphotos.json"]) eq((await request(P.stage, "GET", p)).status, 404, p);
+    });
+    await check("GET /__stage/cards/<file>: the film's captured cards, plain file names in their own folder only; 404 until there are some", async () => {
+      eq((await request(P.stage, "GET", "/__stage/cards/cards.json")).status, 404, "none captured yet");
+      mkdirSync(path.join(F, "cards")); writeFileSync(path.join(F, "cards", "cards.json"), '{"rank-card":{"w":358}}'); writeFileSync(path.join(F, "cards", "rank-card.png"), "png"); writeFileSync(path.join(F, "cards", "notes.txt"), "x");
+      eq((await request(P.stage, "GET", "/__stage/cards/cards.json")).json, { "rank-card": { w: 358 } });
+      const png = await request(P.stage, "GET", "/__stage/cards/rank-card.png");
+      eq([png.status, png.headers["content-type"], png.headers["cache-control"]], [200, "image/png", "no-store"]);
+      for (const p of ["/__stage/cards/", "/__stage/cards/notes.txt", "/__stage/cards/../photos.json", "/__stage/cards/%2e%2e%2fphotos.json", "/__stage/cards/Rank-Card.png"]) eq((await request(P.stage, "GET", p)).status, 404, p);
+    });
+    await check("the room: GET /__stage/room, the stage's verbs; a whole question on the laptop alone; what isn't a verb is a 400, another page a 403", async () => {
+      eq((await view()).ask && (await view()).ask.id, "promise", "the lobby's question is open from the start");
+      eq((await doIt({ do: "run" })).status, 200);
+      const started = await view();
+      eq([started.phase, started.run, started.ask.id], ["run", 1, "promise"], "the film starts with the promises still coming in (it closes them itself, at 3.2 s)");
+      const open = await doIt({ do: "open", id: "penalty", ms: 9000 });
+      eq([open.status, open.json.ask.id, open.json.ask.options.map((x) => x.text)], [200, "penalty", family.currentVote.options.map((x) => x.text)]);
+      eq((await doIt({ do: "answer", id: "penalty", key: open.json.ask.options[3].key })).status, 200);
+      eq((await doIt({ do: "close", id: "penalty" })).status, 200);
+      const r = (await view()).results.penalty;
+      eq([r.outcome, r.total, r.tied], [open.json.ask.options[3].key, 1, undefined], JSON.stringify(r));
+      eq([(await view()).players, (await view()).top], [0, []], "the laptop's vote decides, and is never ranked");
+      for (const bad of [{ do: "dance" }, { do: "open", id: "nope" }, { do: "last", stage: "soon" }, { do: "last" }, {}, "not json"]) eq((await doIt(bad)).status, 400, JSON.stringify(bad));
+      eq((await doIt({ do: "run" }, { Origin: "http://evil.example" })).status, 403);
+      eq((await doIt({ do: "lobby", fresh: true })).json.ask.id, "promise", "back in the lobby");
+      eq(Object.keys((await view()).results), [], "and a new game");
+    });
+    await check("GET /__stage/room/stream: the room and the laptop's own score at once, then again after every change; another page's gets a 403", async () => {
+      const got = [];
+      const r = http.request({ host: "127.0.0.1", port: P.stage, path: "/__stage/room/stream", agent: false }, (res) => { res.setEncoding("utf8"); res.on("data", (d) => got.push(d)); });
+      r.on("error", () => {}); r.end();
+      const has = async (re, what) => { for (let i = 0; i < 100; i++) { if (re.test(got.join(""))) return; await new Promise((x) => setTimeout(x, 20)); } throw new Error("no " + what + " in: " + got.join("").slice(0, 300)); };
+      await has(/event: room\ndata: \{.*\}\n\nevent: me\ndata: \{/, "first frames");
+      got.length = 0;
+      await doIt({ do: "run" }); await doIt({ do: "open", id: "fake", ms: 5000 });
+      await has(/event: room\ndata: \{.*"id":"fake"/, "the question");
+      // greyed out for 400 ms: the stream says so, and says it again the moment it can be answered
+      got.length = 0;
+      const q = (await doIt({ do: "open", id: "penalty", ms: 5000, lead: 400 })).json.ask, t = Date.now();
+      eq([q.live, q.liveAt - q.openedAt, q.left, q.options.every((o) => o.n === null)], [false, 400, 5000, true]);
+      await has(/"id":"penalty".*"live":true/, "the moment it goes live"); assert(Date.now() - t >= 380, "not before");
+      r.destroy();
+      eq((await request(P.stage, "GET", "/__stage/room/stream", { headers: { "Sec-Fetch-Site": "cross-site" } })).status, 403);
+      await doIt({ do: "lobby", fresh: true });
+    });
+    await check("the family's colours (the chooser, the lights) are the app's", () => {
+      const app = readFileSync(path.join(ROOT, "podium-or-penalty.html"), "utf8");
+      eq(AV_COLORS, JSON.parse(/const AV_COLORS = (\[[^\]]*\])/.exec(app)[1].replace(/'/g, '"')));
+    });
+    await check("the film's verbs: a full meter holds until the stage is ready; last: dark, lit, reset, then null; with nobody in the room there is no last place", async () => {
+      await doIt({ do: "run" }); await doIt({ do: "open", id: "push", ms: 9000 });
+      let v = (await doIt({ do: "tap", n: 15 })).json; await new Promise((r) => setTimeout(r, 1010)); v = (await doIt({ do: "tap", n: 15 })).json; await new Promise((r) => setTimeout(r, 1010)); v = (await doIt({ do: "tap", n: 15 })).json;
+      eq([v.ask.target, v.ask.total, v.ask.full, v.ask.ready], [36, 45, true, false]);
+      eq((await doIt({ do: "ready", id: "push" })).json.ask.ready, true);
+      const r = (await doIt({ do: "close", id: "push" })).json.results.push;
+      eq([r.outcome, r.total, r.seconds >= 2 && r.seconds < 9], ["made", 45, true]);
+      for (const stage of ["dark", "lit", "reset"]) eq((await doIt({ do: "last", stage })).json.moment, { id: "last", stage, on: false });
+      eq((await doIt({ do: "last", stage: null })).json.moment, null);
+      for (let i = 0; i < 6; i++) s.room.seen("phone" + i, { key: "mom", name: "Mom" });
+      await doIt({ do: "run" }); await doIt({ do: "open", id: "cheer", ms: 5000 }); for (let i = 0; i < 6; i++) s.room.answer("phone" + i, "cheer", "fire"); await doIt({ do: "close", id: "cheer" });
+      eq((await view()).crowd, "full"); await doIt({ do: "last", stage: "dark" });
+      const lit = (await doIt({ do: "last", stage: "lit" }));
+      eq([lit.json.moment, [0, 1, 2, 3, 4, 5].map((i) => s.room.me("phone" + i).moment.you)], [{ id: "last", stage: "lit", on: true }, [false, false, false, false, false, true]]);
+      assert(!lit.text.includes("Mom 6") || lit.json.results.cheer.who.some((w) => w.name === "Mom 6"), "the stage isn't told who"); eq(lit.json.top.map((x) => x.name), ["Mom", "Mom 2", "Mom 3", "Mom 4", "Mom 5"]);
+      await doIt({ do: "lobby", fresh: true }); for (let i = 0; i < 6; i++) s.room.gone("phone" + i);
+    });
+    await check("the wall: only the family's own photos, never the ones left out (S28: a book page with racist language); Matthew's fake is there for its question", async () => {
+      const w = (await request(P.stage, "GET", "/__stage/wall.json")).json.photos;
+      eq(w.map((p) => p.id).sort(), [fakeShot, "S06"].sort());
+      const one = w.find((p) => p.id === "S06"), post = [...family.thisWeek.posts, ...family.lastWeekend.posts].find((p) => p.shot === "S06");
+      eq([one.url, one.w, one.h, one.who, one.text], ["/__stage/wall/S06.jpg", 51, 50, family.members.find((m) => m.key === post.member).name, post.caption]);
+      eq((await request(P.stage, "GET", one.url)).headers["content-type"], "image/jpeg");
+      for (const id of [...WALL_LEFT_OUT, "S05", "../photos", "S99"]) eq((await request(P.stage, "GET", `/__stage/wall/${id}.jpg`)).status, 404, id);
+      eq((await request(P.stage, "GET", "/__stage/photo/fake")).headers["content-type"], "image/jpeg");
+      assert(WALL_LEFT_OUT.includes("S28"));
+      // the film's two, as big as they were taken once photos.py has made the stills; never a drawn picture
+      eq((await request(P.stage, "GET", "/__stage/photo/penalty")).status, 404, "no photo of the car here");
+      const proof = family.penaltyHistory[family.penaltyHistory.length - 1].proof.shot, still = (n) => Buffer.from(JPG(n).split(",")[1], "base64"), P2 = path.join(F, "two"); mkdirSync(path.join(P2, "film"), { recursive: true });
+      writeFileSync(path.join(P2, "photos.json"), JSON.stringify({ version: 1, shots: { [fakeShot]: { photo: JPG(40), source: "photo" }, [proof]: { photo: JPG(41), source: "photo" } } }));
+      const two = createPhotoBook({ photosFile: path.join(P2, "photos.json") });
+      assert(two.penalty(true).equals(still(41)) && two.fake(true).equals(still(40)), "without stills: the app's own copies");
+      writeFileSync(path.join(P2, "film", proof + ".jpg"), still(200)); writeFileSync(path.join(P2, "film", fakeShot + ".jpg"), "half writ");
+      assert(two.penalty(true).equals(still(200)) && two.penalty().equals(still(41)) && two.fake(true).equals(still(40)), "the still when there is a whole one; the phones get the small one");
+      const none = createPhotoBook({ photosFile: path.join(F, "nothing.json") });
+      eq([none.wall(), none.photo("S06"), none.fake(), none.penalty(true)], [[], null, null, null]);
+    });
+  } finally { await close(s); }
+}
 await check("POST /__stage/reset without run.mjs's hook: 501 (run npm run demo:reset)", async () => {
   const s = await listen(createStageServer({ ports: P }), P.stage);
   try {
@@ -551,6 +667,12 @@ const soon = new Date(Date.now() + 2 * 3600000).toISOString();
 await check("defaults: stage show, live bot on, Chrome opens, local SDK, this port set (DEMO_PORT_SET) and its app port", () => {
   const o = run.parseArgs([]);
   eq([o.open, o.live, o.classic, o.reset, o.rehearse, o.sdk, o.ports, o.port, o.now, o.also, o.help], [true, true, false, false, false, "local", K, P.app, null, null, false]);
+});
+await check("the Monday clock is the default; --real-clock, --rehearse and --now each turn it off", () => {
+  eq(run.parseArgs([]).monday, true); eq(run.parseArgs(["--classic", "--no-live"]).monday, true);
+  eq([run.parseArgs(["--real-clock"]).monday, run.parseArgs(["--rehearse", soon]).monday, run.parseArgs(["--now", "2026-12-14T09:30"]).monday], [false, false, false]);
+  eq([run.parseArgs(["--real-clock"]).now, run.parseArgs([]).now], [null, null], "the time is picked when it seeds");
+  throws(() => run.parseArgs(["--real-clock", "--rehearse", soon]), /pick one/);
 });
 await check("the phone gateway is on by default with the stage (not fatal without Wi-Fi); --no-phone turns it off; --phone / --phone-ip insist", () => {
   const d = run.parseArgs([]);
@@ -624,6 +746,97 @@ await check("nextMondayMorning: Sunday evening -> tomorrow 09:30; Monday 08:00 -
   eq(run.nextMondayMorning(at(2026, 12, 14, 9, 30)).getTime(), at(2026, 12, 21, 9, 30).getTime());
   eq(run.nextMondayMorning(at(2026, 12, 15, 1, 0)).getTime(), at(2026, 12, 21, 9, 30).getTime());
 });
+await check("mondayMorning: whatever the Mac says, a Monday 09:30: the coming one if it is under 20 h away, else the latest", () => {
+  const at = (y, m, d, h, mi = 0) => new Date(y, m - 1, d, h, mi);
+  const cases = [ // this Mac -> the app
+    ["Monday 09:30 sharp", at(2026, 12, 14, 9, 30), at(2026, 12, 14, 9, 30)],
+    ["Monday 08:00, before class", at(2026, 12, 14, 8), at(2026, 12, 14, 9, 30)],
+    ["Monday 00:05", at(2026, 12, 14, 0, 5), at(2026, 12, 14, 9, 30)],
+    ["Monday 23:59", at(2026, 12, 14, 23, 59), at(2026, 12, 14, 9, 30)],
+    ["Tuesday 00:01", at(2026, 12, 15, 0, 1), at(2026, 12, 14, 9, 30)],
+    ["Tuesday 16:20", at(2026, 12, 15, 16, 20), at(2026, 12, 14, 9, 30)],
+    ["Friday noon", at(2026, 12, 18, 12), at(2026, 12, 14, 9, 30)],
+    ["Saturday 23:30", at(2026, 12, 19, 23, 30), at(2026, 12, 14, 9, 30)],
+    ["Sunday 13:29 (20 h 01 min before)", at(2026, 12, 20, 13, 29), at(2026, 12, 14, 9, 30)],
+    ["Sunday 13:31 (19 h 59 min before)", at(2026, 12, 20, 13, 31), at(2026, 12, 21, 9, 30)],
+    ["Sunday 23:59", at(2026, 12, 20, 23, 59), at(2026, 12, 21, 9, 30)],
+    ["New Year's Day", at(2027, 1, 1, 10), at(2026, 12, 28, 9, 30)],
+    // the US clocks change on Sunday 2026-03-08 (a 23 h day) and 2026-11-01 (a 25 h day)
+    ["Sunday the clocks go forward, 13:00", at(2026, 3, 8, 13), at(2026, 3, 2, 9, 30)],
+    ["Sunday the clocks go forward, 20:00", at(2026, 3, 8, 20), at(2026, 3, 9, 9, 30)],
+    ["the Monday after, 11:00", at(2026, 3, 9, 11), at(2026, 3, 9, 9, 30)],
+    ["the Wednesday after", at(2026, 3, 11, 15), at(2026, 3, 9, 9, 30)],
+    ["Sunday the clocks go back, 00:30", at(2026, 11, 1, 0, 30), at(2026, 10, 26, 9, 30)],
+    ["Sunday the clocks go back, 18:00", at(2026, 11, 1, 18), at(2026, 11, 2, 9, 30)],
+    ["the Friday before", at(2026, 10, 30, 9), at(2026, 10, 26, 9, 30)],
+  ];
+  for (const [what, mac, app] of cases) eq(run.mondayMorning(mac).toString(), app.toString(), what);
+  for (let t = at(2026, 2, 20, 0, 7).getTime(), i = 0; i < 400; i++, t += 17.3 * 3600000) { // every hour of the day, all year, both clock changes
+    const mac = new Date(t), m = run.mondayMorning(mac), ahead = m - mac;
+    eq([m.getDay(), m.getHours(), m.getMinutes()], [1, 9, 30], mac.toString());
+    assert(ahead < 20 * 3600000 && ahead > -6.2 * 86400000, `${mac}: ${(ahead / 3600000).toFixed(1)} h`);
+  }
+});
+await check("the seeded Monday is the same on all of them: Ollie 3rd with 16, 5 behind Matthew's 21 (15 of them the fake's), +15 makes him the only 1st, and after the void he still is", async () => {
+  const { planFamily } = await import("../scripts/demo/seed.mjs");
+  const fake = family.thisWeek.posts.find((p) => p.fake), pts = (id) => family.tasks.find((t) => t.id === id).points;
+  eq([pts(fake.task), pts(family.thisWeek.liveTask)], [15, 15]);
+  for (const mac of [[2026, 2, 9, 11], [2026, 2, 11, 15], [2026, 9, 26, 20], [2026, 10, 1, 18], [2026, 10, 4, 7], [2026, 11, 13, 23], [2026, 11, 15, 1], [2026, 11, 18, 14], [2027, 0, 1, 10], [2027, 5, 19, 12]]) {
+    const real = new Date(...mac), now = run.mondayMorning(real).getTime();
+    const p = planFamily({ family, now, photos: null }), b = p.summary.currentBoard, of = (n) => b.find((r) => r.name === n);
+    eq(p.checks.filter((c) => !c.ok).map((c) => c.name), [], real.toString());
+    eq(b.slice(0, 3).map((r) => [r.name, r.pts]), [["Matthew", 21], ["Grandma", 18], ["Ollie", 16]], real.toString());
+    const others = b.filter((r) => r.name !== "Ollie"), live = of("Ollie").pts + 15;
+    assert(others.every((r) => r.pts < live) && others.every((r) => r.ptsIfFakeVoided < live), "Ollie alone in 1st, before and after the void");
+    eq([of("Matthew").ptsIfFakeVoided, b[b.length - 1].name, b.filter((r) => r.pts === b[b.length - 1].pts).length], [6, "Joe", 1]);
+    eq(Object.values(p.summary.voteState.tally), [6, 6, 6, 6]);
+    assert(p.docs.filter((d) => /\/log\/[^/]+$/.test(d.path)).every((d) => d.data.ts <= now), "nothing after 09:30");
+  }
+});
+await check("sameMonday: a reset keeps the Monday the demo started on, for days; after two weeks it moves to the latest", () => {
+  const mon = new Date(2026, 11, 14, 9, 30), iso = mon.toISOString(), h = (n) => new Date(mon.getTime() + n * 3600000);
+  for (const n of [0.2, 5, 30, 24 * 6, 24 * 7 + 2, 24 * 12]) eq(run.sameMonday(iso, h(n)).getTime(), mon.getTime(), n + " h later");
+  eq(run.sameMonday(iso, h(-15)).getTime(), mon.getTime(), "a demo started on Sunday evening");
+  eq(run.sameMonday(iso, h(24 * 15)).getTime(), new Date(2026, 11, 28, 9, 30).getTime());
+  eq(run.sameMonday("junk", h(5)).getTime(), mon.getTime());
+});
+await check("the demo's copy of the rules: firestore.rules with the one limit changed, 3 days back -> 15; a rules file it doesn't know is refused", () => {
+  const real = readFileSync(path.join(ROOT, "firestore.rules"), "utf8"), demo = run.demoRules();
+  const a = real.split("\n"), b = demo.split("\n").slice(1); // the first line says where it comes from
+  eq(a.length, b.length);
+  const changed = a.map((l, i) => [l, b[i]]).filter(([x, y]) => x !== y);
+  eq(changed.length, 1); assert(/request\.resource\.data\.ts >= request\.time\.toMillis\(\) - 1296000000/.test(changed[0][1]), changed[0][1]);
+  throws(() => run.demoRules(real.replace("259200000", "duration.value(3, 'd')")), /--real-clock/);
+  throws(() => run.demoRules(real + "\n// 259200000"), /2 times/);
+  const f = run.writeEmulatorConfig(K, { monday: true, file: path.join(TMP, "emu", "firebase.json") }), cfg = readJson(f);
+  eq([cfg.emulators.firestore.port, readFileSync(cfg.firestore.rules, "utf8")], [P.firestore, demo]);
+  eq(readJson(run.writeEmulatorConfig(K, { file: path.join(TMP, "emu", "plain.json") })), emulatorConfig(K), "without it: the rules themselves");
+});
+await check("rewindDue: an unplayed demo whose clock is 75 min past goes back to 09:30 by itself; never during a show, after a touch or while someone presents", () => {
+  const MIN = 60000, base = { drift: 80 * MIN, fresh: true, player: "idle", beatAt: 0, now: 1e12 };
+  eq(run.rewindDue(base), true); eq(run.rewindDue({ ...base, player: null }), true, "no stage page yet");
+  for (const [why, x] of Object.entries({ "too early": { drift: 60 * MIN }, "not the Monday clock": { drift: null }, played: { fresh: false }, "no bot to tell": { fresh: null }, playing: { player: "playing" }, paused: { player: "paused" }, "a beat 5 min ago": { beatAt: 1e12 - 5 * MIN }, "phones in the lobby": { following: 2 } }))
+    eq(run.rewindDue({ ...base, ...x }), false, why);
+});
+await check("adSound (READY's line about the ad): never rendered, ready, or how many lines of the script the voice doesn't say yet", () => {
+  const F = path.join(TMP, "sound"); mkdirSync(F, { recursive: true });
+  const copyFile = path.join(F, "copy.json"), adFile = path.join(F, "ad.json"), is = { some: "Tap.", else: "He goes." };
+  const put = (f, o) => writeFileSync(f, JSON.stringify(o));
+  const copy = { steps: { home: { vo: "Five weeks later.", extra: [{ at: 4, vo: "Monday." }], titles: [{ text: "x" }] }, post: { vo: { by: "phones", is }, cue: "Posted." } } };
+  const line = (text) => ({ file: "a.m4a", dur: 1, text });
+  put(copyFile, copy);
+  eq(run.adSound({ copyFile, adFile }), { state: "none", voice: null, changed: 0 });
+  put(adFile, { voice: { name: "Ava" }, steps: { home: { vo: line("Five weeks later."), extra: [{ at: 4, ...line("Monday.") }] }, post: { vo: { by: "phones", is: { some: line("Tap."), else: line("He goes.") } }, cue: line("Posted.") } } });
+  eq(run.adSound({ copyFile, adFile }), { state: "ready", voice: "Ava", changed: 0 });
+  copy.steps.home.titles = []; put(copyFile, copy);
+  eq(run.adSound({ copyFile, adFile }).state, "ready", "a title isn't spoken");
+  is.else = "So he goes."; copy.steps.home.extra.push({ at: 9, vo: "New." }); put(copyFile, copy);
+  eq(run.adSound({ copyFile, adFile }), { state: "old", voice: "Ava", changed: 2 });
+});
+await check("clockText: how far the app's clock is off, in words", () => {
+  const h = 3600000;
+  eq([run.clockText(0), run.clockText(-30.75 * h), run.clockText(1.5 * h), run.clockText(-20 * 60000), run.clockText(-48 * h)], ["this Mac's time", "1 d 6 h behind this Mac", "1 h 30 min ahead of this Mac", "20 min behind this Mac", "2 d behind this Mac"]);
+});
 
 /* ================================================================================================ 5. run.mjs: helpers */
 console.log("\nscripts/demo/run.mjs: port set, build, servers");
@@ -663,7 +876,7 @@ await check("postProcessSite: banner hidden, keys bridge added once, local SDK c
   eq([fb.apiKey, fb.projectId], ["demo-key", "demo-receipts"]);
   throws(() => run.postProcessSite(SITE, { sdk: "local" }), /exactly once/, "a second pass refuses (the CDN address is gone)");
 });
-await check("shiftAppClock (--rehearse): only the app's Date runs ahead; new Date(x) and the rest are untouched", () => {
+await check("shiftAppClock: only the app's Date is shifted, ahead or behind; new Date(x) and the rest are untouched", async () => {
   const ref = path.join(TMP, "clock"); mkdirSync(ref);
   writeFileSync(path.join(ref, "app.js"), `"use strict";\nwindow.__seen = { now: Date.now(), made: new Date().getTime(), fixed: new Date(0).getTime(), parsed: Date.parse("2026-12-14T09:30:00Z"), utc: Date.UTC(2026, 0, 1), inst: new Date() instanceof Date };\n`);
   const OFF = 15 * 3600000;
@@ -674,9 +887,27 @@ await check("shiftAppClock (--rehearse): only the app's Date runs ahead; new Dat
   const s = ctx.window.__seen;
   assert(Math.abs(s.now - (t0 + OFF)) < 2000 && Math.abs(s.made - (t0 + OFF)) < 2000, "now is shifted");
   eq([s.fixed, s.parsed, s.utc, s.inst], [0, Date.parse("2026-12-14T09:30:00Z"), Date.UTC(2026, 0, 1), true]);
+  const now = () => { const c = { Date }; c.window = c; vm.runInNewContext(readFileSync(path.join(ref, "app.js"), "utf8"), c); return c.window.__seen; };
+  const once = readFileSync(path.join(ref, "app.js"), "utf8").length;
+  for (const off of [-6.17 * 86400000, 0, -1234567, OFF]) { // again (a reset of the Monday clock): the number changes, the app isn't wrapped twice
+    run.shiftAppClock(ref, off);
+    assert(Math.abs(now().now - (Date.now() + off)) < 2000, "shifted again by " + off);
+    assert(Math.abs(readFileSync(path.join(ref, "app.js"), "utf8").length - once) < 12, "wrapped once");
+  }
+  eq(now().fixed, 0);
+  // a phone of the audience stays open through a reset: a page on its own asks /__health now and then, a framed one doesn't
+  for (const framed of [false, true]) {
+    const timers = [], c = { Date, document: { hidden: false }, fetch: async (u) => ({ json: async () => ({ asked: u, clockOffset: -5 * 3600000 }) }), setInterval: (fn, ms) => timers.push([fn, ms]) };
+    c.window = c; c.top = framed ? {} : c;
+    writeFileSync(path.join(ref, "app.js"), '"use strict";\nwindow.appNow = () => Date.now();\n'); run.shiftAppClock(ref, OFF);
+    vm.runInNewContext(readFileSync(path.join(ref, "app.js"), "utf8"), c);
+    eq(timers.map(([, ms]) => ms), framed ? [] : [20000]);
+    if (framed) continue;
+    timers[0][0](); await new Promise((r) => setTimeout(r, 20));
+    assert(Math.abs(c.appNow() - (Date.now() - 5 * 3600000)) < 2000, "the open page follows the reset");
+  }
   const bad = path.join(TMP, "clock2"); mkdirSync(bad); writeFileSync(path.join(bad, "app.js"), "var x = 1;\n");
   throws(() => run.shiftAppClock(bad, OFF), /use strict/);
-  writeFileSync(path.join(ref, "app.js"), `"use strict";\n`);
   run.shiftAppClock(ref, 0); // the module remembers the offset for /__health; back to the real clock for the checks below
 });
 await check("the sign-in helper's data: the family, the site's Firebase config, actseenHours 4 (0 on the stage), safe in a <script>", () => {
@@ -914,7 +1145,7 @@ await check("the phone servers answer only this Mac's names (127.0.0.1, localhos
     eq(bad.status, 421); assert(!bad.text.includes("GLKFM"), "nothing of the helper leaked");
     eq((await request(P.app, "GET", "/__health", { headers: { Host: `rebind.example` } })).status, 421);
     eq((await request(P.app, "GET", "/__health", { headers: { Host: `localhost:${P.app}` } })).status, 200);
-    eq((await request(P.app, "GET", "/__health")).json, { app: "receipts-demo", ok: true, clockOffset: 0 }, "no seed/rehearsal fields outside a run");
+    eq((await request(P.app, "GET", "/__health")).json, { app: "receipts-demo", ok: true, clockOffset: 0 }, "no seed, Monday or rehearsal fields outside a run");
   } finally { await close(s); }
 });
 

@@ -6,18 +6,24 @@
 // from them), the new bot writes nothing on its own, then re-arms: every reaction and comment of the second run-through
 // lands exactly once (nothing doubled from the first one), the void and the ballot answer again, Day 1 works again with the
 // same email. Then a reset under a bot that is NOT stopped (npm run demo:live next to the demo): no spurious writes, and it
-// still answers the next post.
+// still answers the next post. Last, the real command (run.mjs --reset, as npm run demo:reset and the stage's Play run it)
+// against this process standing in for a demo whose clock has run on for three hours: back to the same Monday 09:30.
 //
 //   DEMO_PORT_SET=8 firebase emulators:exec --only auth,firestore --config <set 8 config> "node tests/demo-reset.test.mjs"
 //   (npm run test:demo-show does this). It wipes the emulators of its port set, so it never runs on set 0.
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import path from "node:path";
+import vm from "node:vm";
 import { createHash } from "node:crypto";
-import { createClient, until, sleep } from "./harness.mjs";
+import { createClient, until as waitFor, sleep } from "./harness.mjs";
 import { seedFamily, FALLBACK_JPEG } from "../scripts/demo/seed.mjs";
 import { prepareDay1, day1Status, readDay1, readFamily } from "../scripts/demo/day1.mjs";
 import { portSet, portSetIndex } from "../scripts/demo/ports.mjs";
-import { startLiveFamily, stableId, PATHS } from "../scripts/demo/live.mjs";
+import { startLiveFamily, stableId, PATHS, lineFor } from "../scripts/demo/live.mjs";
+import { mondayMorning, demoRules, usePortSet, createDemoServer, controlRoutes, writeControlFile, removeControlFile, startMonday, PATHS as RUN } from "../scripts/demo/run.mjs";
+const until = (fn, what, ms = 8000) => waitFor(fn, what, ms * 3); // the limits are for a hang, not for a busy Mac
 
 const K = portSetIndex();
 if (K === 0) { console.error("tests/demo-reset.test.mjs wipes the emulators, so it never runs on port set 0 (the real demo). Use DEMO_PORT_SET=1..9."); process.exit(1); }
@@ -25,7 +31,7 @@ const P = portSet(K), PROJECT = "demo-receipts";
 const authHost = `127.0.0.1:${P.auth}`, firestoreHost = `127.0.0.1:${P.firestore}`;
 try { await fetch(`http://${authHost}/`, { signal: AbortSignal.timeout(2000) }); }
 catch { console.error(`No Auth emulator at ${authHost}. Run this under: firebase emulators:exec --only auth,firestore (port set ${K}).`); process.exit(1); }
-const env = await initializeTestEnvironment({ projectId: PROJECT, firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8"), host: "127.0.0.1", port: P.firestore } });
+const env = await initializeTestEnvironment({ projectId: PROJECT, firestore: { rules: demoRules(), host: "127.0.0.1", port: P.firestore } });
 
 let passed = 0, failed = 0;
 async function check(name, fn) {
@@ -43,7 +49,6 @@ const KEY = Object.fromEntries(family.members.map((m) => [m.uid, m.key]));
 const NAME = Object.fromEntries(family.members.map((m) => [m.key, m.name]));
 const FAKE = live.fakeVoided.postId;
 const SCALE = 0.25; // the bot's timings run 4x faster here
-const HOUR = 3600000;
 
 const serverDoc = async (p) => { let d; await env.withSecurityRulesDisabled(async (ctx) => { d = await ctx.firestore().doc(p).get(); }); return d.exists ? d.data() : null; };
 const serverDocs = async (p) => { let out; await env.withSecurityRulesDisabled(async (ctx) => { const s = await ctx.firestore().collection(p).get(); out = s.docs.map((d) => ({ id: d.id, ...d.data() })); }); return out; };
@@ -91,16 +96,8 @@ async function wipe(url) { // run.mjs resetMode's wipe(): the emulator's clear e
   return false;
 }
 
-/* the app's clock: Monday 09:30 of the demo week when that is within reach of the rules, else this week's Monday */
-function demoTime() {
-  const ok = (t) => t > Date.now() - 3 * 86400000 + HOUR && t < Date.now() + 86400000 - HOUR;
-  const demo = Date.parse("2026-12-14T09:30:00-08:00");
-  if (ok(demo)) return demo;
-  const d = new Date(); d.setHours(9, 30, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  for (const t of [d.getTime(), d.getTime() + 7 * 86400000]) if (ok(t)) return t;
-  return Date.now();
-}
-const NOW = demoTime(), realStart = Date.now();
+// the clock every demo starts on: a Monday 09:30, up to six days behind this Mac's
+const NOW = mondayMorning().getTime(), realStart = Date.now();
 const clock = () => NOW + (Date.now() - realStart);
 
 /* ---------------- the bot, the phones, the presenter's actions ---------------- */
@@ -150,14 +147,15 @@ async function doVoid(ollie) {
   const items = (await serverDoc(`${PP}/comments/${FAKE}`)).items;
   for (const s of steps.filter((x) => x.on === "fake")) eq(items.filter((i) => i.authorId === UID[s.member] && i.text === s.comment).length, 1, `"${s.comment}" once`);
 }
-async function doBallot(ollie, wk) {
-  await ollie.click("approve-toggle", { period: wk, key: "o0" });
+async function doBallot(ollie, wk, n = 0) {
+  await ollie.click("approve-toggle", { period: wk, key: "o" + n });
   await ollie.click("submit-ballot", { period: wk });
   await until(() => ollie.S.punishments[wk] && ollie.S.punishments[wk].phase === "final", "the result", 10000);
   const step = live.voteDecided.steps.find((s) => s.appeal);
   await until(async () => { const v = await serverDoc(`${PP}/punishments/${wk}`); return v.appeal && v.appeal.text; }, "Joe's comment on the result", step.afterMs * SCALE + 10000);
   const v = await serverDoc(`${PP}/punishments/${wk}`);
-  eq([v.winner.text, v.appeal.by], ["Rake the leaves at Grandma's", NAME.joe]);
+  const verdict = family.currentVote.options[n].text;
+  eq([v.winner.text, v.appeal.by, v.appeal.text], [verdict, NAME.joe, lineFor(step.appeal, verdict)]);
   return v;
 }
 async function day1Account() {
@@ -286,17 +284,10 @@ await check("re-armed: Ollie's second post gets every reaction and comment exact
   await expectFamilyOn(post2, "the second post");
   await until(() => mom2.S.log.some((e) => e.id === post2) && grandma2.S.log.some((e) => e.id === post2), "Mom's and Grandma's new phones", 8000);
 });
-await check("re-armed: void -> the protests come again, once; the ballot decides again, Joe comments once", async () => {
+await check("re-armed: void -> Matthew and Nick comment again, once; another verdict this time, and Joe answers that one", async () => {
   await doVoid(ollie);
-  const v = await doBallot(ollie, W);
-  const items = (await serverDoc(`${PP}/comments/${post2}`)).items;
-  for (const s of [...live.fakeVoided.steps, ...live.voteDecided.steps].filter((x) => x.on === "ollieLatest" && x.comment)) {
-    await until(async () => (await serverDoc(`${PP}/comments/${post2}`)).items.some((i) => i.authorId === UID[s.member] && i.text === s.comment), `"${s.comment}" on Ollie's post`, Math.max(s.afterMs) * SCALE + 8000);
-  }
-  const all = (await serverDoc(`${PP}/comments/${post2}`)).items;
-  for (const s of [...live.fakeVoided.steps, ...live.voteDecided.steps].filter((x) => x.on === "ollieLatest" && x.comment)) eq(all.filter((i) => i.text === s.comment).length, 1, `"${s.comment}" once`);
-  assert(items.length <= all.length);
-  assert(v.appeal.text, "Joe's comment");
+  const v = await doBallot(ollie, W, 2);
+  eq(v.winner.text, family.currentVote.options[2].text); assert(v.appeal.text, "Joe's comment");
 });
 let d1b = null;
 await check("Day 1 again with the same email: a new party, Mom joins, the family follows once, Grandma posts once", async () => {
@@ -337,7 +328,7 @@ await check("the running bot still answers the next post (its listeners came bac
 });
 await check("…and the void and the ballot after that reset", async () => {
   await doVoid(ollie);
-  await doBallot(ollie, W);
+  await doBallot(ollie, W, 3); // the third verdict of the dead heat
 });
 await check("…and the family photo after that reset (not skipped as 'someone already posted')", async () => {
   const last = (await serverDocs(`${PP}/log`)).filter((p) => p.memberId === UID.ollie).sort((a, b) => b.ts - a.ts)[0];
@@ -367,7 +358,57 @@ await check("a second bot next to the first (e.g. npm run demo:live while the de
 });
 
 await bot.stop();
-await closeDevices(devices);
+await closeDevices(devices.splice(0));
+
+/* ================================================================================================ run.mjs --reset and the clock */
+console.log("\nthe real run.mjs --reset, three hours into the Monday clock");
+{
+  usePortSet(K);
+  mkdirSync(RUN.logs, { recursive: true });
+  const tmp = mkdtempSync(path.join(RUN.logs, "clock-test-")), site0 = RUN.site, HOURS3 = 3 * 3600000;
+  RUN.site = tmp;
+  writeFileSync(path.join(tmp, "app.js"), '"use strict";\nwindow.seen = Date.now();\n');
+  const o = { port: P.app, ports: K, monday: true, now: new Date(NOW).toISOString() };
+  const appNow = () => { const w = { Date }; w.window = w; vm.runInNewContext(readFileSync(path.join(tmp, "app.js"), "utf8"), w); return w.seen; };
+  const health = async () => (await fetch(`http://127.0.0.1:${P.app}/__health`)).json();
+  const MIN = 60000, late = (t) => t - NOW;
+  startMonday(o, Date.now() - HOURS3);
+  writeControlFile(o);
+  const server = createDemoServer({ siteDir: tmp, control: controlRoutes(o) });
+  await new Promise((r, j) => { server.once("error", j); server.listen(P.app, "127.0.0.1", r); });
+  let out = "";
+  try {
+    await check("before: the phones say half past twelve on the show's Monday, and /__health says which Monday that is", async () => {
+      const h = await health();
+      eq(h.mondayFor, o.now); eq(h.seededFor, o.now);
+      assert(Math.abs(late(appNow()) - HOURS3) < MIN, "the app's clock: " + new Date(appNow()));
+      assert(Math.abs(late(Date.now() + h.clockOffset) - HOURS3) < MIN, "clockOffset");
+    });
+    await check("run.mjs --reset: the same Monday at 09:30 again, in the data, in the app's clock and on its READY screen; no talk of a rehearsal", async () => {
+      const code = await new Promise((resolve) => {
+        const c = spawn(process.execPath, [path.join(RUN.seed, "..", "run.mjs"), "--reset", "--no-open", "--ports", String(K)], { env: { ...process.env, DEMO_DESKTOP: tmp, NO_UPDATE_NOTIFIER: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+        c.stdout.on("data", (d) => { out += d; }); c.stderr.on("data", (d) => { out += d; });
+        c.on("error", () => resolve(-1)); c.on("close", resolve);
+      });
+      eq(code, 0, "exit; " + out.slice(-600));
+      const h = await health();
+      assert(late(appNow()) >= 0 && late(appNow()) < 2 * MIN, "the app's clock after it: " + new Date(appNow()));
+      assert(late(Date.now() + h.clockOffset) >= 0 && late(Date.now() + h.clockOffset) < 2 * MIN, "clockOffset: the stage, the bot and the sign-in page use this one");
+      eq([h.mondayFor, h.seededFor], [o.now, o.now]);
+      assert(/The app's clock goes back to Monday, .*9:30/.test(out) && /Clock +the phones start on Monday, .*9:30/.test(out), "what it says: " + out);
+      assert(!/rehears/i.test(out), "a rehearsal? " + (out.match(/.*rehears.*/i) || [""])[0]);
+    });
+    await check("…and the party is Monday's: this week, nothing after 09:30, the vote 12 of 13", async () => {
+      const posts = await serverDocs(`${PP}/log`);
+      assert(posts.some((p) => p.weekKey === W) && Math.max(...posts.map((p) => p.ts)) <= NOW, "newest post " + new Date(Math.max(...posts.map((p) => p.ts))));
+      eq(await famState(W), { voided: false, phase: "vote", ballots: 12, appeal: false });
+    });
+  } finally {
+    removeControlFile();
+    await new Promise((r) => { server.close(r); server.closeAllConnections(); });
+    RUN.site = site0; rmSync(tmp, { recursive: true, force: true });
+  }
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 await env.cleanup();
 process.exit(failed ? 1 : 0);

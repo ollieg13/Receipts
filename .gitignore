@@ -19,6 +19,7 @@ demo/.site/
 demo/.site-*/
 demo/.logs/
 demo/.ad/
+demo/.ad-src/
 demo/gullick/.build/
 demo/gullick/photos/**/*.[jJ][pP][gG]
 demo/gullick/photos/**/*.[jJ][pP][eE][gG]

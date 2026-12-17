@@ -12,10 +12,12 @@
 // The test wipes the emulators' data of that port set. Never point it at a port set someone is rehearsing on.
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { readFileSync, existsSync } from "node:fs";
-import { createClient, until, sleep } from "./harness.mjs";
+import { createClient, until as waitFor, sleep } from "./harness.mjs";
 import { seedFamily, DEFAULT_FAMILY_PATH, DEFAULT_PHOTOS_PATH, FALLBACK_JPEG } from "../scripts/demo/seed.mjs";
 import { portSet, portSetIndex } from "../scripts/demo/ports.mjs";
-import { startLiveFamily, validateLive, stableId, pickAmbient, weekBoard, isoWeekKey, matchTask, REACTION_EMOJI, PATHS } from "../scripts/demo/live.mjs";
+import { mondayMorning, demoRules } from "../scripts/demo/run.mjs";
+import { startLiveFamily, validateLive, stableId, pickAmbient, weekBoard, isoWeekKey, matchTask, REACTION_EMOJI, PATHS, lineFor } from "../scripts/demo/live.mjs";
+const until = (fn, what, ms = 8000) => waitFor(fn, what, ms * 3); // the limits are for a hang, not for a busy Mac
 // It wipes the emulators: never on port set 0 (the real demo's), unless asked for on purpose (e.g. no demo is running)
 if (portSetIndex() === 0 && process.env.DEMO_TEST_ALLOW_SET0 !== "1") {
   console.error("tests/demo-live.test.mjs wipes the emulators, so it doesn't run on port set 0 (the real demo). Use DEMO_PORT_SET=1..9 (npm run test:demo-show uses 8), or DEMO_TEST_ALLOW_SET0=1 if no demo is running.");
@@ -25,7 +27,7 @@ const PORTS = portSet();
 
 const env = await initializeTestEnvironment({
   projectId: "demo-receipts",
-  firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8"), host: "127.0.0.1", port: PORTS.firestore },
+  firestore: { rules: demoRules(), host: "127.0.0.1", port: PORTS.firestore },
 });
 
 let passed = 0, failed = 0;
@@ -38,7 +40,6 @@ function eq(a, b, msg) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new 
 async function refused(promise) { try { await promise; } catch { return true; } return false; }
 const note = (s) => console.log("       " + s);
 
-const HOUR = 3600000;
 const family = JSON.parse(readFileSync(DEFAULT_FAMILY_PATH, "utf8"));
 const live = JSON.parse(readFileSync(PATHS.live, "utf8"));
 const day1 = JSON.parse(readFileSync(PATHS.day1, "utf8"));
@@ -59,22 +60,30 @@ async function clearAll() {
 }
 const authUp = await fetch(`http://127.0.0.1:${PORTS.auth}/`, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false);
 
-function demoTime() {
-  const ok = (t) => t > Date.now() - 3 * 86400000 + HOUR && t < Date.now() + 86400000 - HOUR;
-  const demo = Date.parse("2026-12-14T09:30:00-08:00");
-  if (ok(demo)) return demo;
-  const d = new Date(); d.setHours(9, 30, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  for (const t of [d.getTime(), d.getTime() + 7 * 86400000]) if (ok(t)) return t;
-  return Date.now();
-}
-
 /* ------------------------------------------------------------------------------------------------ 1. config and pure helpers */
 console.log("\nlive.json and the helpers");
 await check("live.json is valid against family.json and day1.json", () => eq(validateLive(live, family, day1), []));
+await check("the film's times: all 13 are in before its giant 13 (ad-copy.json, \"family\" + 4 s), one by one, Dad and Grandma first", () => {
+  const copy = JSON.parse(readFileSync(new URL("../scripts/demo/ad-copy.json", import.meta.url), "utf8")), big = copy.steps.family.titles.find((x) => x.text === "13").at * 1000;
+  const at = day1.joiners.map((j) => j.afterMs), beat = 400; // the stage's beat, the look at who is in, the write
+  eq([day1.joiners.length + 2, new Set(day1.joiners.map((j) => j.member)).size], [13, 11]);
+  eq(day1.joiners.slice(0, 2).map((j) => j.member), ["dad", "grandma"]);
+  assert(at.every((t, i) => !i || t - at[i - 1] >= 150) && at[at.length - 1] + beat < big, at.join(" "));
+});
 await check("validateLive catches bad emoji, unknown members, long comments and steps without an action", () => {
   const bad = { ollieLivePost: { steps: [{ afterMs: 1, member: "grandma", react: "👍" }, { afterMs: 1, member: "nobody", comment: "hi" }, { afterMs: 1, member: "mom", comment: "x".repeat(241) }, { afterMs: 1, member: "dad" }] } };
   const p = validateLive(bad, family, day1).join("\n");
   for (const want of ["isn't one of the app's reactions", "unknown member", "comment must be", "needs exactly one of"]) assert(p.includes(want), "missing: " + want + "\n" + p);
+});
+await check("the vote is a dead heat: whatever wins, Joe answers; a line per verdict works too (by the option's exact text, \"*\" for any other)", () => {
+  const options = family.currentVote.options.map((o) => o.text), steps = live.voteDecided.steps.filter((s) => s.appeal || s.comment);
+  eq(steps.map((s) => s.member), ["joe"]);
+  for (const o of [...options, "Wash the car"]) assert(lineFor(steps[0].appeal, o), "nothing to say to " + o);
+  eq(lineFor("the same either way", options[0]), "the same either way");
+  eq([lineFor({ [options[1]]: "a", "*": "b" }, options[1]), lineFor({ [options[1]]: "a", "*": "b" }, options[2])], ["a", "b"]);
+  const bad = JSON.parse(JSON.stringify(live));
+  bad.voteDecided.steps.push({ afterMs: 1, member: "grandma", comment: { x: "" } }); bad.fakeVoided.steps[0].comment = { "*": "hi" };
+  eq(validateLive(bad, family, day1).length, 2, "an empty line; a line per verdict where there is no verdict");
 });
 await check("every reaction in live.json is one of the app's five, and the app still offers exactly those", () => {
   const html = readFileSync(new URL("../podium-or-penalty.html", import.meta.url), "utf8");
@@ -103,7 +112,11 @@ await check("the ambient chooser refuses a post that would change the top three 
 });
 
 /* ------------------------------------------------------------------------------------------------ 2. the Gullick Family, live */
-const NOW = demoTime();
+// the clock every demo starts on, a week on: 7 to 14 days behind this Mac, so every post of the bot and of Ollie needs the
+// demo's own rules (run.mjs demoRules)
+const monday = mondayMorning();
+monday.setDate(monday.getDate() - 7);
+const NOW = monday.getTime();
 console.log(`\nthe family party, as of ${new Date(NOW).toString()}`);
 const realStart = Date.now();
 const clock = () => NOW + (Date.now() - realStart);
@@ -206,16 +219,15 @@ await check("the bot's writes are real: the rules refuse Grandma writing Mom's r
   await g.terminate();
 });
 
-await check("Ollie voids Matthew's fake run: Matthew protests, Nick says 'Busted.', Matthew complains on Ollie's post", async () => {
+await check("Ollie voids Matthew's fake run: Matthew and Nick comment under it, in this order, and Ollie's phone shows it", async () => {
+  const before = ((await serverDoc(`${PP}/comments/${live.fakeVoided.postId}`)) || { items: [] }).items.length, steps = live.fakeVoided.steps, said = steps.map((s) => [s.member, s.comment]);
+  eq(steps.map((s) => [s.member, s.on]), [["matthew", "fake"], ["nick", "fake"]]);
   await ollie.click("toggle-void", { id: live.fakeVoided.postId });
-  const steps = live.fakeVoided.steps;
-  await until(async () => { const c = await serverDoc(`${PP}/comments/${liveId}`); return c && c.items.some((i) => i.authorId === UID.matthew && i.text === steps[2].comment); }, "Matthew on Ollie's post", Math.max(...steps.map((s) => s.afterMs)) * SCALE + 8000);
-  const fake = (await serverDoc(`${PP}/comments/${live.fakeVoided.postId}`)).items;
-  const tail = fake.slice(-2).map((i) => [KEY[i.authorId], i.text]);
-  eq(tail, steps.filter((s) => s.on === "fake").map((s) => [s.member, s.comment]));
-  await until(() => commentsOn(ollie, live.fakeVoided.postId).some((x) => x.text === "Busted."), "Ollie's phone to show 'Busted.'", 8000);
+  await until(async () => (await serverDoc(`${PP}/comments/${live.fakeVoided.postId}`)).items.length >= before + steps.length, "their comments", Math.max(...steps.map((s) => s.afterMs)) * SCALE + 8000);
+  eq((await serverDoc(`${PP}/comments/${live.fakeVoided.postId}`)).items.slice(before).map((i) => [KEY[i.authorId], i.text]), said);
+  await until(() => commentsOn(ollie, live.fakeVoided.postId).some((x) => x.text === steps[1].comment), "Ollie's phone to show Nick's", 8000);
 });
-await check("event: the void ({kind: void, member: ollie, target: the fake}) and Matthew's protest after it; touched: void", () => {
+await check("event: the void ({kind: void, member: ollie, target: the fake}) and the comments after it; touched: void", () => {
   const v = evs((e) => e.kind === "void");
   eq(v.length, 1);
   eq([v[0].member, v[0].target, v[0].text, v[0].scene], ["ollie", live.fakeVoided.postId, "Ollie voided Matthew's fake post", "later"]);
@@ -223,18 +235,18 @@ await check("event: the void ({kind: void, member: ollie, target: the fake}) and
   eq(after.map((e) => e.member), live.fakeVoided.steps.filter((s) => s.comment).map((s) => s.member));
   assert(bot.status().touched.includes("void"), "touched");
 });
-await check("Ollie's ballot decides the vote: Joe comments on the result (Penalty tab), Grandma comments on Ollie's post", async () => {
+await check("Ollie's ballot decides the vote: Joe comments on the result (Penalty tab)", async () => {
   await ollie.click("approve-toggle", { period: WK, key: "o0" });
   await ollie.click("submit-ballot", { period: WK });
   await until(() => ollie.S.punishments[WK] && ollie.S.punishments[WK].phase === "final", "the result", 10000);
   const winner = ollie.S.punishments[WK].winner.text;
   const step = live.voteDecided.steps.find((s) => s.appeal);
-  const text = step.appeal[winner] || step.appeal["*"];
+  const text = lineFor(step.appeal, winner);
   await until(() => ollie.S.punishments[WK].appeal && ollie.S.punishments[WK].appeal.text, "Joe's comment on Ollie's phone", step.afterMs * SCALE + 8000);
   eq(ollie.S.punishments[WK].appeal.text, text); eq(ollie.S.punishments[WK].appeal.by, NAME.joe);
   ollie.ev("S.modal = null; S.lightbox = null; S.profileId = null; S.tab = 'vote'; render();");
   assert(ollie.html.includes(text.replace(/'/g, "&#39;")) || ollie.html.includes(text), "the Penalty tab shows Joe's comment");
-  await until(async () => (await serverDoc(`${PP}/comments/${liveId}`)).items.some((i) => i.authorId === UID.grandma && /rakes/.test(i.text)), "Grandma's comment", 9000);
+  eq(winner, family.currentVote.options[0].text);
   note(`result: ${winner}; Joe: "${text}"`);
 });
 await check("event: the vote ({kind: vote, member: ollie (his ballot decided it), text 'Joe: <result>'}); Joe's comment on it; touched: ballot", () => {
@@ -306,6 +318,17 @@ await check("the bot never fights the presenter: a deleted post gets no reaction
   await ollie.click("toggle-void", { id: live.fakeVoided.postId }); // leave it voided, as in the demo
 });
 await bot.stop(); bot = await startBot(); // fast timings again for Day 1
+await check("a member who has reacted already, with any emoji (a phone in the audience plays them), gets no second reaction from the bot; the others still react", async () => {
+  const id = "zz" + stableId("zach-was-first").slice(2), db = ollie.fs, first = want.find((s) => s.react), own = REACTION_EMOJI.find((e) => e !== first.react);
+  await env.authenticatedContext(UID[first.member]).firestore().doc(`${PP}/reactions/${id}`).set({ [UID[first.member]]: { [own]: clock() } });
+  const b = db.batch();
+  b.set(db.doc(`${PP}/log/${id}`), { memberId: UID.ollie, memberName: "Ollie", avatarSeed: null, avatarColor: null, taskId: "t_read", taskName: "Read 30 minutes", points: 10, category: "Mind", note: "", weekKey: WK, ts: clock(), thumb: FALLBACK_JPEG });
+  b.set(db.doc(`${PP}/media/${id}`), { photo: FALLBACK_JPEG });
+  await b.commit();
+  await until(async () => { const r = (await serverDoc(`${PP}/reactions/${id}`)) || {}; return want.filter((s) => s.react).every((s) => r[UID[s.member]]); }, "the others", lastStep * SCALE + 10000);
+  eq(Object.keys((await serverDoc(`${PP}/reactions/${id}`))[UID[first.member]]), [own]);
+  assert(bot.status().fired.some((f) => f.skipped === "already reacted"));
+});
 
 /* ------------------------------------------------------------------------------------------------ 3. Day 1 */
 console.log(`\nDay 1 (auth emulator ${authUp ? "up: the party is found by its owner's email" : "not running: the party is found by its name and its creator's name"})`);

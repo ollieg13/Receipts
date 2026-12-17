@@ -1,8 +1,8 @@
-// The whole demo, for real, on a port set of its own: starts `node scripts/demo/run.mjs --ports <k> --no-open --rehearse`
-// (emulators, seed, phones, stage, photo page, family bot), checks the READY block and every server, then plays the show
+// The whole demo, for real, on a port set of its own: starts `node scripts/demo/run.mjs --ports <k> --no-open`, on the
+// Monday clock like every demo (emulators, seed, phones, stage, photo page, family bot), checks the READY block and every server, then plays the show
 // with the real page script against that running demo (Ollie's phone through the harness, as the presenter would tap it):
 //   Ollie posts -> the family bot's reactions and comments land within 20 s; void -> Matthew protests; the last ballot ->
-//   "Rake the leaves at Grandma's", Joe answers; Day 1: a fresh ollie@example.com account makes the party, the stage learns its
+//   "Rake the leaves", Joe answers; Day 1: a fresh ollie@example.com account makes the party, the stage learns its
 //   code, Mom joins, the family follows, Grandma posts first.
 // Then `run.mjs --reset --ports <k>` (npm run demo:reset) and the same show again, then SIGTERM: everything stops.
 //
@@ -20,7 +20,8 @@ import { FALLBACK_JPEG } from "../scripts/demo/seed.mjs";
 import { ROOT, portSet, portSetIndex, setPaths } from "../scripts/demo/ports.mjs";
 import { day1Status, readDay1, readFamily } from "../scripts/demo/day1.mjs";
 import { stableId, PATHS as LIVE_PATHS } from "../scripts/demo/live.mjs";
-import { nextMondayMorning } from "../scripts/demo/run.mjs";
+import { mondayMorning } from "../scripts/demo/run.mjs";
+import { simRoom } from "../scripts/demo/sim-room.mjs";
 
 const K = process.env.DEMO_PORT_SET ? portSetIndex() : 8;
 if (K === 0) { console.error("tests/demo-full.test.mjs starts and resets a whole demo, so it never runs on port set 0 (the real demo). Use DEMO_PORT_SET=1..9."); process.exit(1); }
@@ -43,6 +44,7 @@ function eq(a, b, msg) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new 
 const note = (s) => console.log("       " + s);
 
 const family = readFamily(), day1 = readDay1(), live = JSON.parse(readFileSync(LIVE_PATHS.live, "utf8"));
+const voidSays = (who) => live.fakeVoided.steps.find((x) => x.member === who).comment; // what the bot writes under the voided post
 const CODE = family.party.code, PP = "parties/" + CODE, FAKE = live.fakeVoided.postId;
 const UID = Object.fromEntries(family.members.map((m) => [m.key, m.uid]));
 const KEY = Object.fromEntries(family.members.map((m) => [m.uid, m.key]));
@@ -67,10 +69,8 @@ for (const p of ALL_PORTS) if (!(await canBind(p))) busy.push(p);
 if (busy.length) { console.error(`Port set ${K} is busy (${busy.join(", ")}): a demo or test is running on it. Stop it, or use another set (DEMO_PORT_SET=9).`); process.exit(1); }
 
 /* ---------------- 1. start the demo */
-const ahead = nextMondayMorning().getTime() - Date.now();
-const rehearse = ahead > 0 && ahead < 20 * 3600000; // Monday morning's screens (the numbers below) need the rehearsal clock
-const args = ["scripts/demo/run.mjs", "--ports", String(K), "--no-open", ...(rehearse ? ["--rehearse"] : [])];
-console.log(`\nthe demo on port set ${K}: node ${args.join(" ")}${rehearse ? "" : "  (next Monday 09:30 is more than 20 h away: real clock, numbers not checked)"}`);
+const args = ["scripts/demo/run.mjs", "--ports", String(K), "--no-open"];
+console.log(`\nthe demo on port set ${K}: node ${args.join(" ")}`);
 let out = "", exited = null;
 const t0 = Date.now();
 const demo = spawn(process.execPath, args, { cwd: ROOT, env: { ...process.env, DEMO_PORT_SET: String(K), NO_UPDATE_NOTIFIER: "1", DEMO_DESKTOP: DESKTOP }, stdio: ["ignore", "pipe", "pipe"] });
@@ -94,17 +94,18 @@ if (ready !== true) {
 }
 const block = out.slice(out.lastIndexOf("READY"));
 const health = (await request(P.app, "GET", "/__health")).json;
-const OFFSET = Number(health.clockOffset) || 0;
+let OFFSET = Number(health.clockOffset) || 0; // a reset puts the clock back to Monday 09:30: a new one
 const clock = () => Date.now() + OFFSET;
 console.log(`READY after ${readySecs} s; the app's clock: ${new Date(clock()).toString()}`);
 
-await check("READY: stage, the four phones, the Day-1 email, the photo page, the bot on, the rehearsal clock; no password anywhere", () => {
+await check("READY: stage, the four phones, the Day-1 email, the photo page, the bot on, the Monday clock; no password anywhere", () => {
   assert(block.includes(`http://${HOST}:${P.stage}/`), "stage URL");
   for (const p of [P.app, ...P.phones]) assert(block.includes(`:${p}`), "phone port " + p);
   assert(/Day 1\s+sign up as .*ollie@example\.com/.test(block.replace(/\x1b\[[0-9;]*m/g, "")), "the Day-1 email");
   assert(block.includes(`http://${HOST}:${P.upload}/`), "the photo page");
   assert(/Live bot\s+on/.test(block.replace(/\x1b\[[0-9;]*m/g, "")), "the bot is on");
-  if (rehearse) assert(/rehearsal: the app's clock says Mon/.test(block), "the rehearsal clock line");
+  assert(/Clock\s+the phones start on Monday, .*9:30/.test(block.replace(/\x1b\[[0-9;]*m/g, "")), "the Clock line");
+  assert(!/rehears/i.test(block.split("Photos")[0]), "no talk of a rehearsal");
   // no demo/gullick/live/workout.*: a stand-in on the (test) Desktop, said loudly; with one: that photo
   const hasLive = (() => { try { return readdirSync(path.join(ROOT, "demo", "gullick", "live")).some((n) => /^workout\.(jpe?g|png|heic|heif)$/i.test(n)); } catch { return false; } })();
   const lp = path.join(DESKTOP, "receipts-workout.jpg");
@@ -113,7 +114,9 @@ await check("READY: stage, the four phones, the Day-1 email, the photo page, the
     assert(existsSync(lp) && readFileSync(lp).subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])), "a JPEG stand-in at " + lp);
   }
   eq(health.seededFor && Number.isFinite(Date.parse(health.seededFor)), true, "/__health says what the family was seeded for");
-  if (rehearse) eq(Date.parse(health.rehearsalFor), Date.parse(health.seededFor), "and the rehearsed time");
+  eq([health.mondayFor, health.seededFor, health.rehearsalFor], [mondayMorning().toISOString(), mondayMorning().toISOString(), undefined], "a Monday 09:30");
+  const since = Date.now() + OFFSET - Date.parse(health.mondayFor);
+  assert(since >= 0 && since < 10 * 60000, `the phones' clock is ${Math.round(since / 1000)} s past it`);
   assert(block.includes(`npm run demo:reset -- --ports ${K}`), "the reset line names the set");
   assert(!out.includes(PASSWORD), "the password was printed");
   assert(!/Ports? (busy|already in use)|Unexpected error|FAILED/i.test(out), "no errors while starting");
@@ -198,7 +201,7 @@ const want = live.ollieLivePost.steps;
 async function playShow(run) {
   const ollie = await open("ollie"), mom = await open("mom"), grandma = await open("grandma");
   const W = ollie.ev("THIS_WEEK");
-  if (rehearse) await check(`${run}: Monday on Ollie's phone: #3 with 16, 5 behind Matthew (21), Joe sole last, the vote at 12 of 13`, () => {
+  await check(`${run}: Monday on Ollie's phone: #3 with 16, 5 behind Matthew (21), Joe sole last, the vote at 12 of 13`, () => {
     const b = board(ollie);
     eq([b.ollie.rank, b.ollie.pts, b.matthew.pts, b.matthew.rank, b.joe.pts], [3, 16, 21, 1, 0]);
     eq(Object.values(b).filter((r) => r.pts === 0).length, 1, "sole last");
@@ -232,20 +235,20 @@ async function playShow(run) {
     for (const s of want.filter((x) => x.comment)) eq(c.filter((i) => i.text === s.comment).length, 1, "once: " + s.comment);
     await until(() => ollie.ev("activityUnseenCount()") >= want.length, "Ollie's bell", 5000);
   });
-  await check(`${run}: void the fake run -> Matthew drops 21 -> 6 and protests, Nick says "Busted."`, async () => {
+  await check(`${run}: void the fake run -> Matthew drops 21 -> 6; he and Nick comment under it`, async () => {
     const t = Date.now();
     await ollie.click("toggle-void", { id: FAKE });
-    await until(() => board(ollie).matthew.pts === (rehearse ? 6 : board(ollie).matthew.pts), "Matthew's points", 5000);
-    await until(async () => { const c = await serverDoc(`${PP}/comments/${FAKE}`); return c && c.items.some((i) => i.authorId === UID.matthew && /Objection/.test(i.text)) && c.items.some((i) => i.authorId === UID.nick && i.text === "Busted."); }, "Matthew and Nick", 15000);
+    await until(() => board(ollie).matthew.pts === 6, "Matthew's points", 5000);
+    await until(async () => { const c = await serverDoc(`${PP}/comments/${FAKE}`); return c && c.items.some((i) => i.authorId === UID.matthew && i.text === voidSays("matthew")) && c.items.some((i) => i.authorId === UID.nick && i.text === voidSays("nick")); }, "Matthew and Nick", 15000);
     note(`answers after ${((Date.now() - t) / 1000).toFixed(1)} s`);
-    await until(() => (mom.S.comments[FAKE] || []).some((i) => i.text === "Busted."), "Mom's phone shows it", 5000);
+    await until(() => (mom.S.comments[FAKE] || []).some((i) => i.text === voidSays("nick")), "Mom's phone shows it", 5000);
   });
-  await check(`${run}: the last ballot decides it: "Rake the leaves at Grandma's" on every phone; Joe answers`, async () => {
+  await check(`${run}: the last ballot decides it: "Rake the leaves" on every phone; Joe answers`, async () => {
     const t = Date.now();
     await ollie.click("approve-toggle", { period: W, key: "o0" });
     await ollie.click("submit-ballot", { period: W });
     await until(() => [ollie, mom, grandma].every((c) => c.S.punishments[W] && c.S.punishments[W].phase === "final"), "the result on all phones", 10000);
-    eq(ollie.S.punishments[W].winner.text, "Rake the leaves at Grandma's");
+    eq(ollie.S.punishments[W].winner.text, "Rake the leaves");
     await until(async () => { const v = await serverDoc(`${PP}/punishments/${W}`); return v.appeal && v.appeal.text && v.appeal.by === NAME.joe; }, "Joe's comment", 12000);
     note(`Joe after ${((Date.now() - t) / 1000).toFixed(1)} s`);
   });
@@ -272,8 +275,11 @@ async function playShow(run) {
     await m.click("do-join");
     await until(() => m.S.party && m.S.party.code === st.code, "Mom in the party", 10000);
     await until(() => c.S.members[UID.mom], "the Day-1 phone shows Mom", 5000);
-    const joiners = day1.joiners.map((j) => j.member);
-    await until(async () => (await serverDocs(`parties/${st.code}/members`)).length >= 2 + joiners.length, "the family", Math.max(...day1.joiners.map((j) => j.afterMs)) + 10000);
+    const joiners = day1.joiners.map((j) => j.member), tb = Date.now();
+    eq((await request(P.stage, "POST", "/__stage/beat", { headers: { "Content-Type": "application/json", Origin: `http://${HOST}:${P.stage}`, "Sec-Fetch-Site": "same-origin" }, body: JSON.stringify({ scene: "day1", beat: "family" }) })).status < 300, true, "the stage says: Everyone's in");
+    await until(async () => (await serverDocs(`parties/${st.code}/members`)).length >= 2 + joiners.length, "the family", 12000);
+    const all = (Date.now() - tb) / 1000; note(`all ${2 + joiners.length} in ${all.toFixed(1)} s after "Everyone's in"`);
+    assert(all < 6, "the film says 13 at 4 s");
     await until(async () => (await serverDocs(`parties/${st.code}/log`)).length >= 1, "Grandma's first post", day1.firstPost.afterMs + 10000);
     note(`everyone in and Grandma's post ${((Date.now() - tj) / 1000).toFixed(1)} s after Mom joined`);
     const s = await day1Status({ env, authHost: `${HOST}:${P.auth}`, firestoreHost: `${HOST}:${P.firestore}`, projectId: PROJECT });
@@ -292,6 +298,31 @@ async function playShow(run) {
 
 await playShow("run 1");
 
+/* ---------------- 2b. the interactive ad's room with simulated phones (what npm run demo:record -- --play does) */
+const audienceUrl = ((await request(P.stage, "GET", "/__stage/state")).json.phone || {}).audienceUrl;
+if (!audienceUrl) note("no Wi-Fi address, so no phone gateway: the simulated phones are not tried");
+else await check("eight simulated phones through the audience link: names dealt, they answer, tap, and their reactions are really under Ollie's post; one of them is last", async () => {
+  const stage = async (b) => { const r = await request(P.stage, "POST", "/__stage/room", { headers: { "Content-Type": "application/json", Origin: `http://${HOST}:${P.stage}`, "Sec-Fetch-Site": "same-origin" }, body: JSON.stringify(b) }); eq(r.status, 200, JSON.stringify(b) + " " + r.text.slice(0, 200)); return r.json; };
+  const post = (await serverDocs(`${PP}/log`)).filter((e) => e.memberId === UID.ollie).sort((a, b) => b.ts - a.ts)[0], ids = (r) => Object.entries(r || {}).flatMap(([u, m]) => Object.keys(m).map((e) => u + e));
+  const before = ids(await serverDoc(`${PP}/reactions/${post.id}`));
+  const sim = await simRoom({ url: audienceUrl, n: 8 });
+  try {
+    await until(() => sim.phones === 8 && sim.people.every((p) => p && p.name), "eight phones", 15000);
+    eq(new Set(sim.people.map((p) => p.name)).size, 8, "eight different people: " + sim.people.map((p) => p.name).join(", "));
+    await stage({ do: "run" }); await stage({ do: "close", id: "promise" });
+    await stage({ do: "open", id: "push", ms: 9000, lead: 700 }); await sleep(9700); const push = (await stage({ do: "close", id: "push" })).results.push;
+    assert(push.people >= 5 && push.total > 60, JSON.stringify(push));
+    await stage({ do: "open", id: "cheer", ms: 9000 }); await sleep(8000); const cheer = (await stage({ do: "close", id: "cheer" })).results.cheer;
+    await until(() => sim.sent.reactions >= cheer.total, "their reactions in the app", 15000).catch((e) => { throw new Error(`${e.message}: ${sim.sent.reactions} of ${cheer.total}; ${sim.reactionError}`); });
+    const now = ids(await serverDoc(`${PP}/reactions/${post.id}`)), v = await stage({ do: "last", stage: "dark" });
+    assert(cheer.total >= 4 && now.length >= before.length, `${before.length} -> ${now.length}`);
+    for (const w of cheer.who) assert(now.some((x) => x.startsWith(UID[w.key])), w.name + "'s is there");
+    assert(v.reactions >= 1 && v.crowd === "full" && v.moment.on, JSON.stringify([v.reactions, v.crowd, v.moment]));
+    note(`${push.total} taps (${push.outcome}), ${cheer.total} reactions: ${cheer.who.map((w) => w.name + " " + w.option).join(", ")}; kinds ${sim.people.map((p) => p.kind).join(", ")}`);
+    await stage({ do: "last", stage: null }); await stage({ do: "lobby", fresh: true });
+  } finally { sim.close(); }
+});
+
 /* ---------------- 3. npm run demo:reset, then the show again */
 console.log(`\nnpm run demo:reset -- --ports ${K}`);
 await check("reset: the running demo pauses its bot, wipes, reseeds, frees the Day-1 email, restarts the phones (generation 1), restarts the bot", async () => {
@@ -306,7 +337,11 @@ await check("reset: the running demo pauses its bot, wipes, reseeds, frees the D
   const plain = rout.replace(/\x1b\[[0-9;]*m/g, "");
   eq(code, 0, "exit code; output:\n" + plain.split("\n").slice(-15).join("\n"));
   for (const w of [/paused its family bot/, /Cleared Firestore/, /Cleared Auth/, /Seeded the Gullick Family/, /is free to sign up/, /every phone is restarting \(generation 1\)/, /family bot is watching again/, /READY\s+\(reset\)/]) assert(w.test(plain), "missing: " + w + "\n" + plain.split("\n").slice(-12).join("\n"));
-  if (rehearse) assert(/Rehearsal running: reseeding for the app's clock/.test(plain), "reseeded for the rehearsal clock");
+  assert(/The app's clock goes back to Monday, .*9:30/.test(plain), "the clock goes back");
+  const h = (await request(P.app, "GET", "/__health")).json;
+  eq([h.mondayFor, h.seededFor], [health.mondayFor, health.mondayFor], "the same Monday");
+  assert(h.clockOffset < OFFSET && Date.now() + h.clockOffset - Date.parse(h.mondayFor) < 5 * 60000, "09:30 again");
+  OFFSET = h.clockOffset;
   assert(!plain.includes(PASSWORD), "the password was printed");
   note(`reset took ${secs.toFixed(1)} s`);
   const st = (await request(P.stage, "GET", "/__stage/state")).json;
