@@ -18,6 +18,7 @@ export function drawReceipt(lines, o = {}) {
   }
   return { cv, H };
 }
+/* Only the first version of the film (film/scenes-v1) and engine/test.js use the paper. core.js still imports this file. */
 export async function makePaper(f, o = {}) {
   const w = o.w ?? 1, g = new THREE.Group(); let tex, ratio;
   if (o.texture) { const p = await f.pic(o.texture, true); tex = p.tex; ratio = p.h / p.w; } else { const r = drawReceipt(o.lines || [{ logo: true }], o); tex = canvasTex(r.cv); f.own(tex); ratio = r.H / PX; }

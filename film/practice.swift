@@ -20,10 +20,13 @@ func band(_ i: Int) -> CIImage {
     ("\(clock(lines[i + 1].at))   \(lines[i + 1].text)" as NSString).draw(with: NSRect(x: 40, y: 12, width: W - 80, height: 24), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .regular), .foregroundColor: NSColor(white: 0.66, alpha: 1), .paragraphStyle: q]) }
   NSGraphicsContext.restoreGraphicsState(); return CIImage(cgImage: c.makeImage()!)
 }
+// bands[0] is shown before the first line, bands[i + 1] while line i is the last one that has begun. The export below runs in
+// the background; the program waits for it on sem.
 let bands = (-1..<lines.count).map(band), sem = DispatchSemaphore(value: 0)
 Task {
   do {
     let asset = AVURLAsset(url: URL(fileURLWithPath: a[1])), out = URL(fileURLWithPath: a[3])
+    // for every picture: the film scaled to W, above the band that belongs to its second
     let comp = try await AVMutableVideoComposition.videoComposition(with: asset, applyingCIFiltersWithHandler: { r in
       let t = CMTimeGetSeconds(r.compositionTime), s = r.sourceImage, k = W / s.extent.width
       let i = lines.lastIndex { $0.at <= t + 0.001 } ?? -1

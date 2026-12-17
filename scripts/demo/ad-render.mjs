@@ -352,6 +352,8 @@ const fmt = (v) => (v <= -60 ? " -∞" : String(Math.round(v)).padStart(3));
 /* ---- the film's score: not a word of the voice in it, so "--only film" needs none of what follows */
 const filmKey = sha(sharedKey, ...scoreSrc.filter((s) => /^the film's instruments/.test(s))), filmSfxKey = sha(filmKey, ...scoreSrc.filter((s) => /^the film's effects/.test(s)));
 const FILM_GAIN = 0.74; // measured through the page's own chain (0.92, two compressors with make-up gain): -18 LUFS, peaks under -2 dBFS
+/* The sound of the older recorded film (npm run demo:record): film-act-*, film-sfx-*, film-music and film.json. Only what has
+   changed is made again. The rendered film in film/ has its own music (film/audio/quiet.py). */
 function renderFilm() {
   const acts = {}, sfx = {}, names = Object.keys(FILM_ACTS), pcm = {};
   let made = 0;

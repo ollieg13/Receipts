@@ -646,6 +646,8 @@ export function createPhotoServer({
     const h = crypto.createHash("sha1").update(`${file}|${st.size}|${st.mtimeMs}`).digest("hex").slice(0, 12);
     return path.join(thumbsDir, `${safeName(s.id)}@${h}.jpg`);
   }
+  /* A 480 px JPEG for the page, made with macOS's sips, and qlmanage for clips. Its name holds the file's size and time, so a new
+     file gets a new one. <name>.failed marks a file that can't be read, which isn't tried again. -> its path, or null */
   async function makeThumb(s, file) {
     const dest = thumbPath(s, file);
     if (!dest) return null;
@@ -895,6 +897,8 @@ export function createPhotoServer({
     emit({ t: "prepared", ...res });
     return res;
   }
+  /* Runs one long job at a time (a second one gets 409) and sends its progress as lines of JSON. The status is 200 even when the job
+     fails: the last line, t: "done", says whether it worked. */
   async function withJob(name, req, res, fn) {
     if (job) fail(409, `${job === "apply" ? "Putting photos into the demo" : "Preparing photos"} is already running.`, "busy");
     job = name;

@@ -9,12 +9,12 @@
   /* =====================================================================
      RECEIPTS DESIGN SYSTEM  (the rules live in docs/DESIGN.md; `npm run lint:design` enforces them)
      A calm, precise scoreboard: quiet chrome, loud content.
-       Color    neutral surfaces, one accent (green), danger (red), warn (amber). Gold/silver/bronze only on rank 1-3 badges.
+       Color    neutral surfaces, one accent (green), danger (red), warn (amber). Gold/silver/bronze only on rank 1-3 and on the rings of earned badges.
        Type     Archivo. Upright text. Italic condensed numerals for rank/points/counts and the wordmark only.
        Shape    5 radii, 1px hairlines, 2 shadows, no gradients, no dashed borders.
-       Motion   120/200/300ms, one easing, nothing loops.
-     Everything above the legacy marker (further down) is migrated; everything below it is old CSS that still works (it reads
-     the new tokens through the legacy aliases) and is rewritten screen by screen.
+       Motion   120/200/300ms, one easing; only the two waiting spinners loop.
+     Every screen uses this system. The marker at the end of the stylesheet once separated it from old CSS; nothing is below
+     that marker any more, and new styles go above it.
      ===================================================================== */
   /* @tokens-start */
   :root {
@@ -36,6 +36,8 @@
     --medal-2: #b9c2cf;
     --medal-3: #c98a5a;
     --medal-ink: #1a1205;
+    /* --outer is meant for the area beside the phone column. The page background on body covers it, so it only shows when the
+       page is pulled past its edge. The next four are for things drawn on photos or on the accent: the same in both themes. */
     --outer: #06080c;
     --knob: #ffffff;
     --on-media: #ffffff;
@@ -48,6 +50,7 @@
     --shadow-float: 0 12px 32px -8px rgb(0 0 0 / 0.5);
     --shadow-toast: 0 8px 24px -6px rgb(0 0 0 / 0.45);
     --icon-shade: drop-shadow(0 1px 3px rgb(0 0 0 / 0.6));
+    /* The arrow of <select>. A data: address can't read a variable, so its stroke repeats the value of --text-2. Change both. */
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a6b0bf' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
 
     /* type: 7 sizes and the tab label */
@@ -68,10 +71,13 @@
     --r-tag: 6px; --r-ctl: 12px; --r-card: 16px; --r-sheet: 24px; --r-full: 999px;
     --d-press: 120ms; --d-state: 200ms; --d-screen: 300ms;
     --ease: cubic-bezier(0.2, 0, 0, 1);
+    /* Width of the phone column: the app shell, tab bar, sheets and photo viewer. The setup screens and the tutorial use 460px. */
     --app-w: 430px;
     --tab-h: 56px;
     color-scheme: dark;
   }
+  /* Light theme: only the tokens that differ. applyTheme() always writes data-theme ("system" is worked out there), so the style
+     sheet needs no prefers-color-scheme rule. */
   :root[data-theme="light"] {
     --bg: #f4f6f9;
     --surface: #ffffff;
@@ -100,6 +106,7 @@
   * { box-sizing: border-box; }
   html { background: var(--outer); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font); font-size: var(--t-body); font-weight: 400; line-height: 1.375; -webkit-font-smoothing: antialiased; overflow-x: hidden; overflow-wrap: anywhere; } /* a very long name wraps instead of widening the page */
+  /* Children of a flex or grid row don't get narrower than their text unless told to; without this a long name widens the row. */
   .pf-id, .post-who, .lb-who, .acct-t, .opt-tx, .fx, .badge-t, .slip-t { min-width: 0; }
   h1, h2, h3, h4 { margin: 0; font-weight: 700; line-height: 1.25; letter-spacing: 0; }
   h1 { font-size: var(--t-title); line-height: 1.2; }
@@ -118,6 +125,8 @@
   .code-s { font-family: var(--mono); letter-spacing: 0.12em; }
 
   /* ---- type ---- */
+  /* Numbers only: rank, points, counts. Italic and condensed text is allowed here, in .rk and .pts-*, and in the wordmark;
+     the lint script checks that. */
   .num { font-style: italic; font-weight: 800; font-stretch: var(--num-stretch); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1; }
   .num-xl { font-size: var(--t-num-xl); }
   .num-m { font-size: var(--t-num-m); }
@@ -148,6 +157,7 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   .pn { font-weight: 600; }
   .ptitle { display: inline-block; font-size: var(--t-cap); font-weight: 600; padding: 2px var(--s2); border-radius: var(--r-tag); background: var(--surface-2); color: var(--text-2); margin-top: var(--s1); }
+  /* av() puts the member's own color in --avc, for the ring around a photo. */
   .av-photo { object-fit: cover; background: var(--surface-2); outline: 2px solid color-mix(in srgb, var(--avc, var(--line-strong)) 55%, transparent); outline-offset: -2px; }
   .av-pv .av-photo { display: block; }
 
@@ -163,6 +173,7 @@
   .mv { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; font-size: var(--t-cap); font-variant-numeric: tabular-nums; }
   .mv.up { color: var(--accent); }
   .mv.down { color: var(--danger); }
+  /* Bars start at width 0. postRender() copies data-w into the width one frame later, and that change is what animates. */
   .meter { display: block; height: 4px; border-radius: var(--r-full); background: var(--surface-3); overflow: hidden; }
   .meter > i { display: block; height: 100%; width: 0; border-radius: var(--r-full); background: var(--accent); transition: width var(--d-screen) var(--ease); }
   .meter.hot > i { background: var(--danger); }
@@ -183,11 +194,13 @@
   .icon-btn .i { width: 24px; height: 24px; }
   .icon-btn.sm { width: 36px; height: 36px; background: var(--surface-2); }
   .icon-btn.sm .i { width: 18px; height: 18px; }
+  /* 36px to look at, 44px to tap: an invisible layer widens the tap area. .chip-b, .tabs, .seg, .who-btn, .swatch do the same. */
   .icon-btn.sm::after { content: ""; position: absolute; inset: -4px; }
   .icon-btn:active { background: var(--surface-3); transform: scale(0.92); }
   .badge-n { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-full); background: var(--danger); color: var(--danger-ink); font-size: var(--t-tab); font-weight: 600; display: grid; place-items: center; border: 2px solid var(--surface); box-sizing: content-box; }
 
   /* ---- inputs ---- */
+  /* 16px text on purpose: iPhone browsers zoom in on a field with smaller text. (.ai-row, .ai-add and .sel-pill are smaller.) */
   input[type=text], input[type=number], input[type=search], input[type=email], input[type=password], select, textarea {
     font-family: var(--font); font-size: var(--t-body); font-weight: 400; line-height: 1.3; background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r-ctl); padding: var(--s3) var(--s4); width: 100%; min-width: 0; min-height: 48px;
   }
@@ -223,6 +236,8 @@
   .chip-b .i { width: 1em; height: 1em; }
   .chip-b.on { background: var(--text); color: var(--bg); }
   .chip-b:active { opacity: 0.6; }
+  /* Two uses of one control: .tabs (role="tab", aria-selected) stands on a screen and has side margins; .seg (aria-current) sits
+     in a form or a list of settings. */
   .tabs, .seg { display: flex; gap: 2px; padding: 2px; border-radius: var(--r-ctl); background: var(--surface-2); }
   .tabs { margin: var(--s3) var(--s4) 0; }
   .tabs button, .seg button { position: relative; flex: 1; min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: var(--r-tag); background: none; color: var(--text-2); font-size: var(--t-sec); font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); transition: background-color var(--d-state) var(--ease), color var(--d-state) var(--ease); }
@@ -265,6 +280,8 @@
   .invite-banner { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); margin-bottom: var(--s4); border-radius: var(--r-card); background: var(--surface-2); font-size: var(--t-sec); }
   .invite-banner .i { color: var(--accent); }
   .invite-banner span { flex: 1; }
+  /* The round window over a new profile photo. The pointer listeners move the picture, so the browser must not scroll or zoom here.
+     .crop-img gets its size and place from cropApply() after every draw. */
   .crop-vp { position: relative; width: min(100%, 280px); aspect-ratio: 1; margin: var(--s2) auto var(--s4); border-radius: 50%; overflow: hidden; background: var(--media-bg); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; outline: 3px solid var(--line-strong); }
   .crop-vp:active { cursor: grabbing; }
   .crop-img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; }
@@ -287,6 +304,8 @@
   /* =====================================================================
      SHELL: header, tab bar, toast
      ===================================================================== */
+  /* Layers (z-index), back to front: header 30, pull-to-refresh 35, tab bar 40, sheet 60, photo viewer 70, toast 90,
+     tutorial 130, back arrow 150, lock screen 200. */
   .app-shell { width: 100%; max-width: var(--app-w); min-height: 100vh; margin: 0 auto; position: relative; background: var(--bg); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
   @media (max-width: 430px) { .app-shell { border-left: none; border-right: none; } }
   .top { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
@@ -299,9 +318,11 @@
   .party-pill .i { width: 16px; height: 16px; }
   .party-pill:active { opacity: 0.6; }
   .main { padding-bottom: calc(var(--tab-h) + var(--s5) + env(safe-area-inset-bottom)); }
+  /* Plays when a screen has just been opened (S.anim), not when the same screen is redrawn. */
   .page.anim > * { animation: enter var(--d-state) var(--ease) both; }
   @keyframes enter { from { opacity: 0; } }
 
+  /* The middle column is the post button. .native and .kb slide this bar away while typing (see "inside the iPhone app" below). */
   .dock { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, var(--app-w)); z-index: 40; display: grid; grid-template-columns: 1fr 1fr 64px 1fr 1fr; align-items: center;
     background: var(--surface); border-top: 1px solid var(--line); padding: 0 var(--s1) env(safe-area-inset-bottom); }
   .dock-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--tab-h); padding: 0; background: none; border: none; color: var(--text-3); transition: opacity var(--d-press) var(--ease), color var(--d-press) var(--ease); }
@@ -317,12 +338,14 @@
   .dock-plus .i { width: 26px; height: 26px; stroke-width: 2.25; }
   .dock-plus:active { transform: scale(0.94); filter: brightness(0.94); }
 
+  /* Outside #app, so a redraw doesn't remove it. Above sheets and the photo viewer, below the tutorial and the lock screen. */
   #toast { position: fixed; left: 50%; bottom: calc(var(--tab-h) + var(--s4) + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(var(--s2)); z-index: 90; max-width: min(92vw, 400px); background: var(--text); color: var(--bg); padding: var(--s3) var(--s4); border-radius: var(--r-ctl); font-weight: 500; font-size: var(--t-sec); opacity: 0; pointer-events: none; transition: opacity var(--d-state) var(--ease), transform var(--d-state) var(--ease); text-align: center; box-shadow: var(--shadow-toast); }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   /* =====================================================================
      SHEETS (shared shell)
      ===================================================================== */
+  /* Covers only the phone column, also in a wide window. While a sheet is dragged, gestureMove() sets the color from script. */
   .scrim { position: fixed; top: 0; bottom: 0; left: 50%; width: min(100%, var(--app-w)); transform: translateX(-50%); z-index: 60; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; animation: fade var(--d-state) var(--ease) both; }
   @keyframes fade { from { opacity: 0; } }
   .scrim.still, .scrim.still .sheet { animation: none; } /* a sheet that is redrawn while it is open (typing in search, a friend's like) must not slide in again */
@@ -363,6 +386,7 @@
   .attn .attn-x { margin-right: var(--s1); }
   .attn.flush { margin-left: 0; margin-right: 0; }
 
+  /* A row that scrolls sideways. render() restores its position, and a sideways swipe that starts on it doesn't change the tab. */
   .strip { display: flex; gap: var(--s1); overflow-x: auto; padding: var(--s3) var(--s3) var(--s1); scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 var(--s3); }
   .strip::-webkit-scrollbar { display: none; }
   .pp { flex: none; width: 64px; display: grid; justify-items: center; gap: var(--s1); padding: var(--s1) 0; background: none; border: 0; color: var(--text); scroll-snap-align: start; transition: opacity var(--d-press) var(--ease); }
@@ -388,14 +412,17 @@
   .post-sub { font-size: var(--t-sec); color: var(--text-2); }
   .post-more { margin-left: auto; background: none; }
   .post-more:active { background: var(--surface-3); }
+  /* Every picture is cropped to a square. touch-action: manipulation stops double-tap zoom, because a double tap adds a heart. */
   .post-photo-wrap { position: relative; aspect-ratio: 1 / 1; background: var(--surface-2); overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
   .post-photo { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; }
   .post-video { background: var(--media-bg); }
+  /* Only the small copy has loaded; the full picture replaces it once ensureMedia() has fetched it. */
   .post-photo-wrap.waiting .post-photo { filter: blur(3px); }
   .vid-chip { position: absolute; top: var(--s3); right: var(--s3); color: var(--on-media); pointer-events: none; }
   .vid-chip .i { width: 22px; height: 22px; filter: var(--icon-shade); }
   .play-ov { position: absolute; inset: 0; display: none; place-items: center; color: var(--on-media); font-size: var(--t-num-xl); background: var(--media-scrim); pointer-events: none; }
   .post-photo-wrap.paused .play-ov { display: grid; }
+  /* The heart of a double tap. Added by script and removed after 800ms, so the animation has to be shorter than that. */
   .heart-pop { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px; fill: var(--on-media); stroke: none; pointer-events: none; animation: heartpop 600ms var(--ease) both; }
   @keyframes heartpop { 0% { transform: scale(0.6); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
   @keyframes likebump { 0% { transform: scale(0.85); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
@@ -427,6 +454,7 @@
   .post-pin { margin-left: auto; }
 
   /* comments sheet */
+  /* The list takes the free space and the form sticks to the bottom edge, also when there are only a few comments. */
   .cm-sheet { display: flex; flex-direction: column; min-height: 50vh; padding-bottom: 0; }
   .cm-sheet > * { flex: none; }
   .cm-list { flex: 1 0 auto; display: grid; align-content: start; gap: var(--s4); padding-bottom: var(--s4); }
@@ -461,6 +489,7 @@
   .slip-t b { font-size: var(--t-body); font-weight: 600; line-height: 1.25; }
   .slip-t span { font-size: var(--t-sec); color: var(--text-2); }
   .slip-pts { color: var(--accent); white-space: nowrap; }
+  /* The picture area of the Penalty video sheet. The New post sheet (.cmp, below) sets its own size. */
   .cmp-photo { position: relative; aspect-ratio: 1 / 1; max-height: 52vh; width: 100%; background: var(--surface-2); border-radius: var(--r-card); overflow: hidden; display: grid; place-items: center; align-content: center; gap: var(--s2); margin-bottom: var(--s3); }
   .cmp-photo img, .cmp-video { width: 100%; height: 100%; object-fit: cover; display: block; background: var(--media-bg); }
   .cmp-photo .retake { position: absolute; top: var(--s3); right: var(--s3); background: var(--scrim); color: var(--on-media); }
@@ -508,6 +537,7 @@
      STANDINGS: a plain ranked list, the penalty line, compare, category leaders
      ===================================================================== */
   .lb { border-top: 1px solid var(--line); background: var(--surface); margin-top: var(--s3); }
+  /* Columns: rank, avatar, name with details, points. minmax(0, 1fr) lets a long name be cut instead of pushing the points out. */
   .lb-row { width: 100%; display: grid; grid-template-columns: 24px 40px minmax(0, 1fr) auto; align-items: center; column-gap: var(--s3); min-height: 64px; padding: var(--s3) var(--s4); background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; color: var(--text); transition: background-color var(--d-press) var(--ease); }
   .lb-row:active { background: var(--surface-3); }
   .lb-row.me { background: var(--surface-2); }
@@ -547,6 +577,7 @@
   /* =====================================================================
      PENALTY: nominate, vote, result
      ===================================================================== */
+  /* One vote. .urgent means it waits for this person's nomination or ballot. */
   .ticket { margin: var(--s3) 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
   .ticket.urgent { border-color: var(--danger); }
   .ticket-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
@@ -585,6 +616,7 @@
   .nom-item small { color: var(--text-3); white-space: nowrap; font-size: var(--t-cap); }
   .vote-foot { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s4); }
   .ballot { display: grid; gap: var(--s2); margin: var(--s3) 0; }
+  /* One option on a ballot: checkbox, text, count. The bar, shown once everyone has voted, goes on a second line under the text. */
   .opt { position: relative; display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: var(--s3); width: 100%; min-height: 56px; padding: var(--s3); text-align: left; border-radius: var(--r-ctl); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); transition: border-color var(--d-press) var(--ease), background-color var(--d-press) var(--ease); }
   .opt .box { width: 24px; height: 24px; border-radius: var(--r-tag); border: 2px solid var(--text-3); display: grid; place-items: center; color: var(--accent-ink); }
   .opt .box .i { width: 14px; height: 14px; stroke-width: 3; }
@@ -603,6 +635,7 @@
   .res-row:not(.win) .meter > i { background: var(--text-3); }
   .appeal { margin-top: var(--s4); padding: var(--s3); border-radius: var(--r-ctl); background: var(--surface-2); color: var(--text-2); font-size: var(--t-sec); }
   .appeal .lbl { display: block; margin-bottom: var(--s1); }
+  /* A plain <details>. The arrow is two borders of a small square, turned. Whether it is open is not kept across a redraw. */
   .fold { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); margin: var(--s3) 0; }
   .fold summary { list-style: none; cursor: pointer; display: flex; align-items: center; min-height: 56px; padding: var(--s3) var(--s4); font-weight: 600; font-size: var(--t-body); }
   .fold summary::-webkit-details-marker { display: none; }
@@ -646,6 +679,8 @@
   .menu-ic .i { width: 22px; height: 22px; }
   .menu-row .chev { margin-left: auto; color: var(--text-3); width: 18px; height: 18px; }
   .heat-card { padding: var(--s4); }
+  /* 26 weeks of dots: a column per week, a row per weekday from Sunday, the order heatGrid() writes them in. l1 to l3 stand for
+     1, 2 and 3 or more posts that day; fut is a day still to come. */
   .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); grid-auto-columns: 1fr; gap: 3px; }
   .heat i { display: block; aspect-ratio: 1; border-radius: 50%; background: var(--surface-3); }
   .heat i.l1 { background: color-mix(in srgb, var(--accent) 35%, var(--surface-3)); }
@@ -653,6 +688,7 @@
   .heat i.l3 { background: var(--accent); }
   .heat i.fut { background: none; }
   .heat-card .hint { margin-top: var(--s3); }
+  /* Weekly points. Like .meter, the bars get their height from data-h in postRender(). */
   .formguide { display: flex; align-items: flex-end; gap: var(--s2); height: 144px; padding: var(--s3) var(--s3) var(--s2); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
   .fb { flex: 1; height: 100%; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: var(--s1); min-width: 0; }
   .fb b { font-size: var(--t-cap); font-weight: 600; color: var(--text-2); min-height: 1em; font-variant-numeric: tabular-nums; }
@@ -741,6 +777,7 @@
   /* =====================================================================
      ENTRY: sign in, start or join, account list, task editor rows
      ===================================================================== */
+  /* Full pages outside the party: loading, sign-in, setup, errors. Wider than the app column (460px, not --app-w). */
   .gate { max-width: 460px; margin: 0 auto; padding: max(var(--s5), env(safe-area-inset-top)) var(--s4) var(--s7); min-height: 100vh; background: var(--bg); }
   .gate.anim { animation: enter var(--d-screen) var(--ease) both; }
   .brand { display: inline-flex; align-items: center; gap: var(--s2); }
@@ -757,6 +794,7 @@
   .sample-head { display: flex; justify-content: space-between; align-items: center; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); font-size: var(--t-cap); color: var(--text-3); background: var(--surface-2); }
   .sample-row { display: grid; grid-template-columns: 24px 56px 1fr 44px auto; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
   .sample-row:last-child { border-bottom: 0; }
+  /* Rows without the "Last" tag have one column less. */
   .sample-row:not(:has(u)) { grid-template-columns: 24px 56px 1fr 44px; }
   .sample-row b { font-size: var(--t-sec); font-weight: 600; }
   .sample-row .num { font-size: var(--t-heading); text-align: right; }
@@ -789,6 +827,7 @@
   .acct-x { flex: none; width: 44px; height: 44px; background: none; border: 0; color: var(--text-3); display: grid; place-items: center; }
   .gate .or-line { margin: var(--s4) 0; }
   .ai-list { display: grid; gap: var(--s2); margin-bottom: var(--s3); }
+  /* One suggested task as a small form: name and x on the first line; category, points and limit wrap onto the next. */
   .ai-row { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface-2); align-items: center; }
   .ai-row input, .ai-row select { min-height: 40px; padding: 0 var(--s3); font-size: var(--t-sec); border-radius: var(--r-tag); background-color: var(--surface); }
   .ai-row select { padding-right: 28px; background-position: calc(100% - 12px) 50%; }
@@ -829,6 +868,7 @@
   .lock-in .btn { min-width: 200px; }
 
   /* ---- inside the iPhone app: behave like an app, not a page ---- */
+  /* .native is set in the iPhone app, .kb while a field there has the focus (see the native setup under "state" in the script). */
   html.native, html.native body { overscroll-behavior: none; }
   html.native { -webkit-touch-callout: none; }
   html.native body { -webkit-user-select: none; user-select: none; }
@@ -848,6 +888,7 @@
   .tut > * { position: relative; width: 100%; max-width: 460px; margin: 0 auto; }
   .tut-top { display: flex; align-items: center; gap: var(--s3); padding: var(--s1) var(--s4); }
   .tut-prog { flex: 1; display: flex; gap: var(--s1); }
+  /* Each part of the progress bar is a button 18px high; the line you see is the 4px ::before. */
   .tut-prog button { flex: 1; height: 18px; padding: 0; border: 0; background: none; position: relative; }
   .tut-prog button::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: var(--r-full); background: var(--line-strong); transition: background-color var(--d-state) var(--ease); }
   .tut-prog button.done::before, .tut-prog button.now::before { background: var(--text); }
@@ -937,6 +978,7 @@
   @keyframes taIn { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 36px)); } }
   @keyframes taUp { from { opacity: 0; transform: translateY(12px); } }
   @keyframes taBar { from { transform: scaleX(0); } }
+  /* --dir is -1 when going back, so the next picture comes in from the other side. --d on a row or bar is its own delay. */
   .tut[data-dir="-1"] { --dir: -1; }
   .tut.enter .tut-art > * { animation: taIn var(--d-screen) var(--ease) both; }
   .tut.enter .tut-copy { animation: taUp var(--d-screen) var(--ease) 0.08s both; }
@@ -948,6 +990,7 @@
   /* =====================================================================
      TOUCH LAYER: pressed states, sheet dismissal, pull to refresh, screen transitions
      ===================================================================== */
+  /* Only for a mouse. On a touch screen a hover style would stay on after the tap. */
   @media (hover: hover) {
     .link-name:hover { color: var(--accent); }
     .btn:hover { filter: brightness(1.06); }
@@ -969,13 +1012,16 @@
   .post-photo-wrap:active { filter: brightness(0.96); }
   @supports (height: 100dvh) { .sheet, .sheet-card { max-height: 92dvh; } .lightbox img, .lightbox video { max-height: 78dvh; } }
   .sheet { will-change: transform; }
+  /* gestureMove() moves the sheet with an inline transform while the finger is down; gestureEnd() finishes it or springs back. */
   .sheet.dragging { transition: none; }
+  /* dismissModal() adds .leaving on touch screens and removes the sheet after 200ms. Keep that timer equal to --d-state. */
   .scrim.leaving { animation: fadeOut var(--d-state) var(--ease) both; pointer-events: none; }
   .scrim.leaving .sheet { animation: sink var(--d-state) cubic-bezier(0.5, 0, 0.9, 0.4) both; }
   @keyframes fadeOut { to { opacity: 0; } }
   @keyframes sink { to { transform: translateY(105%); } }
   .lightbox.dragging img, .lightbox.dragging video { transition: none; }
   .lightbox img, .lightbox video { transition: transform var(--d-state) var(--ease); }
+  /* The pull-to-refresh circle. gestureChrome() puts it and .edge-back in body, outside #app, so a redraw keeps them. */
   .ptr { position: fixed; z-index: 35; left: 50%; top: calc(env(safe-area-inset-top) + 56px); width: 38px; height: 38px; margin-left: -19px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-float); color: var(--text); opacity: 0; pointer-events: none; transform: translateY(-60px) scale(0.6); }
   .ptr svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--d-press) var(--ease); }
   .ptr .arc { display: none; }
@@ -986,6 +1032,7 @@
   .main.settle { transition: transform var(--d-screen) var(--ease); }
   /* moving between screens (View Transitions, iOS 18+): a pushed screen slides in over the one before it, going back slides it away,
      swiping between tabs slides sideways, small switches fade. The top bar and the tab bar stay where they are. */
+  /* A name of their own takes the two bars out of the page's transition picture, so they stay still while the screens move. */
   .top { view-transition-name: bar-top; }
   .dock { view-transition-name: bar-dock; }
   html[data-nav]::view-transition { background: var(--bg); }
@@ -1020,6 +1067,7 @@
   .edge-back.settle { transition: transform var(--d-state) var(--ease), opacity var(--d-state) var(--ease); }
   .offline-bar { display: flex; align-items: center; justify-content: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--text); color: var(--bg); font-size: var(--t-cap); font-weight: 600; animation: taUp var(--d-state) var(--ease) both; }
   .offline-bar .i { width: 14px; height: 14px; }
+  /* Shortened to almost nothing, with the end state kept. The waiting spinners stop too; only the text beside them is left. */
   @media (prefers-reduced-motion: reduce) {
     *, *::after, *::before { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; scroll-behavior: auto !important; }
   }
@@ -1051,9 +1099,12 @@ const AV_COLORS = ["#4bc8ff", "#33e6a0", "#ff5d6c", "#ffd36b", "#a78bd8", "#ff9f
 
 /* ============================ achievements ============================ */
 /* Every check() is a pure predicate over already-loaded state — no new storage. */
+/* A badge id is saved in members/{id}.equip.title when someone shows it as a title, so renaming an id removes that title.
+   tier only picks the color. Nothing is saved when a badge is earned: if its check stops being true, the badge locks again. */
 const ACHIEVEMENTS = [
   { id: "first_receipt", name: "First post", tier: "bronze", desc: "Post your first task.",
     check: (id) => S.log.some((e) => e.memberId === id && !isVoid(e.id)) },
+  /* both streak badges look at the current streak, so they lock again when the streak ends */
   { id: "iron_will", name: "7-day streak", tier: "silver", desc: "Post on 7 days in a row.",
     check: (id) => streakFor(id) >= 7 },
   { id: "unstoppable", name: "30-day streak", tier: "gold", desc: "Post on 30 days in a row.",
@@ -1066,6 +1117,7 @@ const ACHIEVEMENTS = [
     check: (id) => finishedWeeks().some((wk) => weekBoard(wk).some((r) => r.id === id && r.rank <= 3 && r.pts > 0)) },
   { id: "week_winner", name: "Week winner", tier: "gold", desc: "Finish a week in first place.",
     check: (id) => weeksWon(id) > 0 },
+  /* past weeks are worked out again from today's task list, so this can change when categories do (see weeklyQuests) */
   { id: "clean_sweep", name: "All challenges", tier: "silver", desc: "Complete all three weekly challenges in one week.",
     check: (id) => knownWeeks().some((wk) => { const q = questProgress(id, wk); return q.length >= 3 && q.every((x) => x.done); }) },
   { id: "convicted", name: "Penalty taken", tier: "bronze", desc: "Be in last place when a penalty is decided.",
@@ -1074,14 +1126,18 @@ const ACHIEVEMENTS = [
     check: (id) => (S.party.customTasks || []).filter((t) => t.addedBy === id).length >= 5 },
 ];
 function earnedAchievements(memberId) { return ACHIEVEMENTS.filter((a) => a.check(memberId)); }
+/* Everyone with the badges they have now, most badges first. Runs every check for every member each time the page is drawn. */
 function achievementCounts() {
   return Object.keys(S.members).map((id) => ({ id, m: S.members[id], earned: earnedAchievements(id) }))
     .sort((a, b) => b.earned.length - a.earned.length);
 }
 
 /* ============================ weekly challenges ============================ */
-/* Deterministic per party+week — every viewer derives the same 3 picks with zero writes. */
+/* Picked from the party code and the week, so everyone sees the same three and nothing is saved. The category one also
+   depends on the party's task list, so it can change when categories do. */
 const QUEST_DEFS = [
+  /* gen(rng) draws the goal (null: this kind can't be used here), label(p) is the text, progress(id, week, p) is how far a
+     member has got, and p.n is the goal. The order of the list and the number of rng() calls decide which challenges come up. */
   { id: "category",
     gen: (rng) => { const cats = partyCategories(); if (!cats.length) return null; return { cat: cats[Math.floor(rng() * cats.length)], n: 2 + Math.floor(rng() * 2) }; },
     label: (p) => `Post ${p.n} tasks in ${p.cat}`,
@@ -1107,7 +1163,10 @@ const QUEST_DEFS = [
     label: () => `Post something by Tuesday`,
     progress: (id, period) => { const d = entriesFor(id, period); return d.some((e) => { const dow = new Date(e.ts).getDay(); return dow === 1 || dow === 2; }) ? 1 : 0; } },
 ];
+/* the picks per "party|week"; emptied when the party or the week changes, not when the task list does */
 let _questCache = {};
+/* The three challenges of a week: shuffle the kinds with a generator seeded by party code and week, then take the first three
+   that can be used. Changing the seed, hashStr() or QUEST_DEFS changes the challenges of every week, past ones included. */
 function weeklyQuests(period) {
   if (period === "overall" || !S.party) return [];
   const key = S.party.code + "|" + period;
@@ -1124,6 +1183,7 @@ function weeklyQuests(period) {
   }
   return (_questCache[key] = picks);
 }
+/* The week's challenges with one member's progress added: have, need and done. */
 function questProgress(memberId, period) {
   return weeklyQuests(period).map((q) => {
     const have = q.progress(memberId, period, q.params);
@@ -1134,10 +1194,14 @@ function questProgress(memberId, period) {
 /* ============================ helpers ============================ */
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
+/* Makes any value safe to put in HTML, attributes included. Everything typed by a person or read from the database needs it. */
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* A short random id (up to 9 letters and digits). Unique enough for document ids; not a secret. */
 const rid = () => Math.random().toString(36).slice(2, 11);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
+/* A small random number generator with a seed: the same seed always gives the same numbers (0 to 1). Avatars, the weekly
+   challenges and the demo team are drawn with it, so changing it changes what everybody sees. */
 function mulberry32(a) {
   return function () {
     a |= 0; a = (a + 0x6d2b79f5) | 0;
@@ -1146,12 +1210,17 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+/* Turns text into a 32-bit number (FNV-1a). Used as a seed and to pick one of several people tied for last, so every phone
+   has to get the same number for the same text. */
 function hashStr(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
 
+/* The week of a local date as "2026-W51". Weeks start on Monday, in the person's own time zone. The year is the ISO year:
+   the first days of January can belong to the last week of the year before. Stored in every post (weekKey) and used as the
+   id of a week's penalty, so the format must not change. */
 function isoWeekKey(dt) {
   const d = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()));
   const day = d.getUTCDay() || 7;
@@ -1172,6 +1241,7 @@ function weekLabel(key) {
   const lbl = "Week of " + monday.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
   return key === THIS_WEEK ? "This week" : lbl;
 }
+/* A calendar day in local time, for counting days and streaks. Only compared, never stored. */
 const dayKey = (ts) => { const d = new Date(ts); return d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate(); };
 function ago(ts) {
   const s = (Date.now() - ts) / 1000;
@@ -1188,12 +1258,15 @@ function toast(msg) {
   t.textContent = msg; t.classList.add("show");
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2400);
 }
+/* A party's join code: five characters, without the look-alikes I, O, 0 and 1. firestore.rules accepts only the same set. */
 function genCode() {
   const cs = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   return Array.from({ length: 5 }, () => cs[Math.floor(Math.random() * cs.length)]).join("");
 }
 
 /* ============================ avatar (procedural) ============================ */
+/* A generated avatar as SVG text. seed picks the pattern and its turn, colorIdx the colour (null: taken from the seed), size
+   is in pixels. Each r() call uses up one number of the seed's sequence, so adding or moving one changes existing avatars. */
 function avatarSVG(seed, colorIdx, size) {
   const r = mulberry32((seed >>> 0) || 7);
   const ci = colorIdx == null ? Math.floor(r() * AV_COLORS.length) : ((colorIdx % AV_COLORS.length) + AV_COLORS.length) % AV_COLORS.length;
@@ -1239,6 +1312,8 @@ function photoSrc(uri) {
   }
   return _photoUrls.get(uri);
 }
+/* Someone's picture at a size in pixels: their photo, or the generated avatar. obj is a member, or a post or vote that
+   carries avatarSeed and avatarColor. Where those are missing they are worked out from the name. */
 function av(obj, size) {
   const seed = obj && obj.avatarSeed != null ? obj.avatarSeed : hashStr((obj && obj.name) || "?");
   const col = obj && obj.avatarColor != null ? obj.avatarColor : hashStr(((obj && obj.name) || "?") + "c") % AV_COLORS.length;
@@ -1260,8 +1335,12 @@ function titleLine(obj) {
 /* Anything that comes back from the database may have been written by a modified copy of the app, so each piece is checked
    before a screen uses it, and whatever doesn't pass is skipped. The security rules enforce the same limits when data is
    saved; this is the second line of defence, and it also covers anything saved before those limits existed. */
+/* Ids that are safe in a document path, an attribute and a selector. Careful: test() turns a missing value into the text
+   "undefined", which passes, so a field that may be missing needs its own check. */
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const WEEK_KEY = /^\d{4}-W\d{2}$/;
+/* These four return something usable whatever comes in: text cut to max; a number held between lo and hi, or dflt; a number
+   or null; a "data:image/..." or "data:video/..." address, or "". */
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 const num = (v, lo, hi, dflt) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
 const optNum = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -1269,7 +1348,10 @@ const dataUri = (v, kind) => (typeof v === "string" && v.startsWith("data:" + ki
 /* a profile photo is a small JPEG saved inside the member's own entry */
 const PHOTO_PX = 192, PHOTO_MAX = 30000;
 const isPhotoUri = (v) => typeof v === "string" && v.length <= 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
+/* the largest time a Date can hold, in ms; anything larger gives an invalid date */
 const TS_MAX = 8.64e15;
+/* One member as the screens expect it, or null if the id or the document can't be used. The other clean functions work the
+   same way: text is cut, numbers are held in range, and fields they don't know are dropped (only cleanParty keeps those). */
 function cleanMember(id, m) {
   if (!SAFE_ID.test(id) || !m || typeof m !== "object") return null;
   const out = { name: str(m.name, 80).trim() || "?", avatarSeed: optNum(m.avatarSeed), avatarColor: optNum(m.avatarColor), joinedAt: num(m.joinedAt, 0, TS_MAX, 0), bio: str(m.bio, 200) };
@@ -1289,6 +1371,8 @@ function validTask(t) {
     && typeof t.points === "number" && t.points >= 1 && t.points <= 50 && (t.cat == null || (typeof t.cat === "string" && t.cat.length <= 28))
     && (t.addedBy == null || SAFE_ID.test(t.addedBy)) && (t.freq == null || sanitizeGeneratedFreq(t.freq) != null);
 }
+/* The party, with safe versions of the fields the app uses. Unknown fields are kept (...p); loadDemo() writes S.party back as
+   a whole document, so they survive that. `code` is the id the party was opened with, used when the stored code isn't usable. */
 function cleanParty(p, code) {
   if (!p || typeof p !== "object") return null;
   return {
@@ -1300,6 +1384,8 @@ function cleanParty(p, code) {
     demo: p.demo === true, demoSeeded: p.demoSeeded === true,
   };
 }
+/* One post, or null without a usable id, member, week or time: it couldn't be placed in the feed or the standings. photo is
+   "" when the full picture is saved beside the post (see "post pictures"). */
 function cleanEntry(x) {
   if (!x || !SAFE_ID.test(x.id) || !SAFE_ID.test(x.memberId) || !WEEK_KEY.test(x.weekKey) || typeof x.ts !== "number" || !Number.isFinite(x.ts)) return null;
   const out = {
@@ -1315,6 +1401,7 @@ function cleanEntry(x) {
   return out;
 }
 function cleanLog(list) { return (list || []).map(cleanEntry).filter(Boolean); }
+/* Voided posts as { postId: { personId: time } }. isVoid() only looks at the creator's entry. */
 function cleanFlags(map) {
   const out = {};
   for (const [id, voters] of Object.entries(map || {})) {
@@ -1325,6 +1412,7 @@ function cleanFlags(map) {
   }
   return out;
 }
+/* Takes reactions the way the screens use them: { postId: { emoji: { personId: time } } } (see reactionsFromStored below). */
 function cleanReactions(map) {
   const out = {};
   for (const [id, byEmoji] of Object.entries(map || {})) {
@@ -1348,6 +1436,7 @@ function cleanComments(map) {
   }
   return out;
 }
+/* Keeps what the app shows of a past season. The stored standings and the awards other than champion are dropped here. */
 function cleanSeasons(map) {
   const out = {};
   for (const [id, s] of Object.entries(map || {})) {
@@ -1360,6 +1449,9 @@ function cleanSeasons(map) {
   }
   return out;
 }
+/* One penalty vote, or null if it isn't one. key is a week or "overall". byId() keeps the entries of a map whose key is a
+   usable person id and whose value f() accepts. startVoting(), finalizeVote() and reopenVote() write this cleaned copy back
+   as the whole document, so a field missing here is also removed from the database then. */
 function cleanPunishment(key, v) {
   if (!(WEEK_KEY.test(key) || key === "overall") || !v || typeof v !== "object" || !["nominate", "vote", "final"].includes(v.phase)) return null;
   const byId = (o, f) => { const out = {}; if (o && typeof o === "object") for (const [k, val] of Object.entries(o)) if (SAFE_ID.test(k)) { const r = f(val); if (r != null) out[k] = r; } return out; };
@@ -1411,9 +1503,14 @@ function reactionsToStored(data) {
 }
 
 /* ============================ backends ============================ */
+/* The backend for both shared databases: Firestore (through firestoreShim) and the one claude.ai gives an artifact. Methods
+   that belong to a party take its code (c) first. Firestore has extra calls that change one entry without touching the rest
+   (arrayUnion, mergeSet, setAll and so on). Where they are missing, the code reads, changes and writes back, which can lose a
+   change someone else makes at the same moment. makeLocal() below offers the same methods for a single browser. */
 function makeCloud(db) {
   const P = (c) => "parties/" + c;
   const read = async (ref) => { const d = await ref.get(); return d.exists ? d.data() : null; };
+  /* A listener that reports an error never delivers again. Home then offers a reload; pulling to refresh also restarts it. */
   const lost = (what) => (e) => { console.warn("Live updates stopped for " + what, e && e.code); dxCaptureError("sync", e, { what }); S.syncError = true; render(); };
   const watch = (c, sub, each, cb) => db.collection(P(c) + "/" + sub).onSnapshot((s) => { const o = {}; s.docs.forEach((x) => each(o, x)); cb(o); }, lost(sub));
   // the hosted site saves a post's full photo or clip beside the post (media/{id}) and watches only some posts' reactions and comments
@@ -1441,12 +1538,15 @@ function makeCloud(db) {
     async loadBlocks(uid) { const d = await db.doc("blocks/" + uid).get(); return d.exists && d.data() && Array.isArray(d.data().ids) ? d.data().ids : []; },
     async saveBlocks(uid, ids) { await db.doc("blocks/" + uid).set({ ids }); },
     async saveReport(id, data) { await db.doc("reports/" + id).set(data); },
+    /* `data` is the post with its full photo in `photo`. On the hosted site the photo or clip goes to media/{id} in the same
+       write: otherwise the rules refuse a post that has only a small picture. */
     async addEntry(c, id, data) {
       if (!split || !data.thumb) { await db.doc(P(c) + "/log/" + id).set(data); return; } // one document, the photo inside it
       const { photo, video, ...post } = data;
       await db.setAll([{ path: P(c) + "/log/" + id, data: post }, { path: P(c) + "/media/" + id, data: video ? { photo, video } : { photo } }]);
     },
     async getMedia(c, id) { return read(db.doc(P(c) + "/media/" + id)); },
+    /* A void mark on the post (flags/{id}) stays behind: only the party's creator may delete it. */
     async deleteEntry(c, id) {
       // a post's reactions, comments and full picture go with it (best effort), then the post itself
       await Promise.allSettled([db.doc(P(c) + "/comments/" + id).delete(), db.doc(P(c) + "/reactions/" + id).delete(), db.doc(P(c) + "/media/" + id).delete()]);
@@ -1471,6 +1571,7 @@ function makeCloud(db) {
       const next = reactionsToStored(cur);
       if (Object.keys(next).length) await ref.set(next); else await ref.delete();
     },
+    /* Replaces all of a post's reactions, other people's too. Only the demo tools use it: the rules refuse it elsewhere. */
     async setReactions(c, entryId, data) {
       const ref = db.doc(P(c) + "/reactions/" + entryId), next = reactionsToStored(data);
       if (!Object.keys(next).length) { await ref.delete(); } else { await ref.set(next); }
@@ -1493,8 +1594,10 @@ function makeCloud(db) {
     } : {}),
     async addSeason(c, id, data) { await db.doc(P(c) + "/seasons/" + id).set(data); },
     watchSeasons(c, cb) { return watch(c, "seasons", (o, x) => (o[x.id] = x.data()), cb); },
+    /* Calls back only while the party exists. A deletion is announced earlier, by `deleted: true` in the document (deleteParty). */
     watchParty(c, cb) { return db.doc(P(c)).onSnapshot((d) => { if (d.exists) cb(d.data()); }, lost("the party")); },
     watchMembers(c, cb) { return watch(c, "members", (o, x) => (o[x.id] = x.data()), cb); },
+    /* Every post of the party, newest first, without a limit: scores, streaks and badges are worked out from the full list. */
     watchLog(c, cb) { return db.collection(P(c) + "/log").orderBy("ts", "desc").onSnapshot((s) => cb(s.docs.map((x) => ({ id: x.id, ...x.data() }))), lost("the feed")); },
     watchFlags(c, cb) { return watch(c, "flags", (o, x) => (o[x.id] = (x.data() || {}).voters || {}), cb); },
     watchPunishments(c, cb) { return watch(c, "punishments", (o, x) => (o[x.id] = x.data()), cb); },
@@ -1517,6 +1620,9 @@ function makeCloud(db) {
     },
   };
 }
+/* The same methods on localStorage, for a page with no shared database: one person, one browser. Each collection of a party is
+   one key ("rcpt:l:ABCDE" holds all its posts) and is written again as a whole on every change. The "storage" event carries
+   changes to other tabs. There is no getMedia or watch...For here: photos stay inside the posts. */
 function makeLocal() {
   const K = (s) => "rcpt:" + s;
   const rd = (k) => { try { return JSON.parse(localStorage.getItem(K(k)) || "null"); } catch { return null; } };
@@ -1541,6 +1647,7 @@ function makeLocal() {
     },
     async setFlags(c, entryId, voters) { const f = rd("f:" + c) || {}; if (!voters || !Object.keys(voters).length) delete f[entryId]; else f[entryId] = voters; wr("f:" + c, f); },
     async savePunishment(c, key, data) { const p = rd("pu:" + c) || {}; p[key] = data; wr("pu:" + c, p); },
+    /* Merges maps one level deep, as the Firestore version does: a new ballot joins the others. Lists are replaced. */
     async patchPunishment(c, key, patch) {
       const p = rd("pu:" + c) || {}; const cur = p[key]; if (!cur) throw new Error("gone");
       const next = { ...cur };
@@ -1625,6 +1732,7 @@ const SOUNDS = {
   ok: [[784, 784, 0.09, 0.055, "sine", 0], [1175, 1175, 0.16, 0.055, "sine", 0.085]],
   warn: [[330, 220, 0.12, 0.07, "triangle", 0]],
 };
+/* Play one of SOUNDS. An unknown kind plays "tap". Does nothing when the Sounds switch is off or there is no Web Audio. */
 function sound(kind) {
   if (!getPrefs().sounds) return;
   const notes = SOUNDS[kind] || SOUNDS.tap;
@@ -1672,6 +1780,7 @@ if (NATIVE) {
     }).observe(document.body, { childList: true, subtree: true });
   } catch {}
   try {
+    // iOS hands the app no links yet: the project has no Associated Domains entitlement or URL scheme (docs/APPSTORE.md)
     const app = plugin("App");
     if (app && app.addListener) app.addListener("appUrlOpen", (ev) => {
       try { const u = new URL(ev.url); const j = u.searchParams.get("join"); if (j) { location.href = u.origin === location.origin ? u.pathname + u.search : "/?join=" + encodeURIComponent(j); } } catch {}
@@ -1680,8 +1789,11 @@ if (NATIVE) {
 }
 
 /* ============================ app lock (Face ID, Touch ID or the iPhone passcode) ============================
-   Optional, iPhone app only. When it's on, opening the app, or coming back to it after a while, asks the phone to confirm it's you. */
+   Optional, iPhone app only. When it's on, opening the app or coming back to it, however briefly, asks the phone to confirm it's you. */
+/* "1" is on. The switch belongs to the phone, not to an account, so it stays on after logging out. */
 const lockOn = () => { try { return localStorage.getItem("rcpt:lock") === "1"; } catch { return false; } };
+/* Can this phone confirm who is holding it? Sets S.lockAvail, which only decides whether Settings shows the switch. It doesn't
+   turn off a lock that is already on: if the phone's passcode is removed later, there is no way left to unlock. */
 async function lockCheck() {
   if (!NATIVE) return false;
   try { const b = plugin("BiometricAuthNative"); const r = b && (await b.checkBiometry()); S.lockAvail = !!(r && (r.isAvailable || r.deviceIsSecure)); }
@@ -1693,16 +1805,21 @@ async function lockAsk() {
   const b = plugin("BiometricAuthNative"); if (!b) throw new Error("no plugin");
   await b.internalAuthenticate({ reason: "Unlock Receipts", allowDeviceCredential: true, cancelTitle: "Cancel" });
 }
+/* Ask the phone to confirm, and show the app again if it does. If that is cancelled or fails, the lock screen stays with its
+   button. lockBusy keeps a second prompt from opening on top of the first. */
 async function unlock() {
   if (S.lockBusy) return; S.lockBusy = true;
   try { await lockAsk(); S.locked = false; haptic("ok"); dx("lock", { a: "ok" }); }
   catch (e) { dx("lock", { a: "fail", c: dxClean(e && e.code, 40) }); }
   S.lockBusy = false; render();
 }
+/* Not called from anywhere now. Locking happens in the listener below (going to the background) and in render() (opening). */
 function maybeLock() { if (NATIVE && lockOn() && S.pid && !S.loggedOut && S.party) { S.locked = true; render(); unlock(); } }
 function lockHtml() {
   return `<div class="lockscreen" role="dialog" aria-modal="true" aria-label="Receipts is locked"><div class="lock-in"><div class="ta-logo">${LOGO}</div><h2>Receipts is locked</h2><p>Use Face ID or your passcode to open it.</p><button class="btn" data-act="unlock">Unlock</button></div></div>`;
 }
+// _hiddenAt is recorded but not read (there is no grace period).
+// _lockChecked: render() has applied the lock once since the page loaded.
 let _hiddenAt = 0, _lockChecked = false;
 if (NATIVE) {
   Promise.resolve().then(lockCheck); // once the whole script has run: it writes to S, which is declared further down
@@ -1749,9 +1866,20 @@ function statusBarFor(dark) {
 }
 applyTheme();
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (themePref() === "system") applyTheme(); }); } catch {}
+/* The switches in Settings: autoplay (videos play while scrolling), sounds, and stats (first-visit statistics, docs/FTUE.md).
+   ticker is left over from a removed feature and nothing reads it. A new switch needs its default in both places below. */
 function getPrefs() { try { return { autoplay: true, ticker: true, sounds: true, stats: true, ...JSON.parse(localStorage.getItem("rcpt:prefs") || "{}") }; } catch { return { autoplay: true, ticker: true, sounds: true, stats: true }; } }
 function setPref(k, v) { localStorage.setItem("rcpt:prefs", JSON.stringify({ ...getPrefs(), [k]: v })); }
 
+/* Everything the screens are drawn from. Nothing in here is saved by itself; what must survive a reload goes to the backend or to
+   localStorage. In order:
+     start-up  backend (makeCloud or makeLocal), ready, pid (my id: the Firebase uid on the hosted site, selfId() elsewhere)
+     party     party to media: the open party, filled by startWatchers() through the clean...() functions
+     screen    tut, tab, youPage, profileId, modal ({ type, ... }: the open sheet), lightbox (a post's id), and the filters
+     setup     onbMode ("choose", "create", "join"), onbStep ("basics", "mode", "theme", "review"), onbDraft, draftAv, invite
+     post      draftPhoto, draftVideo, draftNote, draftBusy (null, or a number while a video is being processed)
+   A field that belongs to one party must be cleared in resetActiveParty(), or the next party starts with the old one's value.
+   Added later, so not listed here: user, authForm, blocked, inv, report, crop, locked, lockAvail, lockBusy, accountBusy. */
 const S = {
   backend: null, ready: false, pid: null, switchingParty: false, sampleAvailable: null,
   party: null, members: {}, log: [], flags: {}, punishments: {}, reactions: {}, seasons: {}, comments: {}, media: {},
@@ -1768,6 +1896,8 @@ const S = {
   rivalA: null, rivalB: null, confirmEndSeason: false,
   confirmDeleteParty: false, deletingParty: false,
 };
+/* My id outside the hosted site: a random one made for this browser. On the hosted site onAuth() sets S.pid to the Firebase uid
+   and this isn't used. */
 function selfId() {
   let id = localStorage.getItem("rcpt:self");
   if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : rid() + rid() + rid(); localStorage.setItem("rcpt:self", id); }
@@ -1779,13 +1909,20 @@ function selfId() {
    collection that the people using the app can't read (firestore.rules). The site's owner reads it with scripts/admin.mjs
    (see docs/ADMIN.md). It records which screens open, which buttons are pressed, a few results (a post was made, an AI suggestion
    worked or failed) and errors. It never records what people write (names, captions, comments) or their photos.
+   The one exception is the text of a note sent from Settings > Send feedback.
    Nothing in here is allowed to throw, change what's on screen, or get in the way: every entry point is wrapped. */
 const BUILD_ID = "__BUILD__"; // build.mjs puts the real build id here
+/* On for every hosted build, also with the emulators, unless firebase-config.json says "diag": false.
+   rcpt:dx keeps events that weren't sent, rcpt:dxnext the earliest time (ms) of the next report. DX_GAP is in ms. */
 const DX_ON = HOSTED && window.RCPT_FIREBASE.diag !== false;
 const DX_KEY = "rcpt:dx", DX_NEXT = "rcpt:dxnext";
 const DX_MAX_CHARS = 20000, DX_MAX_QUEUE = 400, DX_MAX_ACTS = 400, DX_GAP = 75000; // the server allows one report a minute
+/* data-act names that aren't recorded as a button press: fields, the backdrop and placeholders. */
 const DX_QUIET = new Set(["noop", "scrim", "inv-to", "inv-msg", "crop-zoom", "pf-file", "report-note"]);
+/* State of the reports for one page load. q: events waiting, each { t: time, k: kind, u: account id, p: party code, d: details }.
+   sid: id of this page load. seen: errors already recorded, by fingerprint. off: gave up after 8 refused reports, until a reload. */
 const DX = { q: [], sid: rid() + rid(), shownAt: Date.now(), view: "", seen: {}, acts: 0, busy: false, fails: 0, timer: 0, nextTry: 0, sessionSent: false, perfSent: false, how: "", fbMs: 0, off: false, inErr: false };
+/* Text cut to n characters, with embedded pictures (data: addresses) taken out. Any other text stays as it is. */
 const dxClean = (s, n) => String(s == null ? "" : s).replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{16,}/gi, "data:…").slice(0, n);
 
 /* Record one thing that happened. `urgent` ones (errors, feedback) are sent as soon as the server's one-a-minute limit allows. */
@@ -1802,10 +1939,14 @@ function dx(kind, data, urgent) {
     if (urgent) dxFlush(); else dxSchedule();
   } catch {}
 }
+/* Plan the next report. One timer at a time: while one is running a call does nothing, even if it asks for less time. */
 function dxSchedule(ms) {
   if (!DX_ON || DX.off || DX.timer) return;
   DX.timer = setTimeout(() => { DX.timer = 0; dxFlush(); }, ms != null ? ms : Math.max(20000, DX.nextTry - Date.now()));
 }
+/* Send one report, if someone is signed in and the gap since the last one has passed. Only events recorded before sign-in or by
+   this account go along, so a shared phone never reports one person's actions as another's. The report and the sender's
+   telemetry_state marker are one write, because the rules check them together. */
 async function dxFlush() {
   if (!DX_ON || DX.off || DX.busy || !DX.q.length) return;
   try {
@@ -1880,9 +2021,12 @@ function dxTrackView() {
     }
   } catch {}
 }
+/* The furthest point reached on the open screen, in percent. Screens with 40 px or less to scroll don't count. */
 function dxScroll() {
   try { const el = document.scrollingElement || document.documentElement, room = (el.scrollHeight || 0) - (window.innerHeight || 0); if (room > 40) DX.maxScroll = Math.max(DX.maxScroll || 0, Math.min(100, Math.round(((el.scrollTop || 0) / room) * 100))); } catch {}
 }
+/* The details of the `session` event. `pwa` is also true inside the iPhone app (see isStandalone), so reports can't tell the
+   app from a page installed on the home screen. */
 function dxDevice() {
   const out = { fb: DX.fbMs };
   try {
@@ -1907,6 +2051,7 @@ function dxCaptureError(src, err, extra) {
     const msg = dxClean(err && err.message != null ? err.message : err, 200) || "unknown";
     const stack = dxClean(err && err.stack, 600).split("\n").slice(0, 6).join("\n");
     const code = err && err.code ? dxClean(err.code, 60) : "";
+    // the same four parts as errorGroups in scripts/admin-lib.mjs, so what counts as one error here is one group there
     const fp = src + "|" + code + "|" + msg.slice(0, 80) + "|" + (stack.split("\n")[1] || "").trim().slice(0, 80);
     const rec = DX.seen[fp] || (DX.seen[fp] = { n: 0 });
     rec.n++;
@@ -1921,6 +2066,8 @@ function dxFlushThen(fn) {
   const go = () => { if (!done) { done = true; fn(); } };
   try { Promise.race([dxFlush(), new Promise((r) => setTimeout(r, 1500))]).then(go, go); } catch { go(); }
 }
+/* Leaving the app: record how long it was on screen (seconds), keep what is waiting and try to send it.
+   `views` and `acts` count from the page load, not from the last return. */
 function dxVisibility() {
   try {
     if (document.hidden) { dxScroll(); dx("hide", { dur: Math.round((Date.now() - DX.shownAt) / 1000), v: DX.view, views: DX.nViews || 0, acts: DX.acts, sc: DX.maxScroll || 0 }); dxSave(); dxFlush(); }
@@ -1949,6 +2096,8 @@ if (DX_ON) {
    It is off unless the site's config has ftue.url, on devices that used the app before this was added, when the browser asks
    not to be tracked, and when switched off in Settings. Nothing here may throw, change the screen or get in the way. */
 const FTUE_URL = (() => { try { const f = HOSTED && window.RCPT_FIREBASE.ftue; return f && f.url ? String(f.url).replace(/\/+$/, "") : ""; } catch { return ""; } })();
+/* Times are in ms: five minutes on screen, within a day of the first opening. FTUE_MAX: events one device may record.
+   FTUE_QUEUE: events kept while they can't be sent. FTUE_BATCH: events per request (the server takes up to 40). */
 const FTUE_KEY = "rcpt:ftue", FTUE_WINDOW = 300000, FTUE_EXPIRY = 86400000, FTUE_MAX = 300, FTUE_QUEUE = 200, FTUE_BATCH = 20;
 /* name: [most times it is recorded, the property that limit is counted by]. Must match server/ftue/catalog.mjs (a test checks). */
 const FTUE_EVENTS = {
@@ -1967,9 +2116,15 @@ const FTUE_EVENTS = {
   setting_changed: [2, "key"], feedback_opened: [2], feedback_sent: [2], error_seen: [3, "src"], offline: [3], app_hidden: [15], app_returned: [15],
   logged_out: [1], account_deleted: [1], ftue_ended: [1],
 };
+/* The milestones in their usual order. They are sent sooner than other events and listed in ftue_ended.
+   Must equal STEPS in server/ftue/catalog.mjs (a test checks). */
 const FTUE_STEPS = ["app_opened", "auth_screen_viewed", "auth_submitted", "signed_up", "chooser_viewed", "party_entered", "tour_started", "tour_ended", "home_viewed", "composer_opened", "media_added", "task_picked", "post_submitted", "post_succeeded", "invite_opened", "invite_sent", "reaction_added", "comment_sent"];
+/* `st` is what is saved under rcpt:ftue: id (random number of the device), start, active (ms on screen), seq, n (times each event
+   was recorded), got (milestone: ms on screen when reached), q (events not sent yet), done and why, signedIn, entry.
+   It stays after the visit ends, so the device isn't counted as new again. The other fields last for one page load. */
 const FTUE = { on: false, st: null, session: "", shownAt: 0, hiddenAt: 0, scr: "", timer: 0, sendTimer: 0, sendAt: 0, viewTimer: 0, busy: false, fails: 0, nextTry: 0, listening: false };
 
+/* A random id in UUID form. With `timed` it is version 7, which starts with the time, so later ids sort after earlier ones. */
 function ftueUuid(timed) {
   const b = new Uint8Array(16); crypto.getRandomValues(b);
   if (timed) { let t = Date.now(); for (let i = 5; i >= 0; i--) { b[i] = t % 256; t = Math.floor(t / 256); } }
@@ -1981,8 +2136,11 @@ function ftueLoad() { try { const s = JSON.parse(localStorage.getItem(FTUE_KEY) 
 function ftueSave() { try { if (FTUE.st) localStorage.setItem(FTUE_KEY, JSON.stringify(FTUE.st)); } catch {} }
 /* anything else the app ever saved here means this isn't the first time (an invite code is saved before this runs, so it doesn't count) */
 function ftueDeviceUsed() { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ""; if (k.startsWith("rcpt:") && k !== FTUE_KEY && !k.startsWith("rcpt:invite")) return true; } } catch {} return false; }
+/* True when the browser asks not to be tracked or "Share setup stats" is off. If that can't be read, it counts as a refusal. */
 function ftueRefused() { try { return navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || window.doNotTrack === "1" || getPrefs().stats === false; } catch { return true; } }
 
+/* Called once at the end of the script, before boot(), so that the sign-in screen is part of the visit. After a refusal it empties
+   what was waiting and doesn't start. A device that used the app before is marked as done and never records anything. */
 function ftueInit() {
   if (!FTUE_URL) return;
   try {
@@ -2030,6 +2188,7 @@ function ftue(name, props) {
     ftueSchedule(milestone ? 800 : 4000);
   } catch {}
 }
+/* Close the first visit for good on this device, with a summary. Reasons: time, expired, returning, logout, deleted. */
 function ftueEnd(reason) {
   if (!FTUE.on) return;
   try {
@@ -2046,6 +2205,7 @@ function ftueArm() {
 }
 
 /* ---- sending: small batches; kept on the device until the server says it has them ---- */
+/* Send in `ms` milliseconds. An earlier send that is already planned stays; after a failure nothing goes out before nextTry. */
 function ftueSchedule(ms) {
   if (!FTUE_URL || !FTUE.st) return;
   const at = Math.max(Date.now() + ms, FTUE.nextTry);
@@ -2053,6 +2213,8 @@ function ftueSchedule(ms) {
   clearTimeout(FTUE.sendTimer); FTUE.sendAt = at;
   FTUE.sendTimer = setTimeout(() => { FTUE.sendTimer = 0; ftueFlush(); }, Math.max(0, at - Date.now()));
 }
+/* Coarse facts about the device, each from a short list. They must match CONTEXT in server/ftue/catalog.mjs: the server drops
+   any other value without an error. */
 function ftueContext() {
   const c = {};
   try {
@@ -2067,6 +2229,9 @@ function ftueContext() {
   } catch {}
   return c;
 }
+/* Send the oldest events. They leave the queue once the server has them, or says that it never will (400, 413). Ids it returns
+   under `retry` stay. After 8 failures it stops until the connection comes back or the page is reloaded.
+   text/plain keeps this a simple request, which browsers send without asking the server first (CORS preflight). */
 async function ftueFlush() {
   const st = FTUE.st;
   if (!FTUE_URL || !st || FTUE.busy || !st.q.length || FTUE.fails >= 8 || navigator.onLine === false) return;
@@ -2085,6 +2250,8 @@ async function ftueFlush() {
 }
 
 /* ---- noticing things ---- */
+/* The open screen as a short label, like dxViewKey but with names of its own (auth, chooser, tour, lock, loading).
+   A label has to fit SCREEN_RE in server/ftue/catalog.mjs, or the server leaves it out. */
 function ftueScreen() {
   try {
     if (!S.ready || S.switchingParty) return "loading";
@@ -2209,6 +2376,7 @@ function ftueScroll() {
     if (at >= 90) ftue("feed_scrolled", { depth: 90 });
   } catch {}
 }
+/* The five-minute clock stops while the app is hidden. What is waiting is sent at once, because the person may not come back. */
 function ftueVisibility() {
   if (!FTUE.st) return;
   try {
@@ -2254,6 +2422,8 @@ const partiesKey = () => (HOSTED && S.pid ? "rcpt:parties:" + S.pid : "rcpt:part
 function myParties() {
   try { return JSON.parse(localStorage.getItem(partiesKey()) || "[]"); } catch { return []; }
 }
+/* Put a party at the top of the list (at most 20), on this device and in the account. `mine`: this person created it;
+   when it is left out, the earlier value stays. */
 function rememberParty(code, name, mine) {
   const prev = myParties().find((p) => p.code === code);
   const list = myParties().filter((p) => p.code !== code);
@@ -2262,6 +2432,7 @@ function rememberParty(code, name, mine) {
   localStorage.setItem(partiesKey(), JSON.stringify(list.slice(0, 20)));
   if (HOSTED && _fb && S.pid) _fb.db.doc("users/" + S.pid + "/parties/" + code).set(rec).catch(() => {});
 }
+/* Take a party off the list. `left` means that the person left it; without it the party no longer exists. */
 function forgetParty(code, left) {
   const rec = myParties().find((p) => p.code === code);
   localStorage.setItem(partiesKey(), JSON.stringify(myParties().filter((p) => p.code !== code)));
@@ -2275,7 +2446,7 @@ function forgetParty(code, left) {
 
 /* "Notifications" in a claude.ai Artifact can't mean real OS push — there's no service-worker
    push infrastructure exposed to this environment. This is the honest equivalent: a persisted
-   per-party "last seen" timestamp, so a red dot on the HQ tab survives closing and reopening the
+   per-party "last seen" timestamp, so the dot on the Home tab survives closing and reopening the
    app and tells you the party did something without you, exactly like a real activity badge. */
 function lastSeenKey(code) { return "rcpt:seen:" + code; }
 function getLastSeen(code) { return +(localStorage.getItem(lastSeenKey(code)) || 0); }
@@ -2289,9 +2460,10 @@ function hasUnseenActivity() {
 
 /* ============================ scoring ============================ */
 const memberCount = () => Object.keys(S.members).length;
-/* Only the party's creator can void a task — flags[entryId] now holds at most one key,
-   the owner's id, once they've voided it. Derived, never stored. */
+/* Voiding: only the party's creator can void a post. flags[entryId] then holds one key, the creator's id, with the time.
+   isVoid() below reads it; undoing the void removes the key. */
 function partyMode() { return (S.party && S.party.mode) || "personal"; }
+/* The party's creator. Without a valid ownerId, the member who joined first (then the lowest id) counts as the creator. */
 function partyOwnerId() {
   if (S.party && S.party.ownerId) return S.party.ownerId;
   const ids = Object.keys(S.members);
@@ -2301,6 +2473,7 @@ function partyOwnerId() {
     return a !== b ? (a < b ? id : best) : (id < best ? id : best);
   });
 }
+/* Category names in the order they first appear in the task list. weeklyQuests() draws by position, so the order matters. */
 function partyCategories() {
   return [...new Set(((S.party && S.party.customTasks) || []).map((t) => t.cat || "Goals"))];
 }
@@ -2309,6 +2482,8 @@ function isVoid(entryId) {
   return !!(f && oid && f[oid]);
 }
 
+/* A member's posts that count in a period: a week key such as "2026-W51", or "overall". Voided posts are left out. Scores, post
+   counts and challenges all go through here. */
 function entriesFor(memberId, period, category) {
   return S.log.filter((e) => e.memberId === memberId && !isVoid(e.id) && (period === "overall" || e.weekKey === period) && (!category || e.category === category));
 }
@@ -2350,6 +2525,7 @@ function freqBadge(freq) {
   if (freq.type === "cooldown") return freq.hours % 24 === 0 ? "every " + (freq.hours / 24) + "d" : "every " + freq.hours + "h";
   return "";
 }
+/* Why a limited task can't be posted right now, as the text of a toast. Only makes sense after freqCapReached() returned true. */
 function freqWaitMessage(memberId, task) {
   const freq = taskFreq(task);
   if (!freq) return "Already posted";
@@ -2363,6 +2539,8 @@ function freqWaitMessage(memberId, task) {
   }
   return "Already posted today. It resets at midnight";
 }
+/* Current streak: days in a row with a post that counts, ending today, or yesterday while there is nothing yet today. Days are
+   calendar days in the time zone of the person looking. */
 function streakFor(memberId) {
   const days = new Set(S.log.filter((e) => e.memberId === memberId && !isVoid(e.id)).map((e) => dayKey(e.ts)));
   if (!days.size) return 0;
@@ -2372,6 +2550,8 @@ function streakFor(memberId) {
   while (days.has(k)) { n++; d.setDate(d.getDate() - 1); k = dayKey(d.getTime()); }
   return n;
 }
+/* The standings of a period: every current member, also those without posts and those who joined later, by points and then name.
+   streak is always today's streak, whatever the period. */
 function ranked(period) {
   const rows = Object.entries(S.members).map(([id, m]) => ({
     id, m, pts: scoreFor(id, period), count: entriesFor(id, period).length, streak: streakFor(id),
@@ -2380,11 +2560,15 @@ function ranked(period) {
   rows.forEach((r, i) => { r.rank = i === 0 || rows[i - 1].pts !== r.pts ? i + 1 : rows[i - 1].rank; });
   return rows;
 }
+/* Week keys with at least one post by anyone, plus this week, newest first. Weeks without posts are missing, so the next one in
+   the list isn't always the calendar week before. */
 function knownWeeks() {
   const set = new Set([THIS_WEEK]);
   S.log.forEach((e) => e.weekKey && set.add(e.weekKey));
   return [...set].sort().reverse();
 }
+/* Who is in last place, or null with fewer than two members or no points at all. drawn: several share the lowest score and
+   one was picked. all: everybody has the same score. openVote() saves the result as the target; later posts don't change it. */
 function lowScorer(period) {
   const b = ranked(period);
   if (b.length < 2 || !b.some((r) => r.pts > 0)) return null;
@@ -2398,13 +2582,16 @@ function lowScorer(period) {
 }
 
 /* ---- game helpers: week clock, movement vs. yesterday, running totals ---- */
+/* Both are emptied at the start of every render() and when the week changes. Between two draws weekBoard() can be out of date;
+   code that has just changed S.log uses ranked() or rankOf() instead. */
 let _memo = {}, _runCache = null;
 const memo = (k, fn) => (k in _memo ? _memo[k] : (_memo[k] = fn()));
 const weekBoard = (wk) => memo("rk:" + wk, () => ranked(wk));
 const finishedWeeks = () => knownWeeks().filter((wk) => wk !== THIS_WEEK);
 function rankOf(id, period) { const r = ranked(period).find((x) => x.id === id); return r ? r.rank : null; }
 function weekNum(key) { const m = /W(\d+)$/.exec(key || ""); return m ? +m[1] : ""; }
-/* The weekly contest locks at the next Monday 00:00, local time — the same boundary isoWeekKey() uses. */
+/* The week ends at the next Monday 00:00 on this device's clock, the same boundary isoWeekKey() uses. Nothing is closed
+   then: voiding or deleting an old post still changes that week's standings. */
 function weekEndsAt() {
   const d = new Date(); d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
@@ -2442,11 +2629,14 @@ function runningTotals() {
   });
   return (_runCache = out);
 }
+/* Finished weeks in first place, shared first places included. headToHead() counts weeks one member beat another instead. */
 function weeksWon(id) { return finishedWeeks().filter((wk) => weekBoard(wk).some((r) => r.id === id && r.rank === 1 && r.pts > 0)).length; }
 function timesPenalized(id) { return Object.values(S.punishments).filter((v) => v.phase === "final" && v.targetId === id).length; }
 function bestWeekPts(id) { return Math.max(0, ...knownWeeks().map((wk) => scoreFor(id, wk))); }
 
 /* ---- category champions ---- */
+/* Top scorer per category. On equal points it is the one with the newest post, because S.log is sorted newest first. A category
+   whose top scorer is no longer a member is left out. */
 function categoryLeaders(period) {
   const byCat = {};
   S.log.forEach((e) => {
@@ -2466,10 +2656,12 @@ function categoryLeaders(period) {
 }
 
 /* ---- personal trend ---- */
+/* Points in the last weeks that have posts, oldest first, for the bars on a profile. */
 function weeklyTotals(memberId, limit) {
   return knownWeeks().slice(0, limit || 8).reverse().map((w) => ({ w, pts: scoreFor(memberId, w) }));
 }
 /* ---- rivalries ---- */
+/* aWins / bWins: weeks in which one had more points than the other, the current week included. Equal weeks count for neither. */
 function headToHead(idA, idB) {
   let aWins = 0, bWins = 0;
   knownWeeks().forEach((w) => { const a = scoreFor(idA, w), b = scoreFor(idB, w); if (a > b) aWins++; else if (b > a) bWins++; });
@@ -2482,6 +2674,8 @@ function headToHead(idA, idB) {
 }
 
 /* ---- weekly statement ---- */
+/* Figures for the weekly summary. prevTotal is the last earlier week with a post by anyone, which may not be the calendar week
+   before; null for "overall" and when there is no earlier week. */
 function weekStatement(memberId, period) {
   const entries = entriesFor(memberId, period);
   const byCat = {};
@@ -2499,6 +2693,8 @@ function weekStatement(memberId, period) {
 }
 
 const now = () => Date.now();
+/* Roughly how many records this party takes up. Shown against a limit of 5,000 in the claude.ai version, and checked before demo
+   activity is added. */
 function estimatedDocCount() {
   if (!S.party) return 0;
   return 1 + memberCount() + S.log.length + Object.keys(S.flags).length + Object.keys(S.punishments).length
@@ -2525,7 +2721,12 @@ async function saved(task, undo, message) {
    until the post is sent or the sheet is closed on purpose. A video only lives in memory, so it is not kept. */
 let _draftPhotoSaved = null;
 const _pendingPosts = new Set(); // posts shown as "Sending…" until the server has them (offline, that can be a while)
+/* Where the draft is kept, one per person and party: rcpt:draft:<uid>:<code> holds { task: task id or null, note, at: ms },
+   and the same key with ":photo" holds the picture as a data URI. Null while no party is open. */
 function draftKey() { return S.party && S.pid ? "rcpt:draft:" + S.pid + ":" + S.party.code : null; }
+/* Writes what is in the post sheet to the draft, or removes the draft when the sheet is empty. Call it after every change to
+   S.draftPhoto, S.draftNote or the chosen task. _draftPhotoSaved is the picture last written, so typing a caption doesn't write
+   a picture of up to 220,000 characters again on every key. */
 function draftSync() {
   const k = draftKey(), m = S.modal;
   if (!k || !m || (m.type !== "log" && m.type !== "create")) return;
@@ -2541,6 +2742,8 @@ function draftClear() {
   if (!k) return;
   try { localStorage.removeItem(k); localStorage.removeItem(k + ":photo"); } catch {}
 }
+/* The saved draft as { task, note, photo }, or null when there is none, it is over three days old or it can't be read.
+   task is only an id: the caller checks that the task still exists. */
 function draftLoad() {
   const k = draftKey();
   if (!k) return null;
@@ -2551,6 +2754,8 @@ function draftLoad() {
     return { task: d.task || null, note: String(d.note || "").slice(0, 240), photo: /^data:image\//.test(photo) ? photo : null };
   } catch { return null; }
 }
+/* Opens the post sheet and restores a saved draft. The draft's task comes back only if it is still on the party's list and not at
+   its limit. Setting S.modal directly (as tut-post and story-open do) skips the draft. */
 function openComposer(quick) {
   S.profileId = null; S.logQ = ""; S.logCat = "all";
   S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = "";
@@ -2565,6 +2770,10 @@ function openComposer(quick) {
   render();
   if (d && (S.draftPhoto || S.draftNote || task)) { ftue("draft_restored"); toast("Draft restored"); }
 }
+/* Saves a post to parties/{code}/log/{id}. photo is a data URI, and the clip's still when video is given. The task's name, points
+   and category are copied into the post, so later changes to the task don't change it. The post goes into S.log before it is saved,
+   so scores, limits and the feed change at once; if the save fails it is taken out and the sheet reopens with the picture and
+   caption. While the hosted site is offline the save stays pending, so the code after it runs only once the phone is back online. */
 async function commitEntry(task, note, photo, video) {
   if (!photo) { ftue("form_blocked", { why: "no_media" }); return toast("Add a photo or video to post this"); }
   if (freqCapReached(S.pid, task)) { ftue("form_blocked", { why: "cap" }); return toast(freqWaitMessage(S.pid, task)); }
@@ -2602,12 +2811,16 @@ async function commitEntry(task, note, photo, video) {
   if (ok) dx("post", { pts, media: video ? "video" : "photo", note: !!entry.note });
   if (ok) toast(after ? (before && after < before ? "Posted. Up to #" + after : "Posted. You're #" + after) : "Posted +" + pts + " pts");
 }
+/* Deletes a post with its comments, reactions and full picture (see deleteEntry in makeCloud). It doesn't ask first, and a void
+   flag on the post stays behind in flags/{id}. */
 async function removeEntry(id) {
   const prev = S.log;
   S.log = S.log.filter((e) => e.id !== id);
   render();
   if (await saved(() => S.backend.deleteEntry(S.party.code, id), () => { S.log = prev; }, "Couldn't delete that post. Try again.")) toast("Deleted");
 }
+/* Voids a post or lifts the void. Only the party's creator may; firestore.rules checks it as well. Stored in flags/{entryId} as
+   { voters: { <creator's uid>: ms } }. A voided post stays in the feed but counts for nothing (isVoid). */
 async function toggleVoid(entryId) {
   const oid = partyOwnerId();
   if (S.pid !== oid) return;
@@ -2622,11 +2835,15 @@ async function toggleVoid(entryId) {
   const ok = await saved(() => S.backend.setFlags(S.party.code, entryId, cur), () => { if (prev) S.flags[entryId] = prev; else delete S.flags[entryId]; });
   if (ok) toast(nowVoiding ? "Post voided" : "Void removed");
 }
+/* The only reactions the app saves or shows; anything else in the database is ignored. The first is the heart button and the double
+   tap. firestore.rules allows five per person and post, so a longer list needs a change there too. */
 const REACTION_EMOJI = ["❤️", "🔥", "👏", "😂", "💪"];
 function reactionCounts(entryId) {
   const r = S.reactions[entryId] || {};
   return REACTION_EMOJI.map((e) => ({ e, n: Object.keys(r[e] || {}).length, mine: !!(r[e] && r[e][S.pid]) }));
 }
+/* Adds one of your reactions to a post, or takes it back. _win.ensure first makes sure this post's reactions are being watched;
+   without it the next update from the window would remove the new reaction from the screen again. */
 async function toggleReaction(entryId, emoji) {
   if (!REACTION_EMOJI.includes(emoji)) return;
   if (_win) _win.ensure([entryId]);
@@ -2643,8 +2860,10 @@ async function toggleReaction(entryId, emoji) {
   if (ok && adding) ftue("reaction_added");
 }
 
-const MAX_COMMENTS = 200; // per entry — a soft guardrail, not a real limit any friend group would hit
+const MAX_COMMENTS = 200; // per post; firestore.rules refuses a longer list as well
 let _expandedComments = new Set();
+/* Appends a comment of at most 240 characters. The rules only allow adding to the list, so a comment can't be edited or removed
+   on its own; it goes when the post is deleted. */
 async function addComment(entryId, text) {
   text = (text || "").trim().slice(0, 240);
   if (!text) return;
@@ -2683,6 +2902,8 @@ async function removeFromParty(field, item, message) {
   render();
   return saved(() => S.backend.arrayDel(code, field, item), () => { S.party = prev; }, message);
 }
+/* Changes some fields of your own member document and saves the whole document. avatarPhoto: "" removes the photo.
+   Resolves to false if the save failed and the old profile was put back. */
 async function saveMyProfile(patch) {
   const prev = S.members[S.pid];
   S.members[S.pid] = { ...prev, ...patch };
@@ -2705,10 +2926,13 @@ function cropZoomTo(c, z, fx, fy) {
   const a = cropMetrics(c); c.tx = fx - px * a.s; c.ty = fy - py * a.s;
   return cropClamp(c);
 }
+/* The part of the picture inside the window, in the picture's own pixels: a square of `size` with its corner at sx, sy. */
 function cropRect(c) {
   const m = cropMetrics(c), size = Math.min(c.V / m.s, c.w, c.h);
   return { sx: Math.min(Math.max(0, -c.tx / m.s), c.w - size), sy: Math.min(Math.max(0, -c.ty / m.s), c.h - size), size };
 }
+/* That square as a JPEG data URI of PHOTO_PX by PHOTO_PX, with the quality lowered until it is under PHOTO_MAX characters.
+   Returns "" if the result is not a photo the database would accept (isPhotoUri). */
 function cropToUri(c) {
   const r = cropRect(c), cv = document.createElement("canvas");
   cv.width = cv.height = PHOTO_PX;
@@ -2719,6 +2943,9 @@ function cropToUri(c) {
   while (url.length > PHOTO_MAX && q > 0.4) { q -= 0.08; url = cv.toDataURL("image/jpeg", q); }
   return isPhotoUri(url) ? url : "";
 }
+/* Opens the crop window for a chosen file. S.crop holds the picture (url, im, w, h), its zoom and place (z, tx, ty) and V, the
+   window's width in px, which is 0 until the window has been drawn. draft is true during setup, when there is no member document
+   yet: the photo then goes to S.draftAv instead of being saved. */
 function startCrop(file) {
   if (!file || !/^image\//.test(file.type || "")) return toast("Choose a photo");
   const url = URL.createObjectURL(file), im = new Image();
@@ -2790,8 +3017,10 @@ document.addEventListener("wheel", (e) => {
 /* ============================ AI task generation (sample capability) ============================ */
 const MIN_AI_PTS = 3, MAX_AI_PTS = 40, MAX_AI_TASKS = 30, MAX_AI_CATS = 8;
 const MIN_AI_TASK_COUNT = 5, MAX_AI_TASK_COUNT = 30, DEFAULT_AI_TASK_COUNT = 15;
-const MAX_AI_GENERATIONS = 5; // per party, counts only confirmed/written generations
+const MAX_AI_GENERATIONS = 5; // per party: themeGenCount starts at 1 with a generated list and goes up on every save from the Regenerate sheet, hand edits included
 
+/* The build...Prompt() functions are only used on claude.ai. The hosted site runs the templates in prompts-src/ instead,
+   so a change in wording has to be made in both places. `avoid` is one string of existing task names, or "". */
 function buildTaskGenPrompt(themeText, count, avoid) {
   const catCount = clamp(Math.round(count / 4), 2, 8);
   return `You write task lists for Receipts, an app where a group of friends log real tasks with a photo as proof and earn points. Each week the person with the fewest points owes the group a penalty.
@@ -2803,6 +3032,8 @@ Limits: most tasks need no limit ("freq": null). Only when a task could be logge
 Never repeat a task. Reply with ONLY JSON matching: {"categories":[{"category": string, "tasks":[{"name": string, "points": integer, "freq": {"type":"day"|"week","limit":integer}|{"type":"cooldown","hours":integer}|null}]}]}. No other text.`;
 }
 
+/* Turns a task limit from the AI, or one read from the database (validTask), into a valid one, or null for "no limit".
+   Out-of-range numbers are clamped: 1-5 a day, 1-7 a week, a cooldown of at most 999 days (in hours). */
 function sanitizeGeneratedFreq(raw) {
   if (!raw || typeof raw !== "object") return null;
   if (raw.type === "day" || raw.type === "week") {
@@ -2815,6 +3046,9 @@ function sanitizeGeneratedFreq(raw) {
   }
   return null;
 }
+/* Turns a reply into tasks that can be saved: drops blank names, repeats and tasks the party already has, cuts long texts,
+   clamps points to 3-40 and stops at `count`. source "ai" marks them, so that regenerating replaces these tasks and leaves
+   the ones people added by hand. Returns [] for a reply of the wrong shape. */
 function sanitizeGeneratedTasks(data, existingNames, count) {
   const taskCap = clamp(count || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASKS);
   const catCap = MAX_AI_CATS;
@@ -2853,15 +3087,20 @@ function getSample() {
    per model: a busy or rate-limited model hands over to the next one, and the last fallback is the built-in list
    further down, so generating never dead-ends. */
 const AI_VARIANTS = ["", "-b", "-c"];
+/* aiConfigured: the hosted site has "ai": true in firebase-config.json. AI_REAL only decides the wording ("with AI" or not);
+   without it the hosted site still offers suggestions, from the built-in lists. */
 const aiConfigured = () => !!(HOSTED && window.RCPT_FIREBASE && window.RCPT_FIREBASE.ai);
 const AI_REAL = !HOSTED || aiConfigured();
 const aiWord = () => (AI_REAL ? " with AI" : "");
+// A missing sign-in or App Check token is left out here instead of failing: the server then refuses the request, and
+// hostedAi() and aiJson() fall back to the built-in lists.
 async function aiHeaders() {
   const h = { "Content-Type": "application/json", "x-goog-api-key": window.RCPT_FIREBASE.apiKey };
   try { const u = _fb.auth.currentUser; if (u) h.Authorization = "Firebase " + (await u.getIdToken()); } catch {}
   try { if (_fb.appCheck) { const t = await _fb.appCheck.getToken(); if (t && t.token) h["X-Firebase-AppCheck"] = t.token; } } catch {}
   return h;
 }
+// Reads the model's reply as JSON, also when it is wrapped in a code block or has text around it. Throws if there is none.
 function parseAiJson(text) {
   const t = String(text || "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
   try { return JSON.parse(t); } catch {}
@@ -2869,6 +3108,8 @@ function parseAiJson(text) {
   if (i >= 0 && j > i) return JSON.parse(t.slice(i, j + 1));
   throw new Error("The AI reply wasn't valid JSON");
 }
+/* One request to one server template. Returns the parsed JSON. Throws on a timeout (ms), a refused request or an unreadable
+   reply; only a refused request carries the HTTP code in error.status, which hostedAi() uses to decide whether to go on. */
 async function callAiTemplate(id, inputs, ms) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
   try {
@@ -2880,6 +3121,7 @@ async function callAiTemplate(id, inputs, ms) {
     return parseAiJson(((cand && cand.content && cand.content.parts) || []).map((p) => p.text || "").join(""));
   } finally { clearTimeout(timer); }
 }
+// Tries the three model variants of a template in turn, up to 25 seconds each, and throws the last error if none answers.
 async function hostedAi(base, inputs) {
   let last;
   for (const v of AI_VARIANTS) {
@@ -2894,6 +3136,7 @@ async function hostedAi(base, inputs) {
 }
 /* What each feature sends to the server templates, and how the reply is turned back into the shape the app uses. */
 const AI_TPL = {
+  // `tier` is only read on claude.ai. The template answers with flat freq_type/freq_amount fields and has no cooldown limit.
   tasks: (theme, count, avoid) => ({
     id: "gen-tasks", tier: "default", inputs: { theme, count, ...(avoid ? { avoid } : {}) },
     adapt: (d) => ({ categories: ((d && d.categories) || []).map((c) => ({ category: c && c.category, tasks: ((c && c.tasks) || []).map((t) => ({ name: t.name, points: t.points,
@@ -2904,11 +3147,11 @@ const AI_TPL = {
 };
 
 /* Built-in fallback: when no AI can be reached, suggestions come from the group's own words. It's a basic
-   keyword matcher, much weaker than the AI, so the screens say so whenever it was the one that answered. */
+   keyword matcher, much weaker than the AI, so the task and penalty reviews say when it answered (Suggest points doesn't). */
 const _D = (type, limit) => ({ type, limit });
-/* Keywords: a trailing * matches any word that starts with it ("swim*" → swimming, swimmers); anything else must
-   match a whole word (a plural "s" is fine), and a space means a phrase. Short whole-word keys avoid the old
-   substring trap where "app" matched "apartment" and "act" matched "practicing". */
+
+
+
 /* Keywords: a trailing * matches any word that starts with it ("swim*" → swimming, swimmers); anything else must
    match a whole word (a plural "s" is fine), and a space means a phrase. Short whole-word keys avoid the old
    substring trap where "app" matched "apartment" and "act" matched "practicing". */
@@ -3020,6 +3263,7 @@ const GEN_DOMAINS = [
     ["Check-ins", [["Check in with a member who's been quiet", 6, _D("day", 2)], ["Plan the next group activity", 15]]],
   ] },
 ];
+// Tasks that fit any group. They fill the list when the description matches no subject, or the subject has too few tasks.
 const GEN_GENERIC = [
   ["Core Habits", [["Work on your main goal for 30 minutes", 12, _D("day", 2)], ["Finish one meaningful task", 15, _D("day", 2)], ["Finish something you've been putting off", 20], ["Plan tomorrow", 5, _D("day", 1)], ["Work for a focused hour with your phone away", 10, _D("day", 1)]]],
   ["Group", [["Share your progress with the group", 6, _D("day", 1)], ["Send a teammate a message about how they're doing", 4, _D("day", 2)], ["Hit your weekly goal", 25, _D("week", 1)], ["Check in with someone who's fallen behind", 8, _D("week", 2)]]],
@@ -3028,7 +3272,7 @@ const GEN_GENERIC = [
   ["Health", [["Go for a 20-minute walk", 8, _D("day", 1)], ["Stretch for 10 minutes", 5, _D("day", 1)], ["Cook a meal at home", 10, _D("day", 1)], ["Do a 20-minute workout", 12, _D("day", 1)], ["Spend 20 minutes outside", 5, _D("day", 1)]]],
   ["Focus", [["Work for 25 minutes without distractions", 8, _D("day", 3)], ["Turn off notifications for an hour while you work", 6, _D("day", 2)], ["Clear out your to-do list or inbox", 10, _D("week", 2)]]],
 ];
-/* extra tasks per category name so "Regenerate" gives a different list instead of the same fixed set */
+/* extra tasks, keyed "<GEN_DOMAINS id>/<category name>", so "Regenerate" gives a different list instead of the same fixed set */
 const GEN_EXTRA = {
   "ultimate/Throwing": [["Throw against the wind for 15 minutes", 10], ["Practice pull throws with a partner", 10, _D("week", 2)]],
   "ultimate/Conditioning": [["Hill sprints", 15, _D("week", 2)], ["Plyometrics or jump training", 12, _D("day", 1)], ["Interval run", 15, _D("week", 3)]],
@@ -3055,6 +3299,7 @@ const GEN_EXTRA = {
   "gaming/Improving": [["Play a custom or practice game focused on one skill", 8, _D("day", 2)]],
   "nutrition/Choices": [["Pack a healthy lunch", 6, _D("day", 1)], ["Drink water instead of soda", 4, _D("day", 2)]],
 };
+// Replaces the first task of the "Skills" category when the description names one of these sports (matched on word starts).
 const SPORT_SKILLS = {
   basketball: ["Shoot 100 free throws", "Do ball-handling drills for 20 minutes", "Practice layups with both hands"],
   soccer: ["Juggle the ball for 10 minutes", "Pass against a wall for 20 minutes", "Take 30 shots on goal"],
@@ -3077,11 +3322,17 @@ const SPORT_SKILLS = {
   dance: ["Practice your routine for 30 minutes", "Do a flexibility and strength session", "Record yourself and review it"],
 };
 function themeWords(text) { return String(text || "").toLowerCase().replace(/[^a-z0-9' -]+/g, " ").split(/\s+/).filter(Boolean); }
+/* Does one GEN_DOMAINS keyword occur? `words` is the description split up; `text` is the same description in lower case with
+   a space at each end, for phrases. Common words make bad keywords: "go" (board games) also matches "go to the gym". */
 function kwHit(words, text, k) {
   if (k.includes(" ")) return text.includes(" " + k + " ") || text.includes(" " + k);
   if (k.endsWith("*")) { const p = k.slice(0, -1); return words.some((w) => w.startsWith(p)); }
   return words.some((w) => w === k || w === k + "s" || w === k + "es");
 }
+/* The built-in task list, in the same shape as the AI's reply. Scores every subject by keyword hits and uses the best one,
+   plus a second if it has at least 60% of the best score. Tasks are dealt out one per category in turn, so that the
+   categories stay about the same size, and more categories are added when they run out. The order is random on purpose.
+   It doesn't know the party's existing tasks; sanitizeGeneratedTasks() removes those afterwards. */
 function localTaskData(themeText, count) {
   const text = " " + String(themeText || "").toLowerCase().replace(/[^a-z0-9' -]+/g, " ") + " ";
   const words = themeWords(themeText);
@@ -3121,6 +3372,8 @@ function localTaskData(themeText, count) {
   }
   return { categories: out.filter((c) => c.tasks.length) };
 }
+/* The built-in guess for one task: 28 points for words that suggest a big effort, 14 for a normal session, 5 for something
+   quick, otherwise 10. A duration in the name ("30 minutes", "2 hours") overrides that: minutes / 5 + 3, from 3 to 40. */
 function localPointSuggestion(name, existingCategories) {
   const n = String(name || "").toLowerCase();
   let pts = 10;
@@ -3135,6 +3388,8 @@ function localPointSuggestion(name, existingCategories) {
   if (!hit) cat = /run|lift|gym|sprint|workout|train|stretch|sleep|water/.test(n) ? "Fitness" : /study|read|essay|exam|homework|class|learn|practice/.test(n) ? "Learning" : /clean|laundry|dish|trash|cook|groc/.test(n) ? "Home" : /team|group|friend|help|share|encourage/.test(n) ? "Team" : (existingCategories && existingCategories[0]) || "General";
   return { points: clamp(pts, 1, 50), category: cat };
 }
+/* The built-in penalties, by how embarrassing they are. localPunishments() mixes ten from a set of 11 to 14, so a second
+   request finds little that is new once the first ten are in the party's list. */
 const PUN_MILD = ["Plan the next group hangout", "Give a two-minute toast at the next dinner", "Be the group photographer for a week", "Handle all the group planning for a week", "Do the dishes after the next group meal", "Choose the music for the next hangout", "Take on the group's least favorite chore", "Set up and clean up at the next group event"];
 const PUN_MEDIUM = ["Post an old embarrassing photo in the group chat", "Give a one-minute speech about why the winner deserves to win", "Let the group pick your profile photo for a week", "Cook a meal for the whole group", "Answer one honest question from each person", "Tell the group about your most embarrassing moment", "Plan and run the next group game night", "Carry everyone's bags for the whole next outing"];
 const PUN_SPICY = ["Tell the group about the most embarrassing thing you did this month", "Let the group pick your profile photo for two weeks", "Do 30 jumping jacks while the group watches", "Speak only in questions for one hour", "Call someone you haven't talked to in a while and tell them how your week went", "Let the group write your next social media caption (nothing mean)", "Show the group your screen time report", "Hold a plank for as long as you can while the group times you"];
@@ -3161,6 +3416,8 @@ async function aiJson(prompt, localFn, tpl) {
   const e = new Error("unavailable"); e.code = "unavailable"; throw e;
 }
 
+/* Asks for a task list and cleans it. Resolves to { ok: true, tasks, source } or { ok: false, reason } and never throws;
+   reason is a key for aiErrorCopy(). Nothing is saved here. The names of up to 40 existing tasks are sent along. */
 async function generateTasksWithAI(themeText, existingNames, count) {
   const t0 = Date.now();
   const taskCount = clamp(count || DEFAULT_AI_TASK_COUNT, MIN_AI_TASK_COUNT, MAX_AI_TASK_COUNT);
@@ -3168,6 +3425,7 @@ async function generateTasksWithAI(themeText, existingNames, count) {
   try {
     const { data, source } = await aiJson(buildTaskGenPrompt(themeText, taskCount, avoid), () => localTaskData(themeText, taskCount), AI_TPL.tasks(themeText, taskCount, avoid));
     const cleaned = sanitizeGeneratedTasks(data, existingNames, taskCount);
+    // fewer than half of what was asked for counts as a failed answer, so that nobody reviews a near-empty list
     const minOk = Math.max(3, Math.ceil(taskCount * 0.5));
     if (cleaned.length < minOk) { dx("ai", { kind: "tasks", ok: false, reason: "empty", ms: Date.now() - t0 }); return { ok: false, reason: "empty" }; }
     dx("ai", { kind: "tasks", ok: true, src: source, n: cleaned.length, ms: Date.now() - t0 });
@@ -3202,7 +3460,7 @@ async function suggestTaskPoints(name, existingCategories) {
 }
 
 /* Copy for every documented sample() error code — never retried automatically.
-   `kind` swaps the noun for a second AI feature (e.g. "punishments") reusing the same codes. */
+   `kind` swaps the noun for a second AI feature ("penalties") reusing the same codes. The hosted site only ever reports "empty". */
 function aiErrorCopy(reason, kind) {
   const noun = kind || "tasks";
   const hideForever = ["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"];
@@ -3224,6 +3482,8 @@ Write 10 penalties that match that. Every penalty must be safe, legal and someth
 Style: each penalty is a plain instruction under 140 characters, like "Plan the next group outing", "Do the dishes after the next group dinner" or "Choose the music for the next hangout". Mix kinds: a chore or favor for the group, something mildly embarrassing but harmless, and a small forfeit. Keep the wording ordinary: no costumes, characters, accents, dramatic readings or performances. No hype, exclamation marks or emoji.
 Reply with ONLY JSON matching: {"punishments": [string, ...]}. No other text.`;
 }
+// Drops blanks, repeats and penalties already in the party's list, and cuts texts to the 160 characters the list allows.
+// It does not judge what a penalty says; that is left to the prompt and to the person who reviews the list.
 function sanitizeGeneratedPunishments(data, existingPool) {
   const out = [], seen = new Set((existingPool || []).map((p) => p.toLowerCase().trim()));
   const list = Array.isArray(data && data.punishments) ? data.punishments : [];
@@ -3236,6 +3496,7 @@ function sanitizeGeneratedPunishments(data, existingPool) {
   }
   return out;
 }
+// Like generateTasksWithAI(), for ten penalties. Fewer than MIN_PUN_OK usable ones is reported as "empty".
 async function generatePunishmentsWithAI(severityText, existingPool) {
   const t0 = Date.now();
   try {
@@ -3251,6 +3512,11 @@ async function generatePunishmentsWithAI(severityText, existingPool) {
 }
 
 /* ---- punishment vote: nominate → sealed approval vote → verdict ---- */
+/* Stored in punishments/{period}, where period is an ISO week ("2026-W51") or "overall":
+   phase "nominate" | "vote" | "final"; targetId, targetName, avatarSeed, avatarColor, score: a copy of last place when opened;
+   nominations { uid: { text, source, ts } }; options [{ key, text, by: [uid] }]; ballots { uid: [option keys] };
+   runoff, round; results { key: count }; winner { key, text, count }; footage (the proof); appeal (one comment).
+   A new field must also be added to cleanPunishment() and to validPunishment() in firestore.rules, or it is lost or refused. */
 const normNom = (s) => (s || "").trim().replace(/\s+/g, " ").toLowerCase();
 function voteOptions(v) {
   // distinct nominations, each with the members backing it
@@ -3263,6 +3529,7 @@ function voteOptions(v) {
   });
   return [...map.values()];
 }
+// Approvals per option. A ballot key that matches no option is ignored, for example one from before a runoff.
 function voteTally(v) {
   const opts = v.options && v.options.length ? v.options : voteOptions(v).map((o, i) => ({ key: "o" + i, ...o }));
   const counts = {};
@@ -3270,12 +3537,16 @@ function voteTally(v) {
   Object.values(v.ballots || {}).forEach((keys) => (keys || []).forEach((k) => { if (counts[k] != null) counts[k]++; }));
   return { opts, counts };
 }
+// Compares counts only. Everyone with a member entry counts, also the person in last place and people who left the party.
 function allVoted(v) { return Object.keys(v.ballots || {}).length >= memberCount() && memberCount() > 0; }
+// At least two different nominations, from at least half the members and never fewer than two. voteBox() repeats the numbers.
 function canStartVoting(v) {
   const noms = Object.keys(v.nominations || {}).length;
   return voteOptions(v).length >= 2 && noms >= Math.max(2, Math.ceil(memberCount() / 2));
 }
 
+/* Opens the vote against whoever is last right now. The person and their score are copied into the vote and stay fixed, even
+   if they catch up before the week ends. This replaces the whole document, so a vote that already exists is reset. */
 async function openVote(period) {
   const low = lowScorer(period);
   if (!low) return toast("There's no penalty to assign yet");
@@ -3287,12 +3558,16 @@ async function openVote(period) {
   }));
   if (ok) toast("Nominations are open");
 }
+/* Saves the current user's one nomination. It and castApproval() change only the user's own entry, so people nominating or
+   voting at the same moment don't overwrite each other. They don't check the phase: a late entry is stored but not counted. */
 async function setNomination(period, text, source) {
   text = (text || "").trim().slice(0, 160);
   if (!text) return toast("Choose or write a penalty");
   try { await S.backend.patchPunishment(S.party.code, period, { nominations: { [S.pid]: { text, source: source || "custom", ts: Date.now() } } }); toast("Nomination saved"); }
   catch { toast("This vote already moved on"); }
 }
+/* Turns the nominations into the ballot. The whole document is written from this phone's copy. If someone else's nomination
+   has reached the server in the meantime, the rules refuse the write and the user is asked to try again. */
 async function startVoting(period) {
   const v = S.punishments[period];
   if (!v || v.phase !== "nominate") return;
@@ -3300,6 +3575,8 @@ async function startVoting(period) {
   const options = voteOptions(v).map((o, i) => ({ key: "o" + i, text: o.text, by: o.by }));
   if (await saved(() => S.backend.savePunishment(S.party.code, period, { ...v, phase: "vote", options, ballots: {}, votingSince: Date.now() }))) toast("Voting is open");
 }
+/* Saves the current user's ballot. The phone that hands in the last one also closes the vote; there is no server code for it.
+   If the last two arrive together, neither phone may notice, and voteBox() then offers "Show the result" to everyone. */
 async function castApproval(period, keys) {
   if (!keys.length) return toast("Select at least one");
   try {
@@ -3309,6 +3586,8 @@ async function castApproval(period, keys) {
     else toast("Ballot saved. Results show once everyone has voted");
   } catch { toast("This vote already closed"); }
 }
+/* Counts the ballots that are in and moves the vote on. One winner: "final". A first tie: a runoff between the tied options,
+   with empty ballots and the options numbered again from o0. A tie in the runoff: a random pick by this phone, then stored. */
 async function finalizeVote(period) {
   const v = S.punishments[period];
   if (!v || v.phase !== "vote") return;
@@ -3332,20 +3611,25 @@ async function finalizeVote(period) {
   }));
   if (ok) toast("The result is in");
 }
+// Behind both "Close early" and "Show the result". Any member may use it once half the members have voted.
 async function closeVoteEarly(period) {
   const v = S.punishments[period];
   if (!v || v.phase !== "vote") return;
   if (Object.keys(v.ballots || {}).length < Math.ceil(memberCount() / 2)) return toast("At least half the party needs to vote first");
   await finalizeVote(period);
 }
+// The one comment the person in last place may leave on the result. It has no effect on the result; "appeal" is an old name.
 async function postAppeal(period, text) {
   text = (text || "").trim().slice(0, 240);
   if (!text) return;
   if (await saved(() => S.backend.patchPunishment(S.party.code, period, { appeal: { text, by: S.members[S.pid].name, ts: Date.now() } }), null, "Couldn't post that comment. Try again.")) toast("Comment posted");
 }
+// Decided penalties the current user still has to show proof for, from any week, as [{ k: period, v: vote }].
 function pendingFootage() {
   return Object.entries(S.punishments).filter(([, v]) => v.phase === "final" && v.targetId === S.pid && !v.footage && v.winner).map(([k, v]) => ({ k, v }));
 }
+/* Saves the proof inside the vote document itself, which Firestore limits to 1 MiB. `photo` (or the clip's still picture) is
+   required, `video` is optional, both as data URIs. It shows at once and is taken back if saving fails. */
 async function postFootage(period, note, photo, video) {
   const v = S.punishments[period];
   if (!v || v.phase !== "final" || v.targetId !== S.pid || v.footage) return;
@@ -3356,6 +3640,8 @@ async function postFootage(period, note, photo, video) {
   render();
   if (await saved(() => S.backend.patchPunishment(S.party.code, period, { footage }), () => { S.punishments[period] = v; }, "Couldn't post that. Try again.")) toast("Posted");
 }
+/* Back to nominations for the same person: keeps the nominations and the score, drops the ballots, the result and the proof.
+   The comment (appeal) is kept as well, so the person can't write a new one in the next round. */
 async function reopenVote(period) {
   const v = S.punishments[period];
   if (!v) return;
@@ -3367,11 +3653,14 @@ async function reopenVote(period) {
 }
 
 /* ---- seasons ---- */
+/* The running season: from the end of the last archived one, or from when the party was made, until now (milliseconds). */
 function seasonWindow() {
   const seasons = Object.values(S.seasons || {}).sort((a, b) => (a.number || 0) - (b.number || 0));
   const last = seasons[seasons.length - 1];
   return { from: last ? last.endedAt : (S.party && S.party.createdAt) || 0, to: now() };
 }
+/* Longest run of days with a post between two times (milliseconds). Also gives "Longest streak" on a profile, over the party's
+   whole life. */
 function longestStreakInSeason(memberId, from, to) {
   const days = new Set(S.log.filter((e) => e.memberId === memberId && !isVoid(e.id) && e.ts >= from && e.ts <= to).map((e) => dayKey(e.ts)));
   let best = 0, run = 0;
@@ -3386,6 +3675,8 @@ function longestStreakInSeason(memberId, from, to) {
   }
   return best;
 }
+/* Standings and awards of the running season. Saves nothing; the Seasons page uses it as a preview. Only current members
+   count, and a tied award goes to whoever comes first in S.members. */
 function buildSeasonSnapshot() {
   const { from, to } = seasonWindow();
   const inWin = (ts) => ts >= from && ts <= to;
@@ -3421,6 +3712,8 @@ function buildSeasonSnapshot() {
     },
   };
 }
+/* Archives the running season as seasons/s<number>. Posts, weekly and all-time standings stay as they are; only the start of the
+   next season moves. The rules let only the creator add one, and nobody can change it afterwards. */
 async function endSeason(name) {
   const snap = buildSeasonSnapshot();
   const nums = Object.values(S.seasons || {}).map((s) => s.number || 0);
@@ -3488,7 +3781,7 @@ function resetActiveParty() {
    (when no remembered parties remain), and delete-party, so all three exit paths reset identically
    instead of hand-duplicating the list. `onbMode` differs by intent: leave/switch land on "join"
    (the next likely action is joining elsewhere); delete lands on "create" (the true first-visit
-   intro screen), since the party you were just in no longer exists anywhere to join. */
+   screen, except on the hosted site, where that is "choose"), since the party you were in no longer exists anywhere to join. */
 function teardownToIntro(code, onbMode) {
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
@@ -3500,9 +3793,11 @@ function teardownToIntro(code, onbMode) {
   S.punGen = { status: "idle", severity: "", items: [], error: null };
   S.onbMode = onbMode; S.modal = null; render();
 }
-/* ---- accounts: profiles saved on this device (not passwords — there is no server auth here) ---- */
+/* ---- accounts outside the hosted site: profiles saved on this device, no passwords (the hosted site signs in with Firebase) ---- */
 function accounts() { try { return JSON.parse(localStorage.getItem("rcpt:accounts") || "[]"); } catch { return []; } }
 function saveAccounts(list) { localStorage.setItem("rcpt:accounts", JSON.stringify(list.slice(0, 40))); }
+/* Add or refresh one saved profile: { id, name, seed, color, party, partyName }, with the last party that person had open.
+   Called on every change to the member list, so it writes only when something is different. */
 function rememberAccount(id, m) {
   if (!id || !m) return;
   const list = accounts(), i = list.findIndex((a) => a.id === id);
@@ -3510,6 +3805,8 @@ function rememberAccount(id, m) {
   if (i >= 0) { if (JSON.stringify(list[i]) === JSON.stringify(rec)) return; list[i] = rec; } else list.push(rec);
   saveAccounts(list);
 }
+/* Hosted: send waiting usage reports, sign out of Firebase (onAuth(null) then clears the screen) and wipe the offline copy.
+   Elsewhere: close the party and show the list of saved profiles. */
 function logout() {
   demoLiveStop(); S.locked = false;
   if (HOSTED && _fb) { S.modal = null; dx("logout"); dxFlushThen(() => Promise.resolve(_fb.auth.signOut()).finally(clearCacheAndReload)); return; }
@@ -3520,6 +3817,7 @@ function logout() {
   localStorage.setItem("rcpt:session", "out");
   S.loggedOut = true; render(); scrollTo({ top: 0 });
 }
+/* Outside the hosted site: continue as a saved profile (no password) and reopen the party it used last, if it still exists. */
 async function loginAs(id) {
   localStorage.setItem("rcpt:self", id); localStorage.removeItem("rcpt:session");
   S.pid = id; S.loggedOut = false; S.modal = null; S.onbMode = "join";
@@ -3530,12 +3828,14 @@ async function loginAs(id) {
   }
   S.party = null; S.members = {}; render();
 }
+/* Outside the hosted site: start with a new random id. It shows up in the list of profiles once it has joined a party. */
 function createAccount() {
   const id = crypto.randomUUID ? crypto.randomUUID() : rid() + rid() + rid();
   localStorage.setItem("rcpt:self", id); localStorage.removeItem("rcpt:session");
   S.pid = id; S.loggedOut = false; S.party = null; S.members = {};
   S.onbMode = "create"; S.onbStep = "basics"; render();
 }
+/* The sign-in screen outside the hosted site: the profiles saved on this device. The hosted site uses renderHostedLogin(). */
 function renderLogin() {
   const list = accounts();
   const cur = localStorage.getItem("rcpt:self");
@@ -3559,6 +3859,7 @@ function renderLogin() {
    deleteParty() has actually finished wiping the subcollections. */
 let _deletingPartyCode = null;
 const coarse = () => { try { return !!matchMedia("(pointer: coarse)").matches; } catch { return false; } };
+/* Close the open sheet at once. Closing the post sheet also discards the post being written (photo, caption, saved draft). */
 function closeModal() {
   try { const ae = document.activeElement; if (ae && ae.blur && ae.matches && ae.matches("input, textarea")) ae.blur(); } catch {}
   if (S.modal && (S.modal.type === "log" || S.modal.type === "create")) {
@@ -3576,6 +3877,9 @@ function dismissModal() {
   sc.classList.add("leaving"); setTimeout(() => { if (S.modal) closeModal(); }, 200);
   return true;
 }
+/* Open a party: close the old one's listeners, clear its data, remember this one as the last used, go to Home and start
+   listening. S.party stays null until the first answers arrive. Only call this for a party that exists: the listener for a
+   missing document never calls back, and after a switch (S.switchingParty) the screen would stay on "Connecting". */
 function enterParty(code) {
   S.subs.forEach((u) => { try { u(); } catch {} });
   S.subs = [];
@@ -3613,6 +3917,9 @@ function startWatchers(code) {
 }
 
 /* ============================ photo capture ============================ */
+/* A chosen image file as a JPEG data URI: longest side 1080 px (900 off the hosted site), with the quality lowered until it is under
+   220,000 characters (118,000). firestore.rules refuses a photo over 250,000. Redrawing it on a canvas also drops the location and
+   other details saved in the file. Throws if the browser can't read the file. */
 async function readPhoto(file) {
   if (!file || !file.type.startsWith("image/")) throw new Error("not an image");
   let bmp;
@@ -3632,15 +3939,19 @@ async function readPhoto(file) {
 }
 
 /* ============================ video ============================ */
-/* The db caps a document at 256 KiB, so a clip is re-encoded in the browser into a short square
+/* A document may hold 256 KiB on claude.ai and 1 MiB in Firestore, so a clip is re-encoded in the browser into a short square
    low-bitrate webm/mp4 and stored as a data URI beside a small JPEG poster. MEDIA_BUDGET is the
    combined data-URI length of poster+video that keeps the whole entry safely under that cap. */
 const MAX_VIDEO_SECS = HOSTED ? 8 : 5, VIDEO_PX = HOSTED ? 480 : 360, MEDIA_BUDGET = HOSTED ? 600000 : 205000;
+/* The format this browser can record a canvas in, or "" if it can't; the Video button is then left out. Clips are stored in that
+   format and never converted for the people who watch them. */
 function videoMime() {
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return "";
   return ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
 }
 function blobToDataUri(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); }
+/* Clips are stored as data URIs and played from object URLs. One URL is kept per clip (its id and length), so a redraw doesn't
+   decode the clip again. The URLs are never released: they last until the page is closed. */
 const _urlCache = new Map();
 function mediaUrl(key, uri) {
   const k = key + "|" + uri.length;
@@ -3660,6 +3971,8 @@ function drawSquare(ctx, v, px) {
   ctx.drawImage(v, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, px, px);
 }
 function waitFor(el, ev) { return new Promise((res, rej) => { el.addEventListener(ev, res, { once: true }); el.addEventListener("error", () => rej(new Error("Couldn't read that video")), { once: true }); }); }
+/* Plays the video and records a square copy of it from a canvas, without sound. It takes as long as the clip lasts.
+   onProgress gets 0 to 1. Setting S.draftBusy to null, as closing the sheet does, stops it early. */
 async function recordClip(v, secs, bps, mime, onProgress) {
   const cv = document.createElement("canvas"); cv.width = cv.height = VIDEO_PX;
   const ctx = cv.getContext("2d");
@@ -3684,6 +3997,9 @@ async function recordClip(v, secs, bps, mime, onProgress) {
   v.pause(); rec.stop(); await stopped;
   return new Blob(chunks, { type: mime.split(";")[0] });
 }
+/* The first MAX_VIDEO_SECS of a chosen video as { video, poster, secs }, where poster is a still from near the start. It records
+   at the best bitrate first and again at a lower one while the result is over MEDIA_BUDGET, so it can take three times the clip's
+   length. The messages it throws are shown to the person. */
 async function processVideoFile(file, onProgress) {
   const mime = videoMime();
   if (!mime) throw new Error("This browser can't process videos");
@@ -3705,6 +4021,8 @@ async function processVideoFile(file, onProgress) {
   throw new Error("That video is too large. Try a shorter one.");
 }
 let _vidObs = null;
+/* Plays the clips that are at least 60% in view and pauses the others. v._manual marks a clip that must not start by itself: the
+   person paused it, or autoplay is off. Runs after every draw, because a draw replaces the video elements and their marks. */
 function observeVideos() {
   if (_vidObs) _vidObs.disconnect();
   const vids = document.querySelectorAll("video.post-video");
@@ -3722,6 +4040,8 @@ function observeVideos() {
    photo or clip. The list of posts then stays light, and a full picture is fetched only when its post is on screen or opened.
    Posts saved the old way (the photo inside the post) still work: they have `photo` and never need a second fetch. */
 function hasPhoto(e) { return !!(e && (e.photo || e.thumb)); }
+/* The small picture, or the full one for a post saved without a small one. fullOf() keeps thumb, so for a large picture use
+   fullOf(e).photo: thumbOf(fullOf(e)) is still the small one. */
 function thumbOf(e) { return (e && (e.thumb || e.photo)) || ""; }
 function isClip(e) { return !!(e && (e.video || e.vid)); }
 const _mediaBusy = new Set();
@@ -3731,6 +4051,8 @@ function fullOf(e) {
   const m = S.media[e.id];
   return m && m.photo ? { ...e, photo: m.photo, ...(m.video ? { video: m.video } : {}) } : e;
 }
+/* Fetches a post's full picture if it isn't here yet, then redraws. S.media[id] becomes { photo, video? }, or { failed: ms } after
+   an error; the next try is then at least 15 seconds later, when something asks again. */
 function ensureMedia(id) {
   try {
     const e = S.log.find((x) => x.id === id), have = S.media[id];
@@ -3770,6 +4092,8 @@ async function makeThumb(src, px) {
    still holds every post, so scores, streaks and badges are unaffected. */
 let _win = null;
 function syncWindow() { try { if (_win) _win.sync(); } catch {} }
+/* sync() starts watching the posts in S.log that should be in the window and aren't yet, 30 ids per listener. ensure(ids) adds posts
+   from outside it. Penalty proof ("pun-<period>") is not in S.log, so it is watched only through ensure. */
 function makeWindow(code, b) {
   const subs = [], seen = new Set(), got = { reactions: new Map(), comments: new Map() };
   let n = 0;
@@ -3797,6 +4121,8 @@ function makeWindow(code, b) {
     ensure, stop,
   };
 }
+/* What the photo viewer shows for an id: a post, with its full picture once that has been fetched, or penalty proof for
+   "pun-<period>", which is stored in the penalty document. Null if it no longer exists. */
 function entryLike(id) {
   if (String(id).startsWith("pun-")) {
     const v = S.punishments[String(id).slice(4)];
@@ -3809,20 +4135,25 @@ function entryLike(id) {
 
 /* ============================ render ============================ */
 let _splashGone = false;
+/* Draws the whole app from S. Each call replaces everything inside #app, so whatever has to survive is read from the page first
+   and put back afterwards: half-typed comments, the focused field of a sheet, and the scroll position inside sheets. Any other
+   field must keep its value in S. Tap handlers call this directly; database listeners go through renderSoon(). */
 function render() {
   dxTrackView();
   if (S.ready && NATIVE && !_splashGone) { _splashGone = true; try { const sp = plugin("SplashScreen"); if (sp) { const r = sp.hide(); if (r && r.catch) r.catch(() => {}); } } catch {} } // the app's own loading screen takes over from the launch image
   if (!S.ready || S.switchingParty) return renderSplash();
   if (S.loggedOut) return HOSTED ? renderHostedLogin() : renderLogin();
   if (!S.party || !S.members[S.pid]) return renderOnboard();
+  // the first drawing inside a party asks for Face ID; after that the visibilitychange listener does the locking
   if (!_lockChecked) { _lockChecked = true; if (NATIVE && lockOn()) { S.locked = true; setTimeout(unlock, 50); } }
   // while the demo data is being written, a progress sheet is up and the party changes hundreds of times behind it; redrawing the whole app each time is what makes it slow
   if (S.demoBusy && S.modal && (S.modal.type === "demo-load" || S.modal.type === "fill-demo") && document.querySelector(".fill-status")) return;
+  // scores are cached for the length of one drawing; keeping the caches any longer would show old points
   _memo = {}; _runCache = null;
   const drafts = [...document.querySelectorAll(".comment-input")].filter((i) => i.value).map((i) => [i.dataset.id, i.value]);
   const ae = document.activeElement;
   const focusId = ae && ae.classList && ae.classList.contains("comment-input") ? ae.dataset.id : null;
-  // a field inside a sheet keeps its text and caret when the party updates behind it (a friend posting shouldn't close your keyboard)
+  // the focused field of a sheet keeps its text and caret when the party updates (other fields must keep their value in S)
   const scrolls = [...document.querySelectorAll(".sheet-card, .cmp-body, .strip")].map((el) => [el.className, el.scrollTop, el.scrollLeft]);
   const modalKey = S.modal ? S.modal.type : "";
   const sheetFamily = S.modal ? (S.modal.type === "log" ? "create" : S.modal.type) : ""; // picking a task is the same sheet moving on, not a new one
@@ -3866,6 +4197,8 @@ function manageFocus() {
     if (el && el.focus) el.focus({ preventScroll: true });
   }
 }
+// the last tap made while nothing was open, as { act, id }: the element itself is gone after a redraw, so manageFocus looks it
+// up again
 let _lastTap = null;
 /* The party's listeners all fire within a moment of each other (and again on every change), so they ask for a redraw and
    it happens once per frame. */
@@ -3875,11 +4208,14 @@ function renderSoon() {
   _renderQueued = true;
   requestAnimationFrame(() => { _renderQueued = false; render(); });
 }
+/* The entry animation of the full-page screens (loading, sign-in, setup) plays when the screen changes, not each time the same
+   one is drawn again. renderApp() clears the key. */
 let _gateKey = "";
 const gateAnim = (key) => { const a = key !== _gateKey; _gateKey = key; return a ? " anim" : ""; };
 function renderSplash() {
   app.innerHTML = `<div class="gate${gateAnim("splash")}"><div class="hero"><div class="brand">${LOGO}<b>Receipts</b></div><p>Connecting…</p></div></div>`;
 }
+/* Work that needs the new markup on the page. Bars get their real size one frame later, so the browser animates them from 0. */
 function postRender() {
   requestAnimationFrame(() => {
     if (S.tut && S.tut.fresh) S.tut.fresh = false;
@@ -3903,6 +4239,7 @@ function checkWeekRollover() {
 // the week countdown updates without re-rendering anything
 setInterval(() => { checkWeekRollover(); document.querySelectorAll("[data-clock]").forEach((el) => { el.textContent = clockText(); }); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkWeekRollover(); document.querySelectorAll("[data-clock]").forEach((el) => { el.textContent = clockText(); }); } });
+/* Counts a number up from 0. Not reached at the moment: render() clears S.anim before postRender's frame reads it. */
 function countUp(el, to) {
   const from = +el.dataset._v || 0;
   if (from === to) { el.textContent = to; return; }
@@ -3957,6 +4294,8 @@ function taskCountPicker() {
     <div class="chips">${[5, 10, 15, 20, 25, 30].map((c) => `<button type="button" class="chip-b${c === n ? " on" : ""}" data-act="pick-task-count" data-n="${c}">${c}</button>`).join("")}</div>
   </div>`;
 }
+/* Photo, shape and colour for someone who has no member entry yet, kept in S.draftAv. Edit profile (viewYouEditProfile) has its
+   own version, which saves to the member entry straight away. */
 function avatarPickerBlock() {
   const ph = isPhotoUri(S.draftAv.photo) ? S.draftAv.photo : "";
   return `<div class="field">
@@ -3988,6 +4327,8 @@ const MODE_ICONS = {
   personal: '<rect x="3" y="4" width="5" height="5" rx="1"/><path d="M4.2 6.5l1 1 1.8-2"/><rect x="3" y="10.5" width="5" height="5" rx="1"/><path d="M4.2 13l1 1 1.8-2"/><rect x="3" y="17" width="5" height="5" rx="1"/><path d="M11 6.5h10M11 13h10M11 19.5h10"/>',
   themed: '<path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>',
 };
+/* The steps of "Start a party" (S.onbStep) are the next four functions: basics, mode, theme, review. "Your own tasks" creates
+   the party straight from the mode step; only the suggested list goes on to theme and review. */
 function createStepBasics(pref) {
   return `<div class="card">
     <label class="field"><span class="lbl">Party name</span><input type="text" id="f-party" maxlength="32" autocapitalize="words" enterkeyhint="next" data-next="#f-name" placeholder="Study Group" value="${esc(S.onbDraft.partyName)}" /></label>
@@ -4031,6 +4372,9 @@ function createStepTheme() {
 function createStepReview() {
   return `${onbStepIndicator("review")}${taskReviewPanel("onboarding")}`;
 }
+/* The editable list of suggested tasks. kind is "onboarding" (the review step) or "regen" (the owner's sheet in an existing
+   party). Edits stay in the input fields until a button reads them with readReviewRowsFromDOM(). A redraw before that loses
+   what was typed. */
 function taskReviewPanel(kind) {
   const tasks = S.aiGen.tasks || [];
   const grouped = groupTasksByCategory(tasks);
@@ -4088,6 +4432,7 @@ function taskReviewPanel(kind) {
     </div>
   </div>`;
 }
+/* The limit chosen in the "Add a task" form: null (none), { type: "day" | "week", limit } or { type: "cooldown", hours }. */
 function readFreqFromCtForm() {
   const sel = $("#ct-freq");
   if (!sel || !sel.value) return null;
@@ -4099,6 +4444,7 @@ function readFreqFromCtForm() {
   const [type, limitStr] = sel.value.split(":");
   return { type, limit: clamp(Math.round(+limitStr) || 1, 1, type === "week" ? 7 : 5) };
 }
+/* The same for one row of the suggested list. */
 function readFreqFromRow(row) {
   const typeSel = row.querySelector(".ai-freq-type");
   const type = typeSel ? typeSel.value : "";
@@ -4111,6 +4457,8 @@ function readFreqFromRow(row) {
   const limit = clamp(Math.round(+((row.querySelector(".ai-freq-n") || {}).value || 0)) || 1, 1, type === "week" ? 7 : 5);
   return { type, limit };
 }
+/* The suggested list as it stands in the input fields. Rows without a name are dropped, and points are kept between MIN_AI_PTS
+   and MAX_AI_PTS. */
 function readReviewRowsFromDOM() {
   return [...document.querySelectorAll(".ai-row")].map((row) => {
     const name = ((row.querySelector(".ai-name") || {}).value || "").trim().slice(0, 60);
@@ -4121,10 +4469,13 @@ function readReviewRowsFromDOM() {
   }).filter((t) => t.name);
 }
 
+/* The setup screens draw only the photo-cropping sheet. Any other S.modal set here stays invisible until a party is open. */
 function renderOnboard() {
   renderOnboardScreen();
   if (S.modal && S.modal.type === "photo-crop") { app.innerHTML += renderModal(); cropApply(); }
 }
+/* S.onbMode picks the screen: "choose" (hosted only), "join", or "create", which then goes by S.onbStep. With S.invite set, the
+   join screen names the party and offers "Not now" instead of a way back. */
 function renderOnboardScreen() {
   dxTrackView();
   const pref = (S.members[S.pid] && S.members[S.pid].name) || localStorage.getItem("rcpt:name") || "";
@@ -4176,6 +4527,9 @@ function renderOnboardScreen() {
   </div>`;
 }
 
+/* Create the party from S.onbDraft and make me its first member and owner. The party is saved first because the security rules
+   refuse a member entry in a party that doesn't exist. The buttons that call this stay active meanwhile, so a quick second tap
+   makes a second party. */
 async function finishCreate() {
   let code = genCode();
   for (let i = 0; i < 6 && (await S.backend.loadParty(code)); i++) code = genCode();
@@ -4257,7 +4611,11 @@ const LOGO = '<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const rankClass = (r) => (r === 1 ? "r1" : r === 2 ? "r2" : r === 3 ? "r3" : "");
 const moveTag = (n) => (!n ? "" : `<span class="mv ${n > 0 ? "up" : "down"}" title="${n > 0 ? "Up" : "Down"} ${Math.abs(n)} since yesterday">${tri(n > 0)}${Math.abs(n)}</span>`);
 
+/* The bottom bar, left to right: [value of S.tab, label, icon]. The current tab shows the filled icon, named "<icon>-f".
+   "create" is not a tab: it opens the post sheet and never ends up in S.tab. */
 const DOCK = [["home", "Home", "home"], ["standings", "Standings", "board"], ["create", "Post", "plus"], ["vote", "Penalty", "gavel"], ["you", "Profile", "you"]];
+/* The frame around every screen inside a party: top bar, current screen, bottom bar, then whatever is open over them (sheet,
+   photo viewer, tutorial, lock screen). */
 function renderApp() {
   _gateKey = "";
   const p = S.party;
@@ -4302,12 +4660,15 @@ function renderTab() {
   }
 }
 
-/* ---------- inviting people + installing on a phone ---------- */
+/* ---------- reporting and blocking, the walkthrough, inviting people ---------- */
 /* ---------- reporting and blocking ---------- */
 /* Anyone can report a post, a comment or a person, and block someone so their posts and comments stop showing for them.
    Reports go to a collection only the site's owner can read (see docs/ADMIN.md). Blocking is private to the person who did it. */
+// firestore.rules only accepts these keys in a report, so a new reason has to be added there too
 const REPORT_REASONS = [["spam", "Spam or fake"], ["inappropriate", "Inappropriate or offensive"], ["harassment", "Bullying or harassment"], ["unsafe", "Unsafe or dangerous"], ["other", "Something else"]];
 const isBlocked = (id) => !!id && !!S.blocked && S.blocked.has(id);
+/* Merge this device's list with the one saved for the account. Merging can only add people: someone unblocked on another device
+   is blocked again here, because this device still lists them. */
 async function loadBlocks(uid) {
   let ids = [];
   try { ids = JSON.parse(localStorage.getItem("rcpt:blocked:" + uid) || "[]"); } catch {}
@@ -4325,6 +4686,8 @@ async function setBlocked(id, on) {
   try { await S.backend.saveBlocks(S.pid, ids); } catch (e) { dxCaptureError("save", e, { what: "blocks" }); }
 }
 const nameOf = (id) => (S.members[id] && S.members[id].name) || "this person";
+/* Start a report. For a comment, id is the post's id and the quoted text is that author's newest comment on the post, which may
+   not be the one whose flag was tapped. */
 function reportFor(kind, id, author) {
   const excerpt = kind === "comment" ? ((S.comments[id] || []).filter((c) => c.authorId === author).slice(-1)[0] || {}).text || ""
     : kind === "post" ? (S.log.find((e) => e.id === id) || {}).note || "" : "";
@@ -4364,9 +4727,11 @@ function blockedSheet() {
     : `<div class="empty-state"><b>Nobody is blocked</b><span>Blocked people's posts and comments are hidden from you only.</span></div>`);
 }
 /* ============================ intro tutorial ============================
-   A full-screen, swipeable walkthrough with a picture for each idea. Shown once when you create or join a party;
+   A full-screen, swipeable walkthrough with a picture for each idea. Shown the first time a party opens on a device;
    replay it from Settings. Next / Back / Skip, swipe, or arrow keys. */
+// the slides in order; tutText() has the words for each and tutArt() the picture
 const TUT_SLIDES = ["hello", "post", "board", "penalty", "social", "me", "end"];
+// "create" only for an owner who is alone in the party: the last slide then asks for invites, otherwise for a first post
 function tutKind() { return S.party && S.party.ownerId === S.pid && memberCount() <= 1 ? "create" : "join"; }
 function tutText(k) {
   const kind = S.tut.kind, name = S.party ? S.party.name : "your party", first = firstName((S.members[S.pid] || {}).name || "");
@@ -4423,6 +4788,7 @@ function tutGo(i, dir) {
   dx("tour", { a: "step", i: S.tut.i });
   render();
 }
+/* how is "skip" or "done"; only the statistics use the difference. */
 function tutEnd(how) {
   const at = S.tut ? S.tut.i : 0;
   S.tut = null; S.tab = "home";
@@ -4439,6 +4805,7 @@ document.addEventListener("touchend", (e) => {
   if (Math.abs(dx_) > 55 && Math.abs(dy_) < 70) { if (dx_ < 0 && S.tut.i < TUT_SLIDES.length - 1) tutGo(S.tut.i + 1, 1); else if (dx_ > 0 && S.tut.i > 0) tutGo(S.tut.i - 1, -1); }
 }, { passive: true });
 
+/* Hosted: open the invite sheet. Elsewhere there are no invite links, so copy a sentence with the party code. */
 async function shareInvite() {
   if (!S.party) return;
   if (HOSTED) { invState(); S.modal = { type: "invite" }; dx("invite_open"); render(); return; }
@@ -4489,6 +4856,8 @@ const inviterName = () => (S.members[S.pid] ? firstName(S.members[S.pid].name) :
 const inviteLink = () => inviteUrl(S.party.code, inviterName());
 const defaultInviteMsg = () => `Join ${S.party.name} on Receipts. We post tasks with photo proof, earn points, and whoever is last each week does a penalty the group picks.`;
 const inviteBody = (msg) => (String(msg || "").trim() || defaultInviteMsg()) + "\n\n" + inviteLink() + "\nParty code: " + S.party.code;
+/* The invite being written, kept until another party is opened. to: [{ k: "sms" | "email", v, name, sent }], text: what is
+   still in the box, msg: the message, err: the note under the box. */
 function invState() {
   if (!S.inv || S.inv.code !== S.party.code) S.inv = { code: S.party.code, to: [], text: "", msg: defaultInviteMsg(), err: "" };
   return S.inv;
@@ -4509,6 +4878,7 @@ function invAdd(text, picked) {
 /* open Messages or Mail with the invite filled in */
 function invOpen(kind, people) {
   const v = invState(), body = inviteBody(v.msg);
+  // "sent" means the message was opened in that app; the page can't know whether it was really sent
   people.forEach((r) => { r.sent = true; });
   dx("invite_send", { via: kind === "sms" ? "text" : "email", n: people.length });
   const href = kind === "sms" ? smsHref(people.map((r) => r.v), body) : mailHref(people.map((r) => r.v), "Join " + S.party.name + " on Receipts", body);
@@ -4565,6 +4935,7 @@ const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_l
 const joinLine = () => (HOSTED ? inviteUrl(S.party.code) : "Party code: " + S.party.code);
 const nativeShare = () => HOSTED && typeof navigator.share === "function";
 const nudgeKey = (k) => "rcpt:nudge:" + S.party.code + ":" + k;
+// without storage, count a reminder as used: one that can't be dismissed would come back on every visit
 function wasNudged(k) { try { return localStorage.getItem(nudgeKey(k)) === "1"; } catch { return true; } }
 function markNudged(k) { try { localStorage.setItem(nudgeKey(k), "1"); } catch {} }
 const prevWeekKey = () => isoWeekKey(new Date(Date.now() - 7 * 864e5));
@@ -4735,6 +5106,8 @@ async function shareResults(period, markKey) {
 
 const isStandalone = () => { try { return NATIVE || navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch { return false; } };
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+/* "<sender> invited you". Without a name (on the sign-in screen) it says "a party", because the rules don't let signed-out
+   visitors read which one it is. */
 function inviteBanner(name, skippable) {
   const from = pendingInviter();
   const line = name ? (from ? `${esc(from)} invited you to <b>${esc(name)}</b>.` : `You're invited to <b>${esc(name)}</b>.`)
@@ -4749,9 +5122,13 @@ function inAppNotice() {
 /* ---------- Home: your scorecard, the field, then the feed ---------- */
 function hasSeenWelcome(code) { return localStorage.getItem("rcpt:welcomed:" + code) === "1"; }
 function markWelcomeSeen(code) { localStorage.setItem("rcpt:welcomed:" + code, "1"); }
+/* rcpt:storyseen:<code> is { member id: time of their newest post opened from the strip }. It belongs to this device, not to the
+   account, so the rings come back on another phone. */
 function storySeen() { try { return JSON.parse(localStorage.getItem("rcpt:storyseen:" + S.party.code) || "{}"); } catch { return {}; } }
 function markStorySeen(id, ts) { const m = storySeen(); m[id] = ts; localStorage.setItem("rcpt:storyseen:" + S.party.code, JSON.stringify(m)); }
 
+/* Your place, points and time left this week, with one sentence about the gap to the next person. `hot` means you are in last place;
+   it stays off when everyone is tied (low.all), because then nobody is behind anyone. */
 function boardCard() {
   const board = weekBoard(THIS_WEEK), n = board.length;
   const meRow = board.find((r) => r.id === S.pid);
@@ -4784,6 +5161,8 @@ function boardCard() {
     <div class="cap bc-foot">${foot}</div>
   </section>`;
 }
+/* Everyone in the party in this week's order. The ring (`live`) means a post with a picture from the last 24 hours that this
+   device hasn't opened; a tap then opens that post. Nothing is drawn for a party of one. */
 function peopleStrip() {
   const board = weekBoard(THIS_WEEK);
   if (board.length < 2) return "";
@@ -4797,12 +5176,16 @@ function peopleStrip() {
     </button>`;
   }).join("")}</div>`;
 }
+/* The 20 posts under "Top posts": this week's, most points first, then most people reacting, then newest. No voided posts. */
 function topPlays() {
   return S.log.filter((e) => e.weekKey === THIS_WEEK && !isVoid(e.id))
     .map((e) => ({ e, likes: likersOf(e.id).length }))
     .sort((a, b) => b.e.points - a.e.points || b.likes - a.likes || b.e.ts - a.e.ts)
     .slice(0, 20).map((x) => ({ t: "task", ts: x.e.ts, data: x.e }));
 }
+/* Drawing Home has side effects: it marks the party as seen (which clears the dot on the tab), opens the tutorial on a first visit
+   and remembers which posts have been drawn, so only new ones animate in. Only the first notice is shown, so the order in which
+   they are pushed is their priority. */
 function viewHome() {
   markSeen(S.party.code); // rendering Home means the viewer is actually looking at it — clears the badge
   if (!hasSeenWelcome(S.party.code) && !S.modal && !S.tut) tutOpen();
@@ -4834,9 +5217,12 @@ function viewHome() {
 }
 
 /* ---------- the feed post: photo first, then the task and its points ---------- */
+/* _seenFeedIds: posts already drawn on Home, which don't animate in again. _reactPicker: posts whose row of emoji is open.
+   _tap: the last tap on a picture, used to tell a double tap (two within 320 ms) from a single one. */
 let _seenFeedIds = new Set();
 let _reactPicker = new Set();
 let _tap = { id: null, t: 0, timer: 0 };
+/* Everyone who reacted to a post, with any emoji, earliest first. The number beside the heart counts these people, not hearts. */
 function likersOf(entryId) {
   const best = {};
   Object.values(S.reactions[entryId] || {}).forEach((voters) => Object.entries(voters).forEach(([id, ts]) => { if (!(id in best) || ts < best[id]) best[id] = ts; }));
@@ -4850,6 +5236,8 @@ function likedByLine(entryId) {
   const others = ids.length - 1;
   return `Liked by <button class="link-name" data-act="open-profile" data-id="${esc(first)}">${esc(label)}</button>${others > 0 ? ` and <button class="link-name" data-act="show-likes" data-id="${esc(entryId)}">${others} other${others === 1 ? "" : "s"}</button>` : ""}`;
 }
+/* A post's picture or clip. Until the full picture is here it shows the small one, blurred, with data-pending: loadVisibleMedia
+   looks for that mark to decide what to fetch. A clip that isn't here yet is shown as a still picture. */
 function postMedia(e0) {
   const e = fullOf(e0), src = e.photo || e.thumb;
   if (!src) return "";
@@ -4858,6 +5246,9 @@ function postMedia(e0) {
   if (e.video) return `<div class="post-photo-wrap" role="button" tabindex="0" aria-label="Play or pause the video" data-act="photo-tap" data-kind="video" ${mark}><video class="post-photo post-video" src="${mediaUrl(e.id, e.video)}" poster="${esc(src)}" muted loop playsinline preload="metadata"></video><span class="vid-chip">${ico("video")}</span><span class="play-ov">▶</span></div>`;
   return `<div class="post-photo-wrap${waiting ? " waiting" : ""}" role="button" tabindex="0" aria-label="${isClip(e) ? "Open the video" : "View the photo"}" data-act="photo-tap" ${mark}><img class="post-photo" src="${esc(src)}" alt="${esc(e.taskName)} — photo proof" draggable="false" />${isClip(e) ? `<span class="vid-chip">${ico("video")}</span>` : ""}</div>`;
 }
+/* One post as HTML, on Home and under Standings, Posts; "" if you have blocked the person. opts: isNew animates it in, topRank adds
+   "Top post #n", pinned adds a tag, showActions adds Void for the party's creator, and spotlight marks penalty proof, which has no
+   points and no menu. */
 function feedPost(e, opts) {
   opts = opts || {};
   if (isBlocked(e.memberId)) return "";
@@ -4907,6 +5298,8 @@ function feedPost(e, opts) {
     </div>` : ""}
   </article>`;
 }
+/* The comments on a post and the field to add one. What is being typed is not kept in S: render() copies it from the old field to
+   the new one (by data-id) each time the screen is redrawn. */
 function commentsSheet(entryId) {
   const list = (S.comments[entryId] || []).filter((c) => !isBlocked(c.authorId));
   const me = S.members[S.pid] || {};
@@ -4929,6 +5322,7 @@ function combinedFeed(limit) {
   merged.forEach((x) => { if (pinned(x)) x.pinned = true; });
   return limit ? merged.slice(0, limit) : merged;
 }
+/* Penalty proof drawn as a post. Its id, "pun-<period>", is made up here, and its reactions and comments are stored under it. */
 function spotlightPost(item, opts) {
   const { key, v } = item.data, f = v.footage;
   const pseudo = { id: "pun-" + key, memberId: f.by, memberName: f.name, taskName: v.winner ? v.winner.text : "Penalty", category: "", photo: f.photo, video: f.video, note: f.note, ts: f.ts, points: 0 };
@@ -4958,6 +5352,8 @@ function attnRow(n, flush) {
 function banner(icon, html, cta, tab, tone) {
   return attnRow({ icon, text: html, cta, tab, warn: tone === "hot" }, true);
 }
+/* The row above the leaderboard: the decided penalty, a running vote, or who is last. v is the penalty saved for the period
+   shown. Its button opens the Penalty tab, which only knows this week and a running vote, not the period shown here. */
 function stakesBanner(sel, low, v) {
   const when = sel === "overall" ? "all time" : "this week";
   if (v && v.phase === "final") return banner("gavel", `<b>${esc(v.targetName)}</b>'s penalty: ${esc(v.winner ? v.winner.text : "")}`, "Details", "vote", "");
@@ -4969,6 +5365,8 @@ function stakesBanner(sel, low, v) {
   if (low) return banner("alert", `<b>${esc(low.m.name)}</b> ${low.drawn ? "is tied for last" : "is last"} ${when} · ${low.pts} pts`, "Start vote", "vote", "");
   return "";
 }
+/* The list, the Compare card and the category leaders of one period. Everyone on the lowest rank is below the penalty line, also
+   when lowScorer() drew one of them, but nobody is when all scores are equal. */
 function leaderboardPanel(sel) {
   const board = weekBoard(sel), low = lowScorer(sel);
   const anyPts = board.some((r) => r.pts > 0);
@@ -4977,6 +5375,7 @@ function leaderboardPanel(sel) {
   let lineDrawn = false;
   const rows = board.map((r) => {
     const zone = board.length > 1 && anyPts && r.rank === maxRank && !(low && low.all);
+    // the next higher score plus one leaves last place; matching that score would still share it
     const up = zone ? board.filter((x) => x.pts > r.pts).pop() : null;
     const line = zone && !lineDrawn ? (lineDrawn = true, '<div class="pen-line">Penalty line</div>') : "";
     const bits = [`${r.count} post${r.count === 1 ? "" : "s"}`, r.streak >= 3 ? `${r.streak}-day streak` : ""].filter(Boolean).join(" · ");
@@ -4995,6 +5394,8 @@ function leaderboardPanel(sel) {
     ${matchupCard()}
     ${categoryKings(sel)}`;
 }
+/* Two members side by side, this week. Starts with you and the person just above you (just below if you lead). The menus set
+   S.rivalA and S.rivalB, which last until the party is closed. */
 function matchupCard() {
   const ids = Object.keys(S.members);
   if (ids.length < 2) return "";
@@ -5030,6 +5431,7 @@ function categoryKings(sel) {
     <div class="strip kings">${champs.map((c) => `<button class="king" data-act="open-profile" data-id="${esc(c.topId)}"><span class="lbl">${esc(c.cat)}</span><span class="king-who">${av(c.m, 30)}<b>${esc(firstName(c.m.name))}</b></span><span class="king-pts"><b class="num num-m">${c.topPts}</b> <small>pts</small></span></button>`).join("")}</div>
   </section>`;
 }
+/* Standings > Posts: the whole feed with filters. This is the only list with the creator's Void button. */
 function playsPanel() {
   const f = S.actFilter;
   let list = combinedFeed();
@@ -5054,7 +5456,9 @@ function viewBoard() {
     ${view === "feed" ? playsPanel() : leaderboardPanel(sel)}`;
 }
 
-/* ---------- Penalty tab: nominate → approval vote → result (logic lives with the vote helpers) ---------- */
+/* ---------- Penalty tab: nominate → approval vote → result (the logic is in the "punishment vote" section) ---------- */
+/* Shows the vote that is open now, or else this week's box. The all-time vote only appears once it exists, and there is no
+   button to create it. A vote from an earlier week is not shown here, even if it was never finished. */
 function viewStakes() {
   const showP = activeVote() ? activeVote().k : THIS_WEEK;
   return `<div class="pad">
@@ -5065,6 +5469,7 @@ function viewStakes() {
     ${punishSection()}
   </div>`;
 }
+// The party's penalty list, which every member can change, and the decided penalties of all periods, newest first.
 function punishSection() {
   const pool = S.party.punishmentPool || [];
   const history = Object.entries(S.punishments).filter(([, v]) => v.phase === "final").sort((a, b) => (b[1].decidedAt || 0) - (a[1].decidedAt || 0));
@@ -5092,6 +5497,7 @@ function groupTasksByCategory(tasks) {
 function firstName(n) { return String(n || "").trim().split(/\s+/)[0] || "?"; }
 function memberFirstName(id) { return firstName(S.members[id] && S.members[id].name); }
 
+// One chip per member, ticked for those in doneIds. Shows who has nominated or voted, never what they chose.
 function memberChips(doneIds, targetId) {
   return `<div class="voter-chips">${Object.entries(S.members).map(([id, m]) => {
     const done = doneIds.includes(id);
@@ -5102,6 +5508,8 @@ function phaseSteps(phase) {
   const idx = phase === "nominate" ? 0 : phase === "vote" ? 1 : 2;
   return `<ol class="steps">${[["Nominate"], ["Vote"], ["Result"]].map(([l], i) => `<li class="${i < idx ? "done" : i === idx ? "on" : ""}"><span>${i < idx ? ico("check") : i + 1}</span>${l}</li>`).join("")}</ol>`;
 }
+/* The whole card for one period, drawn from the stored vote: not started, nominating, voting (or runoff), decided.
+   Counts are hidden until every member has voted, but only on screen: the ballots are in S.punishments on every phone. */
 function voteBox(period) {
   const v = S.punishments[period];
   const low = lowScorer(period);
@@ -5146,6 +5554,7 @@ function voteBox(period) {
   } else if (v.phase === "vote") {
     const { opts, counts } = voteTally(v);
     const votedIds = Object.keys(v.ballots || {});
+    // ticks not handed in yet win over the saved ballot
     const myBallot = S.pendingBallot[period] || (v.ballots || {})[S.pid] || [];
     const sealed = !allVoted(v);
     const mx = Math.max(1, ...opts.map((o) => counts[o.key]));
@@ -5193,6 +5602,7 @@ function voteBox(period) {
         <button class="btn ghost sm" data-act="reopen-vote" data-period="${esc(period)}">Re-open</button>
         <button class="btn ghost sm" data-act="cancel-vote" data-period="${esc(period)}">Clear</button></div>`;
   }
+  // red only while this person still has to nominate or vote in this period
   const urgent = v && (v.phase === "nominate" ? !(v.nominations || {})[S.pid] : v.phase === "vote" ? !(v.ballots || {})[S.pid] : false);
   return `<section class="ticket${urgent ? " urgent" : ""}"><div class="ticket-h"><span class="lbl">${title}</span><span class="tag${urgent ? " hot" : ""}">${status}</span></div><div class="ticket-b">${body}</div></section>`;
 }
@@ -5223,6 +5633,7 @@ function pushScreen(change) {
 function popScreen(change) {
   morph(S.modal ? "none" : "pop", () => { const y = (S.navY || []).pop() || 0; change(); render(); scrollTo({ top: y, behavior: "instant" }); });
 }
+/* Left to right order for swiping between tabs. A swipe has to cover more than 64 px and be mostly horizontal. */
 const TAB_ORDER = ["home", "standings", "vote", "you"];
 const tabSwipeTarget = (tab, dx) => { const i = TAB_ORDER.indexOf(tab); return i < 0 ? null : TAB_ORDER[i + (dx < 0 ? 1 : -1)] || null; };
 const tabSwipeDone = (dx, dy) => Math.abs(dx) > 64 && Math.abs(dy) < Math.abs(dx) * 0.7;
@@ -5241,6 +5652,7 @@ function gotoTab(tab, opts) {
     else scrollTo({ top: S.tabScroll[tab] || 0, behavior: "instant" });
   });
 }
+/* Your own id opens the Profile tab, anyone else's a screen on top of the current one. Ids that aren't members are ignored. */
 function openProfile(id) {
   if (id !== S.pid && !S.members[id]) return;
   S.profTab = "posts";
@@ -5248,6 +5660,7 @@ function openProfile(id) {
   if (S.modal) { go(); S.anim = true; render(); scrollTo({ top: 0 }); return; }
   pushScreen(go);
 }
+/* The More tab: [value of S.youPage, label, icon]. viewYou() needs a case for every value. */
 const YOU_ROWS = [
   ["activity", "My posts", "grid"], ["achievements", "Badges", "award"], ["objectives", "Weekly challenges", "target"],
   ["hallOfFame", "Seasons", "trophy"], ["party", "Party & tasks", "users"], ["settings", "Settings", "sliders"],
@@ -5281,6 +5694,7 @@ function heatGrid(id) {
   const label = active + " active day" + (active === 1 ? "" : "s") + " in the last 26 weeks";
   return `<div class="card heat-card"><div class="heat" role="img" aria-label="${label}">${dots}</div><p class="hint">${label}</p></div>`;
 }
+/* The Stats tab of a profile. On someone else's profile it shows only earned badges and no challenges. */
 function statsPanel(id, isMe) {
   const wks = weeklyTotals(id, 8);
   const mx = Math.max(1, ...wks.map((w) => w.pts));
@@ -5304,6 +5718,8 @@ function statsPanel(id, isMe) {
     <div class="badges">${shown.length ? shown.map((a) => badgeHtml(a, a.check(id))).join("") : '<div class="empty-state"><b>No badges yet</b></div>'}</div>
   </div>`;
 }
+/* The profile of any member. isMe adds the More tab, Edit profile and Weekly summary; on someone else's there is a comparison
+   with you and, on the hosted site, Report and Block. */
 function viewProfile(id, isMe) {
   const m = S.members[id] || {};
   const posts = S.log.filter((e) => e.memberId === id && !isVoid(e.id));
@@ -5357,6 +5773,8 @@ function viewProfile(id, isMe) {
     <div class="tabs icons" role="tablist">${tabIds.map((t) => `<button role="tab" data-act="profile-tab" data-t="${t}" aria-selected="${tab === t}" aria-label="${tabLabel[t]}">${ico(tabIcon[t])}<span>${tabLabel[t]}</span></button>`).join("")}</div>
     ${body}`;
 }
+/* Reactions and comments by others on your posts and penalty videos, newest first. On the hosted site only for posts whose
+   reactions and comments are loaded (see makeWindow). */
 function activityItems() {
   const mySpots = Object.entries(S.punishments).filter(([, v]) => v.phase === "final" && v.footage && v.footage.by === S.pid)
     .map(([k, v]) => ({ id: "pun-" + k, photo: v.footage.photo, memberId: S.pid }));
@@ -5398,6 +5816,7 @@ function viewYou() {
     ${body}
   </div>`;
 }
+/* This week's list includes voided posts, marked as such; the totals above it leave them out. */
 function viewYouActivity() {
   const todayPts = S.log.filter((e) => e.memberId === S.pid && dayKey(e.ts) === dayKey(now()) && !isVoid(e.id)).reduce((s, e) => s + (e.points || 0), 0);
   const tasksAll = S.log.filter((e) => e.memberId === S.pid && !isVoid(e.id)).length;
@@ -5429,6 +5848,7 @@ function viewYouAchievements() {
 function viewYouObjectives() {
   return `<p class="lede">Three challenges, the same for everyone. They reset every Monday.</p>${challengeList(S.pid)}`;
 }
+/* The Seasons page. Past seasons show only their champion, because cleanSeasons() drops the saved standings and other awards. */
 function hallOfFameSection() {
   const seasons = Object.values(S.seasons || {}).sort((a, b) => (b.number || 0) - (a.number || 0));
   const preview = buildSeasonSnapshot();
@@ -5486,6 +5906,8 @@ function viewYouParty() {
     <div class="rule"></div>
     ${viewYouTaskList()}`;
 }
+/* Every member can add tasks; whoever added a task, or the creator, can remove it. The ct-* fields are read by the
+   add-custom handler. */
 function viewYouTaskList() {
   const allTasks = S.party.customTasks || [];
   const amOwner = S.pid === partyOwnerId();
@@ -5542,6 +5964,8 @@ function viewYouEditProfile() {
     </div>
     <button class="btn wide" data-act="save-profile">Save</button>`;
 }
+/* The rows depend on where the app runs and who is looking: HOSTED (blocking, feedback, delete account), NATIVE (app lock),
+   FTUE_URL (setup statistics), the creator (demo data, delete the party). */
 function viewYouSettings() {
   const me = S.members[S.pid] || {};
   const pref = themePref(), P = getPrefs(), isOwner = S.pid === partyOwnerId();
@@ -5590,6 +6014,8 @@ function viewYouSettings() {
 }
 
 /* ---------- sheets: every modal is a bottom sheet inside the phone column ---------- */
+/* The frame around every sheet. title and body are HTML, so anything a person typed must already be escaped. o.lock: a tap outside
+   doesn't close it. o.noClose: no close button. o.cls: an extra class. o.label: the spoken name when there is no title. */
 function sheetWrap(title, body, o) {
   o = o || {};
   return `<div class="scrim" data-act="${o.lock ? "noop" : "scrim"}">
@@ -5600,6 +6026,9 @@ function sheetWrap(title, body, o) {
     </div></div>
   </div>`;
 }
+/* The picture part of the post sheet and the penalty sheet: the Photo and Video buttons, the progress of a clip, or the chosen
+   picture. compact is the one-line version above the task list. The hidden file inputs get their data-act when a button is
+   pressed (pick-photo, pick-video). */
 function composerMedia(compact) {
   if (compact) { // the one-line version above the task list
     if (S.draftBusy != null) return `<div class="cmp-spin" aria-hidden="true"></div><div class="cmp-meta"><b>Processing video…</b><div class="cmp-prog"><i style="width:${Math.round(S.draftBusy * 100)}%"></i></div></div>`;
@@ -5618,7 +6047,7 @@ function composerMedia(compact) {
     <input type="file" id="photo-input" accept="image/*" capture="environment" hidden />
     <input type="file" id="video-input" accept="video/*" capture="environment" hidden />`;
 }
-/* Adding a task from the "Choose a task" sheet, so the way to a first post is: tap +, name what you did, add a photo. */
+/* Adding a task from the post sheet, so the way to a first post is: tap +, name what you did, add a photo. */
 function quickTaskForm(first) {
   return `<div class="card quick-task">
     <div class="form-grid">
@@ -5644,6 +6073,7 @@ function recentTasks() {
   }
   return out;
 }
+/* One task in the post sheet. A task at its limit stays in the list, greyed, and a tap says when it opens again. */
 function taskRow(x) {
   const freq = taskFreq(x);
   const capped = freqCapReached(S.pid, x);
@@ -5654,6 +6084,9 @@ function taskRow(x) {
     ${capped ? `<span class="odds off">${cappedLabel}</span>` : `<span class="num num-m odds">+${x.points}</span>`}
   </button>`;
 }
+/* m is S.modal. Draws one of three layouts: the form for a party's first task, the chosen task with caption and Post, or the task
+   list. Picture, caption and search text live in S, so they survive a redraw and moving between the layouts; what is typed in the
+   new-task form does not. */
 function composerSheet(m) {
   const t = m.task || null;
   const allTasks = S.party.customTasks || [];
@@ -5700,6 +6133,7 @@ function composerSheet(m) {
       <button class="btn ghost sm" data-act="quick-open">${ico("plus")}New task</button>
     </div>`, { cls: "cmp" });
 }
+/* Draws the open sheet, chosen by S.modal.type. Returns "" when what the sheet needs is gone, for example a vote that was cleared. */
 function renderModal() {
   const m = S.modal;
   if (m.type === "comments") return commentsSheet(m.id);
@@ -5851,6 +6285,7 @@ function renderModal() {
   }
   return "";
 }
+/* The full-screen viewer for S.lightbox, a post id or "pun-<period>". Drawing it also starts fetching the full picture. */
 function renderLightbox() {
   ensureMedia(S.lightbox);
   const e = entryLike(S.lightbox);
@@ -5872,6 +6307,8 @@ document.addEventListener("input", (e) => {
   else if (id === "f-theme") S.onbDraft.theme = t.value;
   else if (id === "f-code") S.joinCode = t.value;
 });
+/* Fields that copy their value into S while you type, so that a redraw can fill them in again. The task search redraws the list
+   on every key and puts the caret back itself. */
 document.addEventListener("input", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
@@ -5886,6 +6323,8 @@ document.addEventListener("input", (e) => {
   if (el.dataset.act === "inv-to" && S.inv) S.inv.text = el.value;
   if (el.dataset.act === "inv-msg" && S.inv) S.inv.msg = el.value;
 });
+/* Selects and file pickers. S.draftBusy is the progress of a video (0 to 1) while it is being processed. Closing the sheet sets
+   it back to null, which is how a result that arrives too late is recognised and dropped. */
 document.addEventListener("change", async (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
@@ -5928,6 +6367,10 @@ document.addEventListener("change", async (e) => {
     if (unitSel) unitSel.style.display = isCooldown ? "" : "none";
   }
 });
+/* Every tap in the app. An element says what it does with data-act and passes values in other data-* attributes; none has a
+   listener of its own, so a redraw never has to attach any. First the tap is recorded, remembered (for focus) and given its
+   vibration or sound, then exactly one branch runs and returns. An error in a branch ends in the click listener below, which
+   shows a message. */
 async function onClick(e) {
   const el = e.target.closest("[data-act]");
   if (!el) return;
@@ -5939,6 +6382,7 @@ async function onClick(e) {
   if (hk) haptic(hk);
   else if (!SOUND_SELF.has(a) && clickable(el)) sound("tap");
 
+  // ---- setting up a party, the avatar picker, the tutorial, the AI lists ----
   if (a === "onb-mode") { S.onbMode = d.mode; renderOnboard(); return; }
   if (a === "av-shuffle") { S.draftAv.seed = (Math.random() * 1e9) | 0; renderOnboard(); return; }
   if (a === "av-color") { S.draftAv.color = +d.i; renderOnboard(); return; }
@@ -6068,6 +6512,7 @@ async function onClick(e) {
     if (await patchParty({ punishmentPool: merged })) toast("Added to the penalty list");
     return;
   }
+  // ---- joining, profile photo, reporting and blocking, inviting, feedback ----
   if (a === "do-join") {
     const code = ($("#f-code").value || "").trim().toUpperCase(), nm = ($("#f-name").value || "").trim();
     if (code.length !== 5) { ftue("form_blocked", { why: "bad_code" }); return toast("Check the code"); }
@@ -6136,6 +6581,7 @@ async function onClick(e) {
     return;
   }
 
+  // ---- moving between screens, filters ----
   if (a === "tab") {
     if (d.tab === "log") { openComposer(); return; }
     gotoTab(d.tab === "hq" ? "home" : d.tab);
@@ -6152,6 +6598,7 @@ async function onClick(e) {
   if (a === "feed-more") { S.feedLimit += 20; syncWindow(); render(); return; }
   if (a === "copy-code") { try { await navigator.clipboard.writeText(S.party.code); toast("Code copied"); } catch { toast(S.party.code); } return; }
 
+  // ---- choosing a task and posting ----
   if (a === "pick-task") {
     const t = (S.party.customTasks || []).find((x) => x.id === d.id);
     if (!t) return;
@@ -6187,6 +6634,7 @@ async function onClick(e) {
     toast(t ? freqWaitMessage(S.pid, t) : "Already posted");
     return;
   }
+  // the backdrop: a tap that bubbled up from inside the sheet has another target and must not close it
   if (a === "scrim") { if (e.target === el && !dismissModal()) closeModal(); return; }
   if (a === "close-modal") { if (!dismissModal()) closeModal(); return; }
   if (a === "open-footage") { S.draftPhoto = null; S.draftVideo = null; S.draftBusy = null; S.draftNote = ""; S.modal = { type: "footage", period: d.period }; render(); return; }
@@ -6209,6 +6657,7 @@ async function onClick(e) {
   if (a === "lightbox") { S.lightbox = d.id; render(); return; }
   if (a === "close-lightbox") { S.lightbox = null; render(); return; }
 
+  // ---- posts, photos, comments, profiles ----
   if (a === "del-entry") {
     const en = S.log.find((x) => x.id === d.id);
     if (en && (en.memberId === S.pid)) removeEntry(d.id);
@@ -6216,6 +6665,8 @@ async function onClick(e) {
   }
   if (a === "toggle-void") { toggleVoid(d.id); return; }
   if (a === "react") { haptic("light"); toggleReaction(d.id, d.emoji); return; }
+  // One tap opens the photo (or pauses and plays the video), but only after 320 ms: a second tap within that time is a like
+  // instead. A double tap never takes a like away.
   if (a === "photo-tap") {
     const t0 = Date.now();
     if (_tap.id === d.id && t0 - _tap.t < 320) {
@@ -6248,6 +6699,8 @@ async function onClick(e) {
   if (a === "show-likes") { S.modal = { type: "likes", id: d.id }; render(); return; }
   if (a === "profile-back") { popScreen(() => { S.profileId = null; }); return; }
   if (a === "profile-tab") { morph("fade", () => { S.profTab = d.t; render(); }); return; }
+  // someone in the row of people: their newest photo of the last 24 hours if you haven't seen it, otherwise their profile
+  // (your own circle opens the post sheet)
   if (a === "story-open") {
     const cutoff = Date.now() - 86400000;
     const latest = S.log.filter((e) => e.memberId === d.id && hasPhoto(e) && e.ts > cutoff && !isVoid(e.id)).sort((x, y) => y.ts - x.ts)[0];
@@ -6256,6 +6709,7 @@ async function onClick(e) {
     else openProfile(d.id);
     return;
   }
+  // ---- demo team, signing in, deleting, the app lock, settings, activity ----
   if (a === "load-demo") { await loadDemo(); return; }
   if (a === "start-demo") { await startDemoTeam(); return; }
   if (a === "noop") return;
@@ -6303,6 +6757,7 @@ async function onClick(e) {
   if (a === "toggle-demo-live") { if (S.demoLive) demoLiveStop(); else demoLiveStart(); render(); return; }
   if (a === "demo-burst") { await demoBurst(); return; }
   if (a === "toggle-pref") { const k = d.k; setPref(k, !getPrefs()[k]); if (k === "sounds" && getPrefs().sounds) sound("light"); if (k === "stats") ftueSetting(getPrefs().stats); render(); return; }
+  // "since" is when the list was opened before this: items newer than that are marked New
   if (a === "open-activity") {
     const key = "rcpt:actseen:" + S.party.code;
     const since = +(localStorage.getItem(key) || 0);
@@ -6327,6 +6782,7 @@ async function onClick(e) {
   if (a === "confirm-delete-party") { await deleteParty(); return; }
   if (a === "end-season") { const inp = $("#season-name"); endSeason(inp ? inp.value : ""); return; }
 
+  // ---- the party's task list and penalty list ----
   if (a === "suggest-points") {
     const nameInp = $("#ct-name"), ptsInp = $("#ct-pts"), catInp = $("#ct-cat");
     const name = ((nameInp && nameInp.value) || "").trim();
@@ -6362,6 +6818,7 @@ async function onClick(e) {
   }
   if (a === "del-punish") { const val = (S.party.punishmentPool || [])[+d.i]; if (val != null) await removeFromParty("punishmentPool", val); return; }
 
+  // ---- penalty votes ----
   if (a === "open-vote") { S.pendingBallot = {}; openVote(d.period); return; }
   if (a === "nom-custom") {
     const inp = $("#nom-custom-" + d.period);
@@ -6388,6 +6845,7 @@ async function onClick(e) {
   if (a === "reopen-vote") { S.pendingBallot = {}; reopenVote(d.period); return; }
   if (a === "cancel-vote") { S.pendingBallot = {}; if (await saved(() => S.backend.clearPunishment(S.party.code, d.period))) toast("Cleared"); return; }
 
+  // ---- profile, switching and leaving parties ----
   if (a === "save-profile") {
     const nm = ($("#pf-name").value || "").trim() || S.members[S.pid].name;
     const bio = ($("#pf-bio") ? $("#pf-bio").value : S.members[S.pid].bio || "").trim().slice(0, 150);
@@ -6411,7 +6869,7 @@ async function onClick(e) {
     const code = d.code || (S.party && S.party.code);
     if (!code) return;
     // Leaving only hides the party from your list: your member doc and posts stay in the party's record, so
-    // rejoining with the same code brings everything back. The toast shows the code so an accidental tap is
+    // rejoining with the code brings your posts back (do-join rewrites your profile). The toast shows the code so an accidental tap is
     // easy to undo, and deleting your account still finds (and cleans up) the parties you've left.
     forgetParty(code, true);
     toast("Left " + code + ". You can rejoin any time with that code");
@@ -6432,6 +6890,9 @@ async function onClick(e) {
   if (a === "reload") { location.reload(); return; }
 }
 document.addEventListener("click", (e) => onClick(e).catch((err) => { console.error(err); dxCaptureError("click", err, { a: e.target && e.target.closest && e.target.closest("[data-act]") ? e.target.closest("[data-act]").dataset.act : "" }); toast("Something went wrong. Try again."); }));
+/* Keys: arrows and Escape in the tutorial; Enter or Space on a photo tile; Tab stays inside an open sheet; Escape closes it.
+   Return in a field follows its attribute: data-next names the field to go to, data-enter the action to press, and data-done
+   just puts the keyboard away. */
 document.addEventListener("keydown", (e) => {
   if (S.tut) { if (e.key === "Escape") { e.preventDefault(); tutEnd("skip"); return; } if (e.key === "ArrowRight") { e.preventDefault(); if (S.tut.i < TUT_SLIDES.length - 1) tutGo(S.tut.i + 1, 1); return; } if (e.key === "ArrowLeft") { e.preventDefault(); if (S.tut.i > 0) tutGo(S.tut.i - 1, -1); return; } }
   const tile = e.target && e.target.matches && e.target.matches('[role="button"][data-act]');
@@ -6465,11 +6926,15 @@ document.addEventListener("keydown", (e) => {
 
 /* ============================ demo team ============================ */
 /* "Try the demo" builds a complete, realistic party through the same backend methods the real app
-   uses, so every screen has something to show: 12 players, three weeks of posts with generated
-   photos (+ two short clips), reactions, comments, a finished punishment with pinned
-   footage, a live vote waiting on the demo captain, and an archived season. */
+   uses, so every screen has something to show: 12 players, five weeks of posts with generated
+   photos (+ up to three short clips), reactions, comments, a finished punishment with pinned
+   footage, three older ones, a live vote waiting on the demo captain, and an archived season. */
+// the one fixed demo party of the claude.ai and browser-only versions; on the hosted site each demo gets a random code and only
+// the name is used
 const DEMO_CODE = "WESUF";
 const DEMO_NAME = "Wes's Ultimate Frisbee Team";
+// id to freq are saved in the party. k picks the picture (demoPhoto) and captions (DEMO_CAPTIONS); w is how often the task is
+// chosen.
 const DEMO_TASKS = [
   { id: "d_sprint", name: "Sprint workout", points: 20, cat: "Conditioning", freq: { type: "day", limit: 1 }, k: "sprint", w: 3 },
   { id: "d_throw", name: "Throwing session (100 throws)", points: 15, cat: "Skills", freq: { type: "day", limit: 1 }, k: "throw", w: 4 },
@@ -6495,6 +6960,9 @@ const DEMO_CAPTIONS = {
   meal: ["Chicken and rice for the week", "Prepped lunches for the week", "Tournament snacks sorted", "Sunday prep, 10 boxes"],
 };
 const DEMO_COMMENTS = ["Nice work 👏", "Great job", "Who's playing Saturday?", "That looks like a tough one", "Keep it up", "Nice one, captain", "Same time tomorrow?", "I'll do the same tomorrow", "Good effort", "Can't believe you did that at 6am", "Respect", "I'll bring the cooler Saturday", "Great form", "Okay, I'm getting up now", "Nice throw", "Who taught you that?", "See you at 7", "My legs hurt just looking at this", "Good one for the team page", "You're really consistent", "What's your secret?", "Bring snacks Saturday", "Coach will like this", "Nice and steady", "Maya's ahead of me again", "Good numbers", "Count me in for the Sunday run", "Looks great 🔥", "Keep going"];
+/* The cast. A teammate's id is "demo_" + key, the only ids besides their own that firestore.rules lets a party's owner write for,
+   so keep keys to 2 to 12 lower-case letters. "wes" is the captain: when an open party is filled, the signed-in person takes
+   that place instead. level (0 to 1) is how active someone is; title is the badge shown under the name. */
 const DEMO_ROSTER = [
   { key: "wes", name: "Wes Hartley", bio: "Captain. Plays handler and deep.", level: 0.85, seed: 41, color: 6, title: "iron_will" },
   { key: "maya", name: "Maya Chen", bio: "Handler. Most consistent on the team.", level: 0.97, seed: 12, color: 2, title: "century_club" },
@@ -6511,6 +6979,8 @@ const DEMO_ROSTER = [
 ];
 const DEMO_PUNISHMENTS = ["Organize the next team dinner", "Set up and take down the cones at every practice for a month", "Give a one-minute speech before warmups", "Carry the equipment bag for a month", "Run the next team warmup", "Film the next scrimmage"];
 
+/* A 360-pixel JPEG for a sample post: a gradient, an emoji and, for throwing and practice, field lines. rnd is passed in so
+   that the seeded fill draws the same pictures every time. */
 function demoPhoto(kind, rnd) {
   const cv = document.createElement("canvas"); cv.width = cv.height = 360;
   const x = cv.getContext("2d");
@@ -6531,6 +7001,8 @@ function demoPhoto(kind, rnd) {
   x.fillStyle = v; x.fillRect(0, 0, 360, 360);
   return cv.toDataURL("image/jpeg", 0.55);
 }
+/* Records a 2.4-second clip from a canvas, in real time. Resolves to { poster, video } as data URIs, or to null where the
+   browser can't record or the result is over MEDIA_BUDGET; the post then keeps its picture. */
 async function makeDemoClip(emoji, c1, c2) {
   const mime = videoMime();
   if (!mime) return null;
@@ -6570,6 +7042,9 @@ function demoKind(name) {
   if (/core|ab|plank/.test(n)) return "core";
   return "practice";
 }
+/* Writes the sample data. With { into: true } it fills the open party and the signed-in person is the captain, so about 25 of
+   the posts are in their own name. Without it, it makes (or reopens) the DEMO_CODE party and logs you in as its captain.
+   S.demoBusy holds the progress text and blocks a second run. An error ends here with a message: the caller is not told. */
 async function loadDemo(opts) {
   if (S.demoBusy) return;
   const into = !!(opts && opts.into);
@@ -6602,6 +7077,8 @@ async function loadDemo(opts) {
     const createdAt = t0 - 38 * DAY;
 
     step("Creating the roster…");
+    // must be the first write: only in a party marked as a demo may the owner backdate posts and write other people's reactions
+    // and votes
     if (into) await b.saveParty(code, { ...S.party, createdAt, demo: true, demoSeeded: true, ...((S.party.customTasks || []).length ? {} : { customTasks: DEMO_TASKS.map(({ id, name, points, cat, freq }) => ({ id, name, points, cat, freq, addedBy: WID, source: "manual" })) }) });
     else await b.saveParty(code, { name: DEMO_NAME, code, createdAt, ownerId: WID, mode: "personal", theme: "", themeGenCount: 0, demo: true,
       punishmentPool: DEMO_PUNISHMENTS.slice(), customTasks: DEMO_TASKS.map(({ id, name, points, cat, freq }) => ({ id, name, points, cat, freq, addedBy: WID, source: "manual" })) });
@@ -6765,6 +7242,7 @@ function demoWeightedMember() {
   for (const id of ids) { r -= lv(id); if (r <= 0) return id; }
   return ids[0];
 }
+/* One new post by a random teammate, ageMs in the past. Uses DEMO_TASKS even when the party has a task list of its own. */
 async function demoPost(ageMs) {
   const id = demoWeightedMember(); if (!id) return;
   const m = S.members[id], t = _rpick(DEMO_TASKS), ts = Date.now() - (ageMs || 0);
@@ -6772,6 +7250,8 @@ async function demoPost(ageMs) {
     note: Math.random() < 0.75 ? _rpick(DEMO_CAPTIONS[t.k]) : "", photo: demoPhoto(t.k, Math.random), weekKey: isoWeekKey(new Date(ts)), ts };
   await S.backend.addEntry(S.party.code, "b" + ts.toString(36) + Math.random().toString(36).slice(2, 6), entry);
 }
+/* One reaction by a random teammate to a recent post, with preferMe mostly to one of yours. It saves the post's whole reactions
+   document from the copy on this device, so a reaction arriving at the same moment can be lost. demoComment does the same. */
 async function demoReact(preferMe) {
   const recent = S.log.filter((e) => Date.now() - e.ts < 4 * 864e5 && !isVoid(e.id));
   if (!recent.length) return;
@@ -6796,6 +7276,8 @@ async function demoComment(preferMe) {
   cur.push({ id: "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), authorId: who, authorName: S.members[who].name, text, ts: Date.now() });
   await S.backend.setComments(S.party.code, post.id, cur);
 }
+/* 18 posts spread over the last seven and a half hours, then 60 tries at a reaction (a teammate who already reacted to the post
+   is skipped) and 30 comments. */
 async function demoBurst() {
   if (S.demoBusy || !S.party || !S.party.demo) return;
   S.demoBusy = "burst"; render();
@@ -6811,6 +7293,8 @@ async function demoBurst() {
 }
 let _demoTimer = 0;
 function demoLiveStop() { clearInterval(_demoTimer); _demoTimer = 0; S.demoLive = false; }
+/* Every 2.2 seconds a reaction, a comment or a post, while the page is visible. There is no upper limit. The switch is kept in
+   memory only, so it is off after a reload. */
 function demoLiveStart() {
   demoLiveStop(); S.demoLive = true;
   _demoTimer = setInterval(async () => {
@@ -6825,9 +7309,12 @@ function demoLiveStart() {
 /* On the hosted site, firebase-config.js defines window.RCPT_FIREBASE. Inside claude.ai it is
    absent, so none of this runs and the app keeps using the artifact's own db / local storage.
    Firestore's compat API is deliberately the same shape the cloud backend already calls, so
-   makeCloud() works unchanged on top of this small shim. */
+   makeCloud() works on top of this small shim, plus a few calls only Firestore has (mergeSet, arrayUnion, setAll and so on). */
 let _fb = null;
 function loadScript(src) { return new Promise((res, rej) => { const t = document.createElement("script"); t.src = src; t.onload = res; t.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(t); }); }
+/* What makeCloud() needs from Firestore. clean() drops undefined fields, which Firestore refuses. flatten() turns nested
+   objects into paths ("ballots.<person>"), so update() changes single entries and leaves the rest of a map alone. An empty
+   object, a list or null replaces the whole field. */
 function firestoreShim(fs) {
   const clean = (o) => JSON.parse(JSON.stringify(o));
   const flatten = (o, prefix, out) => { for (const k of Object.keys(o)) { const v = o[k], path = prefix ? prefix + "." + k : k; if (v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length) flatten(v, path, out); else out[path] = v; } return out; };
@@ -6849,6 +7336,8 @@ function firestoreShim(fs) {
     async setAll(ops) { const b = fs.batch(); ops.forEach((o) => b.set(fs.doc(o.path), o.data)); return b.commit(); },
   };
 }
+/* Loads the Firebase SDK from Google's servers, points it at the project (or the local emulators) and fills _fb. Throws if a
+   script can't be loaded; bootHosted() then shows a message. If App Check can't be started, the app goes on without it. */
 async function loadFirebase() {
   const cfg = window.RCPT_FIREBASE, base = "https://www.gstatic.com/firebasejs/10.14.1/";
   const useAppCheck = !!(cfg.appCheckSiteKey && !cfg.emulator);
@@ -6889,6 +7378,7 @@ async function deleteAccount() {
   } catch {}
   S.accountBusy = true; render();
   try {
+    // refuse before anything is deleted if one of the parties is theirs
     for (const p of list) {
       const party = await S.backend.loadParty(p.code).catch(() => null);
       if (party && !party.deleted && party.ownerId === uid) { S.accountBusy = false; S.modal = null; render(); return toast('First delete the party you created: "' + party.name + '"'); }
@@ -6917,6 +7407,8 @@ async function deleteAccount() {
     toast(e && e.code === "auth/requires-recent-login" ? "For security, log out and back in, then try again" : "Couldn't delete your account. Try again.");
   }
 }
+/* Merges the list of parties on this device with the one in users/{uid}/parties, both ways, so a new phone finds them. Parties
+   marked as left are skipped here; deleteAccount() still looks them up. If reading fails, the device's list stays as it is. */
 async function syncMyParties() {
   try {
     const snap = await _fb.fs.collection("users/" + S.pid + "/parties").get();
@@ -6928,6 +7420,9 @@ async function syncMyParties() {
     local.filter((l) => !remote.some((r) => r.code === l.code)).forEach((l) => _fb.db.doc("users/" + S.pid + "/parties/" + l.code).set(l).catch(() => {}));
   } catch {}
 }
+/* Runs every time the sign-in state changes. Signed out: clears everything and shows the sign-in screen. Signed in: syncs the
+   party list and the block list, then opens the invite that is waiting, or the last party used, or the start screen. A party
+   that can't be reached is tried three times and is never removed from the list for that. */
 async function onAuth(user) {
   // the same person signing in again (a refreshed login token) while their party is open must not reopen it: that sends you back to Home mid-swipe
   if (user && S.pid === user.uid && S.party && S.members[S.pid] && !S.loggedOut && !S.switchingParty) { S.user = { uid: user.uid, email: user.email || "", name: user.displayName || "" }; return; }
@@ -6988,6 +7483,8 @@ async function onAuth(user) {
   resetActiveParty(); S.party = null; S.members = {};
   S.onbMode = "choose"; S.onbStep = "basics"; render();
 }
+/* What to say for each Firebase sign-in error. "" says nothing (the person closed the window). Other codes get a general
+   message. */
 const AUTH_MSG = {
   "auth/invalid-email": "That email address doesn't look right.",
   "auth/missing-password": "Enter your password.",
@@ -7005,6 +7502,7 @@ const AUTH_MSG = {
   "auth/popup-closed-by-user": "",
   "auth/cancelled-popup-request": "",
 };
+/* The sign-in and sign-up screen, drawn from S.authForm { mode, error, email, busy }. A redraw empties the password field. */
 function renderHostedLogin() {
   dxTrackView();
   const f = S.authForm || (S.authForm = { mode: "signin", error: "", email: "", busy: false });
@@ -7034,6 +7532,8 @@ function renderHostedLogin() {
 }
 /* pressing Return in the form taps the submit button (which our handler already deals with), so the page itself never navigates */
 document.addEventListener("submit", (e) => e.preventDefault());
+/* Signs in or creates the account from the form. On success Firebase calls onAuth(), which draws the next screen. The
+   8-character minimum here is only the app's own check; the server's is a setting of the Firebase project (docs/SETUP.md). */
 async function fbSubmitEmail() {
   const f = S.authForm, email = ($("#fb-email").value || "").trim(), pass = $("#fb-pass").value || "";
   f.email = email; f.error = ""; f.busy = true; renderHostedLogin();
@@ -7045,6 +7545,7 @@ async function fbSubmitEmail() {
   } catch (e) { dx("auth_err", { how: DX.how, c: dxClean(e && e.code, 60) }); DX.how = ""; f.error = AUTH_MSG[e.code] !== undefined ? AUTH_MSG[e.code] : "Couldn't sign in. Try again."; }
   f.busy = false; if (S.loggedOut) renderHostedLogin();
 }
+/* Starts the hosted site: load Firebase, make the backend, then let the sign-in state decide the first screen (onAuth). */
 async function bootHosted() {
   try { const t0 = performance.now(); await loadFirebase(); DX.fbMs = Math.round(performance.now() - t0); }
   catch (e) { dxCaptureError("boot", e); app.innerHTML = `<div class="gate${gateAnim("err")}"><div class="hero">${brandBlock(true)}<p style="margin-top:14px">Couldn't reach the server. Check your connection and reload.</p></div></div>`; return; }
@@ -7058,14 +7559,20 @@ async function bootHosted() {
    Pull down to refresh, drag a sheet or photo down to close it, swipe in from the left edge to go back,
    press and hold a post for its menu. Each gesture decides what it is after a few pixels of movement,
    so ordinary scrolling and taps are left alone. */
+// Thresholds in CSS pixels, as functions so the tests can check them. A pull counts after resistance: 72 is about 105 of finger
+// travel.
 const pullDone = (pull) => pull >= 72;
 const sheetDismisses = (dy, vy) => dy > 110 || (dy > 36 && vy > 0.6); // vy is px per ms
 const edgeBackDone = (dx, dy) => dx > 72 && Math.abs(dy) < 64;
 const rubber = (d, max) => max * (1 - Math.exp(-Math.max(0, d) / max)); // resistance: the further you pull, the less it moves
 const isField = (el) => !!(el && el.matches && el.matches("input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select"));
 const q1 = (sel) => document.querySelector(sel);
+/* _G is the gesture in progress or null: x, y (start), dx, dy, vy (smoothed, px per ms), tg (what was touched), cand (what it
+   could still become), mode ("" until decided, then edge, sheet, lb, ptr or swipe), armed (letting go now completes it), pull
+   (after resistance) and lp (the press-and-hold timer). _swallow is when a press-and-hold last opened a menu. */
 let _G = null, _swallow = 0;
 
+/* The refresh spinner and the back arrow are added outside #app, so that a redraw during a gesture doesn't remove them. */
 function gestureChrome() {
   if (q1("#ptr")) return;
   try {
@@ -7116,6 +7623,8 @@ document.addEventListener("touchstart", (e) => {
   _G = g;
 }, { passive: true });
 
+/* Decides what the touch is after 8 pixels of movement. Until then, and when nothing fits, the page scrolls as usual. The
+   listener is not passive because a recognised gesture has to stop that scrolling. */
 document.addEventListener("touchmove", (e) => {
   const g = _G;
   if (!g || !e.touches || e.touches.length !== 1) return;
@@ -7139,6 +7648,7 @@ document.addEventListener("touchmove", (e) => {
   gestureMove(g, dx, dy);
 }, { passive: false });
 
+/* Follows the finger. Elements are looked up on every move, because a redraw may have replaced them since the last one. */
 function gestureMove(g, dx, dy) {
   if (g.mode === "sheet") {
     const sh = q1(".sheet"), sc = q1(".scrim"); if (!sh) return;
@@ -7171,6 +7681,8 @@ function gestureMove(g, dx, dy) {
   }
 }
 
+/* The finger is up: complete the gesture or spring back. cancelled means the phone took the touch away; then nothing is
+   triggered. */
 async function gestureEnd(cancelled) {
   const g = _G; _G = null;
   if (!g) return;
@@ -7252,6 +7764,8 @@ addEventListener("online", () => { S.offline = false; if (S.party) toast("Back o
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.party && !S.modal && !S.locked) renderSoon(); }); // times and countdowns catch up on return
 
 /* ============================ boot ============================ */
+/* Starts the app. On the hosted site Firebase takes over (bootHosted). Elsewhere it asks claude.ai for its shared database and
+   waits up to 10.5 seconds; without one, the party lives in this browser only (makeLocal). */
 async function boot() {
   if (HOSTED) { S.pid = null; S.loggedOut = true; renderSplash(); return bootHosted(); }
   S.pid = selfId();

@@ -3,7 +3,7 @@
 
    The stylesheet in podium-or-penalty.html has two zones:
      - the migrated zone (from <style> to the "@legacy-start" marker, minus the token block) must follow every rule below;
-     - the legacy zone (after the marker) is old CSS that is being rewritten screen by screen. It is not failed, but its
+     - the legacy zone (after the marker) held the old CSS during the redesign and is empty now. It is not failed, but its
        violations are counted, and the count may only go down (scripts/design-lint.budget.json). Run with --update-budget
        after a migration to lock in the new, lower number.
 
@@ -96,6 +96,7 @@ const NAMED = /\b(white|black|red|green|blue|gray|grey|orange|yellow|purple|pink
 const NUMERAL_SEL = /(\.num\b|\.rk\b|\.pts-|\.wordmark|\.brand)/;
 const CODE_SEL = /(\.code\b|\.code-in|\.code-s)/;
 
+/* ---- the rules of docs/DESIGN.md that can be checked by reading the CSS; returns one { rule, line, sel, msg } per violation ---- */
 function check(rules) {
   const out = [];
   const add = (r, d, rule, msg) => out.push({ rule, line: d.line, sel: r.sel, msg });
@@ -131,6 +132,7 @@ for (const x of debt) debtBy[x.rule] = (debtBy[x.rule] || 0) + 1;
 const script = html.slice(html.indexOf("<script>"));
 const inlineStyles = (script.match(/\bstyle="/g) || []).length;
 
+// Without a budget file, today's numbers become the budget and the run passes.
 let budget = existsSync(budgetFile) ? JSON.parse(readFileSync(budgetFile, "utf8")) : null;
 const total = debt.length;
 if (process.argv.includes("--update-budget") || !budget) {

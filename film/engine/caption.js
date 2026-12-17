@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { overlay } from "./type.js";
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4( position, 1.0 ); }`, FS = `varying vec2 vUv; uniform sampler2D t; uniform float a; void main(){ vec4 c = texture2D( t, vUv ); gl_FragColor = vec4( c.rgb, 1.0 ) * ( c.a * a ); }`;
 const FONT = `-apple-system, "SF Pro Display", system-ui`, inOut = (k) => k * k * (3 - 2 * k);
+/* Has the fields that Post.finish() reads from a heading (k, light, scrim, box). light = false: the picture behind it is not
+   darkened. */
 export class Caption {
   /* lines: [{ text, size, weight, color, gap }], x = left edge (or middle with align "c"), y = middle of the block */
   constructor(f, { lines, x = 150, y = 540, align = "l", draw, w, h }) {

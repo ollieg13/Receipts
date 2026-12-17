@@ -1,11 +1,11 @@
 """Music for the product film, arranged from recorded loop sets that were made to be played together (Logic's Apple Loops). No notes are composed here.
 
-python3 film/audio/quiet.py --option N    option N (1 to 6) + interface sounds -> demo/.ad/film3d/audio/mix.wav   (48 kHz, 24 bit, 240.0 s, -18 LUFS)
-python3 film/audio/quiet.py --build       the three options alone -> demo/.ad/film3d/audio/quiet/option-N.wav (-20 LUFS) and 50 s samples option-N.m4a
+python3 film/audio/quiet.py --option N    option N (1 to 6) + interface sounds -> demo/.ad/film3d/audio/mix.wav   (48 kHz, 24 bit, as long as the film; -20 LUFS for option 6, -18 for the others)
+python3 film/audio/quiet.py --build       options 1 to 5 alone -> demo/.ad/film3d/audio/quiet/option-N.wav (-20 LUFS) and 50 s samples option-N.m4a
 python3 film/audio/quiet.py --check       measurements: tempo, key, tuning, loop joins, agreement of the layers
 
 Every loop runs at its own tempo and pitch; only the sample rate is converted (44.1 to 48 kHz). Layers change at loop or half-loop boundaries (4 or 2 bars).
-Interface sounds come from demo/.ad/film3d/cues.json [{at, sfx, gain, pan}]. "tap" is a button (see button()), "key" and "space" are letters; both use recordings in audio/ui/*.wav, the iPhone keyboard sounds that come with the iOS simulator. Every other name is ignored."""
+Interface sounds come from demo/.ad/film3d/cues.json [{at, sfx, gain, pan}]. "tap" is a button (see button()), "key" and "space" are letters; both use recordings in demo/.ad/film3d/audio/ui/*.wav, the iPhone keyboard sounds that come with the iOS simulator. "end" is the film's length. Every other name is ignored."""
 import json, os, subprocess, sys, wave
 import numpy as np
 from scipy import signal, ndimage, fft
@@ -13,6 +13,8 @@ sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspa
 import caf
 from dsp import SR, T, lp, hp, shelf, peak, pan, lufs, lufs_blocks, true_peak
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../'); OUT = ROOT + 'demo/.ad/film3d/audio/'; CUES = ROOT + 'demo/.ad/film3d/cues.json'
+# LOOPS: where Logic and GarageBand install their loops. They are not part of this project: without the packs that SETS and CALM
+# name, the script stops with an IOError. N: length of the music in samples; the main part below sets it to the film's length.
 LOOPS = '/Library/Audio/Apple Loops/Apple/'; N = T(240)
 
 # layer: (file, level in LUFS while it sounds, low-pass in Hz, how it starts and stops)
@@ -89,6 +91,8 @@ CALM = [(PIANO + '01', 0, 1), (GUITAR + '01', 0, 1), (GUITAR + '02', 0, 1), (GUI
 def tuning(x):
     """Cents from A = 440 Hz."""
     F = np.abs(np.fft.rfft(x.mean(1) * np.hanning(len(x)))); f = np.fft.rfftfreq(len(x), 1 / SR); k = (f > 110) & (f < 1500); c = 1200 * np.log2(f[k] / 440); return float(np.angle((F[k] ** 2 * np.exp(2j * np.pi * c / 100)).sum()) / 2 / np.pi * 100)
+# Option 6: the parts of CALM one after another, each made equally loud first, then the reverberation, a fade in over 1.2 s and a
+# fade out over the last 4.5 s.
 def calm():
     mix = np.zeros((N, 2), np.float32); at = 0; parts = {}
     for f, a, b in CALM:
@@ -184,6 +188,8 @@ def limit(x, ceil_db, look=.005, rel=.15):
     L = T(look); g = ndimage.maximum_filter1d(np.maximum(need, 0), 4 * L + 1); w = np.hanning(2 * L + 1); g = np.maximum(g, 0)
     d = signal.lfilter([1 - np.exp(-1 / (rel * SR))], [1, -np.exp(-1 / (rel * SR))], g); g = signal.oaconvolve(np.maximum(g, np.minimum(d, g.max())), w / w.sum(), 'same')
     return x * (10 ** (-g / 20)).astype(np.float32)[:, None], float(g.max())
+# Sets the loudness (target, LUFS) and cuts the peaks (ceil, dB). Three times, because cutting the peaks lowers the loudness
+# again. Returns the sound and the strongest reduction in dB.
 def master(x, target, ceil):
     for _ in range(3): x = x * 10 ** ((target - lufs(x)) / 20); x, g = limit(x, ceil)
     return x.astype(np.float32), g
@@ -192,6 +198,8 @@ def wav(path, x):
     with wave.open(path + '.tmp', 'wb') as w: w.setnchannels(2); w.setsampwidth(3); w.setframerate(SR); w.writeframes(b)
     os.replace(path + '.tmp', path)
 
+# A recorded interface sound as one channel that starts where it gets loud, with its loudest sample at 1. The files are in
+# demo/.ad/film3d/audio/ui/, which is not committed, and no script makes them.
 def ui(name):
     with wave.open(OUT + f'ui/{name}.wav') as w: x = np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, w.getnchannels()).mean(1).astype(np.float32) / 32768
     x = hp(x[:, None], 60)[:, 0]; x = x[max(0, int(np.argmax(np.abs(x) > .02 * np.abs(x).max())) - 24):]; x[-96:] *= np.linspace(1, 0, 96); return x / np.abs(x).max()
@@ -227,6 +235,7 @@ def interface(cues):
         if s in ('key', 'space'): put(turned(S['keyboard_press_clear' if s == 'space' else 'keyboard_press_normal'], rng.uniform(.8, .88)), q['at'], PEAK[s] + rng.uniform(-2.5, 1), p); k[0] += 1
         elif s == 'tap': put(B[k[1] % 4], q['at'], PEAK[s] + g + rng.uniform(-1.2, .4), p); k[1] += 1
     return o, k
+# Nothing calls this now: the music plays on while somebody types (see sparse). An earlier version of this file used it.
 def hushed(cues):
     """The gain of the music: out while somebody types, back over 3 s."""
     t = np.arange(N) / SR; g = np.ones(N, np.float32)
@@ -262,6 +271,7 @@ if __name__ == '__main__':
     A = sys.argv[1:]
     if '--check' in A: check()
     if '--build' in A: build()
+    # The cue "end" is the film's length. Option 6 is mixed 2 LUFS quieter than the others.
     if '--option' in A:
         o = int(A[A.index('--option') + 1]); cues = json.load(open(CUES)) if os.path.exists(CUES) else []; cues = cues if isinstance(cues, list) else cues.get('cues', [])
         L = next((q['at'] for q in cues if q.get('sfx') == 'end'), 240)

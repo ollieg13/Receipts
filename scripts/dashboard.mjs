@@ -27,6 +27,7 @@ export function engagement(parties, now = Date.now(), days = 30) {
     const es = p.entries, recent = es.filter((e) => +e.ts >= now - 7 * DAY);
     const lastPost = es.reduce((m, e) => Math.max(m, +e.ts || 0), 0);
     const members = p.members.length, active = new Set(recent.map((e) => e.memberId)).size;
+    // active: a post in the last 3 days; quiet: in the last 10; stalled: none for longer; new: no posts at all
     const state = !es.length ? "new" : now - lastPost < 3 * DAY ? "active" : now - lastPost < 10 * DAY ? "quiet" : "stalled";
     return { name: (p.name || p.code) + (p.demo ? " (demo)" : ""), code: p.code, members, active, posts7: recent.length, total: es.length, lastPost, state };
   }).sort((a, b) => b.posts7 - a.posts7 || b.total - a.total);
@@ -35,6 +36,7 @@ export function engagement(parties, now = Date.now(), days = 30) {
   return { perDay, perWeek, last7, prev7, parties: partyRows, byMember, total: entries.length };
 }
 
+// a bar chart as SVG text: one bar per row, three grid lines, and a label on every few bars so that they don't overlap
 const bars = (rows, key, { color = "var(--accent)", h = 120, label = (r) => r.day.slice(5) } = {}) => {
   const W = 640, pad = 22, max = Math.max(1, ...rows.map((r) => r[key])), bw = (W - pad) / rows.length;
   const ticks = [0, Math.ceil(max / 2), max];
@@ -47,6 +49,10 @@ const bars = (rows, key, { color = "var(--accent)", h = 120, label = (r) => r.da
 const hbars = (pairs, n = 8) => { const top = pairs.slice(0, n), max = Math.max(1, ...top.map((p) => p[1])); return top.length ? `<div class="hb">${top.map(([k, v]) => `<div class="hb-row"><span class="hb-k">${esc(k)}</span><span class="hb-bar"><i style="width:${(v / max) * 100}%"></i></span><b>${v}</b></div>`).join("")}</div>` : `<p class="none">Nothing yet.</p>`; };
 const delta = (a, b) => (b ? `<span class="${a >= b ? "up" : "down"}">${a >= b ? "▲" : "▼"} ${Math.abs(Math.round(((a - b) / b) * 100))}% vs the week before</span>` : `<span class="flat">no week before to compare</span>`);
 
+/**
+ * The whole page as one HTML string. `a` comes from analyze (admin-lib.mjs), `b` from behavior (left out: no behaviour sections).
+ * Names and messages come from people's devices, so they go through esc.
+ */
 export function buildDashboard({ a, parties, users, days, project, now = Date.now(), b = null, reports = [] }) {
   const g = engagement(parties, now, Math.min(30, Math.max(7, days)));
   const real = parties.filter((p) => !p.deleted);

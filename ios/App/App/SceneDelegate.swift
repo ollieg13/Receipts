@@ -1,6 +1,8 @@
 import UIKit
 import Capacitor
 
+// Opens the window with Capacitor's web view, which loads server.url from capacitor.config.json. Links that open the app are passed
+// to Capacitor, and the page hears of them as the event appUrlOpen. Capacitor's template, unchanged.
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 

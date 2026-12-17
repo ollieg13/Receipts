@@ -14,7 +14,7 @@
 //   npm run admin -- prune             delete old reports (or one person's, or --all), asks before doing it
 //   npm run admin -- json              raw events, one per line, for any other analysis
 // Options: --days N (how far back; default depends on the command), --emulator (use the local emulators), --project <id>,
-//          --keep-expired (don't delete reports past their 90 days first; every command does that otherwise)
+//          --keep-expired (don't delete reports past their 90 days first; every command that reads usage reports does that otherwise)
 // It reads with your own Firebase login (`npx firebase login`). Nothing in the app lets anyone else see this data.
 import { pathToFileURL } from "node:url";
 import { writeFileSync } from "node:fs";
@@ -39,9 +39,12 @@ export function table(rows, headers) {
 const top = (pairs, n = 10) => pairs.slice(0, n).map(([k, v]) => `${k} ${v}`).join(" · ") || "none yet";
 
 /* ------------------------------------------------------------------ commands ------------------------------------------------------------------ */
+// A part that can't be read (the account list, for example) is noted and replaced by `fallback`, so the rest still prints.
 async function safe(fn, fallback, what) {
   try { return await fn(); } catch (e) { console.error(`(couldn't read ${what}: ${e.message.split("\n")[0]})`); return fallback; }
 }
+// What most commands start from: expired reports deleted, then the reports of the period, every account and every party with its
+// members and posts. The parties are read in full whatever the period, one database read per document.
 async function gather(c, days, o = {}, now = Date.now()) {
   if (!o.keepExpired) { const n = await safe(() => pruneExpired(c, now), 0, "the expired reports"); if (n) console.error(`(deleted ${plural(n, "report")} past their 90 days)`); }
   const since = now - days * DAY;
@@ -206,6 +209,7 @@ async function cmdSetup(c) {
   const f = await c.call("GET", field);
   console.log(`Firestore will now delete each report once its expiry time passes (the app sets that to 90 days after it arrives).\nState: ${(f.ttlConfig && f.ttlConfig.state) || "requested"} (it can take a few minutes to become ACTIVE).`);
 }
+// Counts first and deletes only with --yes. It covers usage reports (telemetry), not what people flagged (the reports collection).
 async function cmdPrune(c, o) {
   const days = o.days || 100, before = Date.now() - days * DAY;
   const filter = (field, op, value) => ({ fieldFilter: { field: { fieldPath: field }, op, value } });

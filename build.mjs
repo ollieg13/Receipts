@@ -38,6 +38,7 @@ if (config.ftue && config.ftue.url) {
 }
 
 const src = readFileSync("podium-or-penalty.html", "utf8");
+// Takes one part out of the app file. A missing part stops the build, so a change of the file's shape can't go online unnoticed.
 const grab = (re, what) => { const m = re.exec(src); if (!m) { console.error("podium-or-penalty.html changed shape: can't find " + what); process.exit(1); } return m; };
 const title = grab(/<title>([^<]*)<\/title>/, "<title>")[1];
 const description = grab(/<meta name="description" content="([^"]*)"/, "the description")[1];
@@ -73,6 +74,7 @@ const hash = (s) => createHash("sha256").update(s).digest("hex").slice(0, 10);
 const git = (...a) => execFileSync("git", a, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
 let sha = "nogit";
 try { sha = git("rev-parse", "--short=7", "HEAD") + (git("status", "--porcelain") ? "+" : ""); } catch {}
+// The config isn't part of the id: two builds of the same script with different configs share one.
 const buildId = `${sha}.${hash(js)}`;
 if (!js.includes('"__BUILD__"')) { console.error("podium-or-penalty.html changed shape: can't find the build id placeholder"); process.exit(1); }
 const jsOut = js.replace('"__BUILD__"', JSON.stringify(buildId));
@@ -130,8 +132,9 @@ const privacyText = readFileSync("assets/privacy.html", "utf8")
   .replace(/[ \t]*<!--\/?ftue:(on|off)-->\n?/g, "");
 const privacy = privacyText.replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
 writeFileSync(`${OUT}/privacy.html`, privacy);
+// Firebase Hosting serves 404.html for any address that doesn't exist
 const notFound = readFileSync("assets/404.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`);
 writeFileSync(`${OUT}/404.html`, notFound);
 // shown inside the iPhone app when the site can't be reached (the app shell bundles this copy)
-writeFileSync(`${OUT}/offline.html`, readFileSync("assets/offline.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`)); // Firebase Hosting serves this for any address that doesn't exist
+writeFileSync(`${OUT}/offline.html`, readFileSync("assets/offline.html", "utf8").replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${privacyCsp}">`)); // with the same strict policy as the privacy page
 console.log(`Built ${OUT}/ ` + (emulator ? "(emulator mode)" : "for project " + config.projectId) + `, build ${buildId}`);

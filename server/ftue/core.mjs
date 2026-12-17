@@ -6,9 +6,12 @@
 // protects it: a fixed list of events and properties, size and rate limits, and an allowed-origins list.
 import { EVENTS, CONTEXT, CODE_RE, SCREEN_RE, UUID_RE } from "./catalog.mjs";
 
+// The counts behind these limits are kept in memory: a restart or another Worker instance starts them again.
+// remember: how many event ids are kept to recognise one that is sent twice.
 export const LIMITS = { bytes: 48000, batch: 40, perIpPerMinute: 90, perInstall: 400, perDay: 50000, remember: 20000 };
 const WEEK = 7 * 86400000;
 
+/** One value checked against its type in the catalog: the value (numbers rounded and held in range), or undefined if it doesn't fit. */
 function clean(value, spec) {
   if (value === undefined || value === null) return undefined;
   switch (spec.type) {
@@ -21,6 +24,7 @@ function clean(value, spec) {
     default: return undefined;
   }
 }
+/** Only the listed properties of `source`, each cleaned. Everything else is left behind without an error. */
 function pick(source, specs) {
   const out = {};
   if (!source || typeof source !== "object") return out;

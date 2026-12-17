@@ -5,6 +5,8 @@ const canvas = FILM.renderer.domElement;
 const post = async (name, body) => { const r = await fetch(`/__out/${encodeURIComponent(name)}`, { method: "POST", body }); if (!r.ok) throw new Error(`${name}: ${await r.text()}`); };
 const blobOf = (cv, type, q) => (cv.convertToBlob ? cv.convertToBlob({ type, quality: q }) : new Promise((r) => cv.toBlob(r, type, q)));
 export async function still(t, name, o) { await FILM.frame(t, o); await post(name, await blobOf(canvas, /png$/.test(name) ? "image/png" : "image/jpeg", 0.92)); }
+/* One picture with many small ones, each marked with its second and chapter. They are drawn in order of time, so that no chapter
+   is built twice, and placed in the order that was asked for. */
 export async function sheet(ts, name, o) {
   const cols = Math.min(o.cols || 4, ts.length), cw = o.cw || 480, ch = Math.round((cw * 9) / 16), rows = Math.ceil(ts.length / cols), cv = new OffscreenCanvas(cols * (cw + 4), rows * (ch + 4)), c = cv.getContext("2d"); c.fillStyle = "#000"; c.fillRect(0, 0, cv.width, cv.height);
   const order = ts.map((t, i) => [t, i]).sort((a, b) => a[0] - b[0]);
@@ -12,6 +14,9 @@ export async function sheet(ts, name, o) {
   await post(name, await blobOf(cv, "image/jpeg", 0.9));
 }
 let job = null; export const progress = () => job;
+/* Draws every picture from `from` up to `to` and encodes them as H.264 in the browser, without sound. The video is built in
+   memory and handed over in one piece. Waits while the encoder is busy, and lets other work in every 8 pictures so that
+   progress() gets an answer. -> {frames, fps, mb} */
 export async function encode({ from, to, w, h, fps, sub, bitrate, name }) {
   const k0 = Math.round(from * fps), n = Math.round(to * fps) - k0, mux = new Muxer({ target: new ArrayBufferTarget(), video: { codec: "avc", width: w, height: h, frameRate: fps }, fastStart: "in-memory" }); let err = null;
   const enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: (e) => { err = e; } });

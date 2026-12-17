@@ -24,6 +24,7 @@ import { createPostHog, US_HOST } from "./posthog.mjs";
 const lines = (file) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : []);
 const asLines = (events) => events.map((e) => JSON.stringify(e) + "\n").join("");
 
+/** The events on disk: one file per day, which is the server's own copy, and (with forward) an outbox of what PostHog hasn't got. */
 export function createStore(dir, { forward = false, now = Date.now } = {}) {
   mkdirSync(dir, { recursive: true });
   const outbox = join(dir, "outbox.ndjson");
@@ -52,11 +53,16 @@ export function createStore(dir, { forward = false, now = Date.now } = {}) {
   };
 }
 
+/**
+ * Starts the server and resolves once it listens. The outbox is written even without a PostHog key, so events collected before
+ * the key is set are sent later. flush and resume are there for the tests.
+ */
 export async function startServer({ port = 8790, host = "0.0.0.0", dir = "ftue-data", origins = [], posthogKey = "", posthogHost = US_HOST, retentionDays = 90, trustProxy = false, view = false, viewNote = "", flushEveryMs = 5000, pauseMs = 600000, limits = {}, posthogOptions = {}, log = (m) => console.log(new Date().toISOString() + "  " + m) } = {}) {
   const posthog = posthogKey ? createPostHog({ key: posthogKey, host: posthogHost, log, ...posthogOptions }) : null;
   const store = createStore(resolve(dir), { forward: true });
   let forwarding = null, pausedUntil = 0, soon = null, forwarded = 0;
 
+  // Sends the outbox in batches of 100. A refused key or a used-up quota pauses it for pauseMs (ten minutes); nothing is lost.
   async function forwardOnce() {
     if (!posthog || Date.now() < pausedUntil) return;
     for (let round = 0; round < 50; round++) {

@@ -527,6 +527,7 @@ export function startMonday(o, realAtSeed) {
   shiftAppClock(PATHS.site, Date.parse(o.now) - realAtSeed);
   mondayFor = seededFor = new Date(o.now).toISOString();
 }
+/* Builds the app into demo/.site with the emulators' settings, then changes only that copy (postProcessSite). */
 async function buildSite(o) {
   // demo/.site is generated: start clean so files from an earlier run (or the other --sdk) don't linger
   if (/^\.site(-\d)?$/.test(path.basename(PATHS.site))) rmSync(PATHS.site, { recursive: true, force: true });
@@ -2659,6 +2660,9 @@ export function staleRehearsal({ offset, rehearsalFor, now = Date.now() }) {
   if (drift <= REHEARSAL_STALE_MS && new Date(app).toDateString() === new Date(target).toDateString()) return null;
   return { app, target, drift };
 }
+/* npm run demo:reset: wipes and seeds the demo that runs in another process. The order matters: the running demo stops its bot
+   (/__reset-begin); then wipe, seed, Day 1; then /__reset-done restarts every phone and the bot. That last call is also made when
+   seeding fails, so the running demo never stays paused. */
 async function resetMode(o, fam) {
   say(bold(`Resetting the running demo: ${fam.party.name}`) + dim(PORTS.set ? `  (port set ${PORTS.set})` : ""));
   if (!o.portGiven) { const c = readControlFile(); if (c && Number.isInteger(c.port) && c.port !== o.port) { o.port = c.port; info(dim(`The running demo serves Ollie's phone on port ${o.port} (demo/.logs control file).`)); } }

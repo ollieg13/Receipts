@@ -15,10 +15,14 @@ const aniso = renderer.capabilities.getMaxAnisotropy();
 
 /* ------------------------------------------------------------ helpers every scene uses */
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+/* Easing curves: k is cut to 0..1 and the result goes from 0 to 1; outBack goes a little past 1 on the way. spring takes
+   seconds, not k: f = swings a second, d = damping. */
 export const ease = {
   linear: (k) => clamp(k), inOut: (k) => { k = clamp(k); return k * k * k * (k * (k * 6 - 15) + 10); }, out: (k) => 1 - Math.pow(1 - clamp(k), 3), in: (k) => Math.pow(clamp(k), 3), outExpo: (k) => (k >= 1 ? 1 : k <= 0 ? 0 : (1 - Math.pow(2, -10 * k)) / (1 - 1 / 1024)), inExpo: (k) => (k <= 0 ? 0 : k >= 1 ? 1 : (Math.pow(2, 10 * k) - 1) / 1023),
   outBack: (k, s = 1.1) => { k = clamp(k) - 1; return k * k * ((s + 1) * k + s) + 1; }, spring: (t, { f = 2.2, d = 0.55 } = {}) => { if (t <= 0) return 0; const w = 2 * Math.PI * f, wd = w * Math.sqrt(1 - d * d); return 1 - Math.exp(-d * w * t) * (Math.cos(wd * t) + ((d * w) / wd) * Math.sin(wd * t)); },
 };
+/* seg: how far t is on the way from a to b, 0..1. mix: between two numbers or two lists of numbers. rand(seed): random numbers
+   from a fixed seed; Math.random would differ between the sub-frames of one picture. */
 const seg = (t, a, b) => (b === a ? (t >= b ? 1 : 0) : clamp((t - a) / (b - a)));
 const mix = (a, b, k) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * k) : a + (b - a) * k);
 const rand = (seed = 1) => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -27,11 +31,17 @@ const rand = (seed = 1) => { let a = (seed * 2654435761) >>> 0; return () => { a
 let LIST = null; const list = async () => LIST || (LIST = await (await fetch("/__list")).json());
 async function bitmap(url, flip) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return createImageBitmap(await r.blob(), { imageOrientation: flip ? "flipY" : "from-image", premultiplyAlpha: "none", colorSpaceConversion: "none" }); }
 function setup(t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t; }
+/* The address of a captured picture by its name: film3d/screens before cards, png before jpg. null: there is none. */
 async function find(name) { const l = await list(); for (const d of ["film3d/screens", "cards"]) for (const e of ["png", "jpg"]) if (l.ad.includes(`${d}/${name}.${e}`)) return `/ad/${d}/${name}.${e}`; return null; }
 const missing = new Set();
+/* A grey stand-in that shows the missing picture's name. The render goes on and only a warning is printed, so read the output
+   for "no picture" after a new capture. */
 function blank(name, w = 390, h = 844) { if (!missing.has(name)) { missing.add(name); console.warn(`film: no picture "${name}", a grey one is shown`); } const cv = new OffscreenCanvas(w * 2, h * 2), c = cv.getContext("2d"); c.scale(2, 2); c.fillStyle = "#f2f4f3"; c.fillRect(0, 0, w, h); c.fillStyle = "#dfe4e1"; for (let y = 60; y < h - 40; y += 92) c.fillRect(20, y, w - 40, 74); c.fillStyle = "#6b7771"; drawText(c, name, 30, 46, 18, {}); return cv; }
 
 /* ------------------------------------------------------------ the f that a scene gets */
+/* What a chapter gets as f: one F per chapter, made when the chapter is first needed. pics = loaded pictures by name, trash =
+   textures to free, heads = captions and headings (they live in the overlay, outside the group), phones, papers and dusts =
+   objects that draw() itself updates in every sub-frame. The functions are described in film/engine/README.md. */
 class F {
   constructor(sc) { this.sc = sc; this.group = new THREE.Group(); this.group.visible = false; this.pics = new Map(); this.trash = []; this.heads = []; this.phones = []; this.papers = []; this.dusts = []; this.ease = ease; this.seg = seg; this.mix = mix; this.rand = rand; this.clamp = clamp; this.THREE = THREE; this.PHONE = PHONE; this.PEOPLE = PEOPLE; this.reset(); world.add(this.group); }
   reset() { this._cam = { pos: [0, 1.4, 6], look: [0, 1, 0], fov: 28, aperture: 0, roll: 0 }; this._light = { mood: "open" }; }
@@ -51,6 +61,8 @@ class F {
       this.own(t); return { tex: t, w, h, r, name, url }; })();
     this.pics.set(key, p); const v = await p; return v;
   }
+  /* Loads every screen this phone will ever show, then builds it. setScreen() runs while a picture is drawn and can't load
+     anything: a name that is missing from screens gives a warning, and the old screen stays. */
   async phone(o = {}) {
     const names = [o.screen || "home", o.screenB, ...(o.screens || [])].filter(Boolean), ps = []; for (const n of names) ps.push(await this.pic(n)); const byName = new Map(ps.map((p) => [p.name, p]));
     const g = makePhone(this, ps[0], ps[1], (n) => byName.get(n) || (console.warn(`film: "${n}" was not loaded: name it in f.phone({screens: [...]})`), null)); ps.forEach((p) => g.pics.set(p.name, p)); if (o.bright) g.bright = o.bright; this.phones.push(g); return g;
@@ -88,6 +100,7 @@ class F {
     if (!ts.length) { const t = canvasTex(blank(name, 360, 640)); t.flipY = !!o.up; ts.push(this.own(t)); }
     const v = { frames: ts, fps, length: ts.length / fps, w: ts[0].image.width, h: ts[0].image.height, tex: ts[0], users: [], setTime(t) { v.tex = ts[clamp(Math.floor(t * fps), 0, ts.length - 1)]; for (const u of v.users) u(v.tex); return v; } }; return v;
   }
+  /* Frees the chapter's graphics memory. Shapes marked userData.shared stay: slabs and letters are kept for other chapters. */
   dispose() {
     world.remove(this.group); this.group.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); });
     for (const t of this.trash) { if (t.image && t.image.close) t.image.close(); t.dispose(); } for (const h of this.heads) h.dispose();
@@ -96,6 +109,8 @@ class F {
 
 /* ------------------------------------------------------------ scenes */
 const scenes = [], errors = []; let ready = null;
+/* Loads every file in film/scenes/, or only those named in ?scenes=a.js,b.js; "test" = engine/test.js. A file that can't be
+   loaded is left out with a message, so one mistake in app.js or extras.js leaves the film without chapters. */
 async function loadScenes() {
   const l = await list(), only = new URLSearchParams(location.search).get("scenes");
   if (only === "test") { scenes.push(...(await import("/film/engine/test.js")).default); return; }
@@ -104,6 +119,8 @@ async function loadScenes() {
 }
 const sceneAt = (t) => { let r = null; for (const s of scenes) if (s.at <= t + 1e-6 && t < s.end - 1e-6) r = s; return r; };
 const built = [];
+/* Builds the chapter at second t if it isn't there yet, and returns it. At most FILM.keep chapters stay in memory. If build()
+   throws, the chapter is marked as failed and drawn black; the caller is not told. */
 async function prepare(t) {
   const s = sceneAt(t); if (!s || s.failed) return s; if (!s.f) { const f = (s.f = new F(s)); try { await s.build(f); f.group.visible = true; s.update(f, t); warm(f); } catch (e) { s.failed = true; errors.push(`scene ${s.id}: ${e.stack || e}`); console.error(`film: scene ${s.id} can't be built: ${e.stack || e}`); } f.group.visible = false; built.push(s);
     while (built.length > FILM.keep) { const o = built.shift(); if (o === s) { built.push(o); break; } o.f.dispose(); o.f = null; } } return s;
@@ -117,6 +134,9 @@ const patterns = new Map();
 // Pixel offsets and lens positions add up at edges that are slightly out of focus. In an unlucky order they cancel and the edge turns into a staircase,
 // so the order of the offsets is searched (fixed seed): the sum must stay evenly spread for every small circle of confusion, in front of and behind the focus.
 function spread(px, lens) { let cost = 0; for (const k of [-2.4, -1.8, -1.3, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.3, 1.8, 2.4]) for (const [cx, cy] of [[1, 0], [0, 1], [0.96, 0.28], [0.28, 0.96], [0.96, -0.28], [-0.28, 0.96]]) { const v = px.map((p, i) => cx * (p[0] + k * lens[i][0]) + cy * (p[1] + k * lens[i][1])).sort((a, b) => a - b); let gap = 0; for (let i = 1; i < v.length; i++) gap = Math.max(gap, v[i] - v[i - 1]); const range = v[v.length - 1] - v[0]; cost += (gap / Math.max(range, 0.9)) ** 2 + 3 * Math.max(0, 0.85 - range) ** 2; } return cost; }
+/* The n sub-frames of one picture. For each: t = its moment while the shutter is open (0..1), px = its shift in pixels
+   (-0.5..0.5), and its places on the lens, the lamp and for the mirror's tilt (in a circle of radius 1). It is worked out once
+   per n and is the same for every picture. */
 function pattern(n) {
   if (patterns.has(n)) return patterns.get(n); const a = perm(n, 3), b = perm(n, 11), c = perm(n, 23), lens = a.map((k) => (n > 1 ? disc(k, n, 0.6) : [0, 0]));
   let px = Array.from({ length: n }, (_, i) => (n > 1 ? [(i + 0.5) / n - 0.5, (((i * 0.61803399) % 1) + 0.5 / n) % 1 - 0.5] : [0, 0])), seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -124,6 +144,9 @@ function pattern(n) {
   const o = []; for (let i = 0; i < n; i++) o.push({ t: (i + 0.5) / n, px: px[i], lens: lens[i], lamp: n > 1 ? disc(b[i], n, 2.1) : [0, 0], tilt: n > 1 ? disc(c[i], n, 4.0) : [0, 0] }); patterns.set(n, o); return o;
 }
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), shear = new THREE.Matrix4();
+/* Sets the camera for one sub-frame: moved to its place on the lens, with the picture sheared so that whatever is at the focus
+   distance stays where it is, plus the shift by part of a pixel. -> {f: focus distance, apPx: lens opening in pixels}, which
+   Post needs for the blur. */
 function setCam(c, j, w, h) {
   cam.fov = c.fov; cam.aspect = w / h; cam.near = c.near ?? 0.03; cam.far = c.far ?? 160; cam.zoom = 1; cam.updateProjectionMatrix();
   cam.position.set(...c.pos); v1.set(...c.look); cam.up.set(0, 1, 0); if (Math.abs(v2.copy(v1).sub(cam.position).normalize().y) > 0.999) cam.up.set(0, 0, -1); cam.updateMatrix(); cam.matrixWorld.copy(cam.matrix); cam.lookAt(v1); if (c.roll) cam.rotateZ(c.roll); cam.updateMatrix(); cam.matrixWorld.copy(cam.matrix);
@@ -136,6 +159,9 @@ function setMirror(tx, tz) { // the world mirrored at y = 0 and sheared with the
   shear.set(1, tx, 0, 0, 0, -1, 0, 0, 0, tz, 1, 0, 0, 0, 0, 1); mir.near = cam.near; mir.far = cam.far; mir.matrixWorldInverse.multiplyMatrices(cam.matrixWorldInverse, shear); mir.matrixWorld.copy(mir.matrixWorldInverse).invert(); mir.projectionMatrix.copy(cam.projectionMatrix); const e = mir.projectionMatrix.elements; e[0] *= -1; e[4] *= -1; e[8] *= -1; e[12] *= -1; mir.projectionMatrixInverse.copy(mir.projectionMatrix).invert();
 }
 const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+/* Draws the picture at second t into the canvas. For each of the sub sub-frames: the chapter's update(), lights, shadows, the
+   mirrored room for the floor, then the room itself, added up in Post. The captions come last and are not blurred. false: no
+   chapter at t, or it couldn't be built; the canvas is then black. prepare(t) has to come first. */
 function draw(t, { w, h, sub = 10, fps = 60, shutter = 0.5 }) {
   if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false); post.size(w, h);
   const s = sceneAt(t); for (const x of scenes) if (x.f) { x.f.group.visible = x === s; for (const q of x.f.heads) if (x !== s) q.group.visible = false; }
@@ -155,6 +181,7 @@ function draw(t, { w, h, sub = 10, fps = 60, shutter = 0.5 }) {
   renderer.setRenderTarget(null); renderer.render(overlay.scene, overlay.cam); return true;
 }
 const loadedFont = loadFont("/ad/film3d/fonts/Archivo-Black.ttf");
+/* What render.mjs and index.html use; out.js adds still, sheet, encode and progress. keep = chapters held in memory. */
 export const FILM = { keep: 3, scenes, errors, THREE, renderer, draw, prepare, sceneAt, opts: { w: 1920, h: 1080, sub: 10, fps: 60 },
   async frame(t, o = {}) { await ready; await prepare(t); return draw(t, { ...FILM.opts, ...o }); },
   async blob(t, o) { await FILM.frame(t, o); return canvas.convertToBlob ? canvas.convertToBlob() : new Promise((r) => canvas.toBlob(r, o.type || "image/jpeg", 0.93)); },

@@ -48,7 +48,11 @@ void main(){
   float glow = exp( max( sd, 0.0 ) * - 90.0 ) * 0.012; vec3 bez = vec3( 0.0035, 0.004, 0.0045 ) + glow * bright;
   gl_FragColor = vec4( mix( bez, c * tint * bright, on ) + g, 1.0 ); }`;
 const SLIDE = { fade: 0, up: 1, left: 2, sheet: 3, zoom: 5 };
+/* The phone (w, h, d) and its display (sw, sh) in units of 10 cm. The display has the shape of the app's 390 x 844 screen.
+   scenes/app.js (U) and Kit.on() use the width 0.7 as a number: change them together. */
 export const PHONE = { w: 0.748, h: 1.56, d: 0.083, sw: 0.7, sh: 0.7 * 844 / 390 };
+/* Builds a phone: body, glass with the display's shader, keys, cameras. A and B = its first two screens (B may be missing),
+   get(name) = a screen that was loaded. What the returned object can do is in film/engine/README.md. */
 export function makePhone(f, A, B, get) {
   const g = new THREE.Group(), { w, h, d, sw, sh } = PHONE, r = 0.125;
   const metal = new THREE.MeshPhysicalMaterial({ color: "#77757a", metalness: 1, roughness: 0.22 }), dark = new THREE.MeshPhysicalMaterial({ color: "#4a4947", metalness: 1, roughness: 0.3 }), back = new THREE.MeshPhysicalMaterial({ color: "#24272a", metalness: 0.2, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.25 }), black = new THREE.MeshPhysicalMaterial({ color: "#050606", roughness: 0.12, clearcoat: 1 }), lip = new THREE.MeshPhysicalMaterial({ color: "#060707", roughness: 0.42 });
@@ -67,6 +71,9 @@ export function makePhone(f, A, B, get) {
   const want = (n) => { const p = pics.get(n) || get(n); if (p) { pics.set(n, p); return p; } return cur; };
   /* the keyboard: k = how far it is up, rect = the pressed key */
   g.keys = (tex, k, rect, from = 844, lift = 0) => { u.kl.value.set(from, lift * k); u.tK.value = tex; u.kb.value.set(844 - 291 * k, k > 0.001 ? 1 : 0); if (rect) u.kh.value.set(...rect); else u.kh.value.set(0, 0, 0, 0); return g; };
+  /* Shows a screen scrolled by o.scroll px, or the change to o.next: o.mix = 0..1, o.slide = how (SLIDE). o.fix = the screen whose
+     header (above o.top) and tab bar (below o.dock) stay in place while the page scrolls; nextFix, nextTop, nextDock = the same for
+     the next screen. o.sheet = the upper edge of a sheet, in px. */
   g.setScreen = (name, o = {}) => { cur = want(name || cur.name); const n = want(o.next || nextName); u.tA.value = cur.tex; u.sA.value.set(o.scroll || 0, cur.h, 0, 0); u.tB.value = n.tex; u.sB.value.set(o.nextScroll || 0, n.h, 0, 0); u.mixK.value = o.mix || 0; u.slide.value = SLIDE[o.slide || "fade"] ?? 0; u.sB.value.z = o.sheet || 0; const fa = o.fix && want(o.fix), fb = o.nextFix && want(o.nextFix); u.tFa.value = fa ? fa.tex : null; u.tFb.value = fb ? fb.tex : null; u.fx.value.set(fa ? o.top ?? 100 : -1, fa ? o.dock ?? 753 : 9999, fb ? o.nextTop ?? 100 : -1, fb ? o.nextDock ?? 753 : 9999); return g; };
   g.tap = (x, y, k) => { u.tap.value.set(x, y, k >= 1 ? 0 : k || 0); return g; };
   g.setVideo = (v, o = {}) => { const { x = 0, y = 0, w: vw = 390, h: vh = 844, r: vr = 0 } = o; u.tV.value = v ? v.tex : null; u.vR.value.set(x, y, v ? vw : 0, vh); u.vRound.value = vr; u.vAr.value = v ? v.w / v.h : 1; return g; };

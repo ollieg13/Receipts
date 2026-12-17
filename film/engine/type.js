@@ -2,6 +2,8 @@
 import * as THREE from "three";
 import * as OT from "/film/node_modules/opentype.js/dist/opentype.mjs";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
+/* CAP = height of the capitals in ems, SL = the slant. layout(), trace() and glyphGeo() count on Archivo Black's 1000 units per
+   em and its 688 units high capitals: another font needs other numbers there. */
 export const CAP = 0.688; const SL = Math.tan((11 * Math.PI) / 180);
 let font = null, geos = new Map();
 export async function loadFont(url) { font = OT.parse(await (await fetch(url)).arrayBuffer()); return font; }
@@ -80,6 +82,7 @@ export class Text3D extends THREE.Group {
 /* ------------------------------------------------------------ flat text in the room: quads from a glyph atlas; size = capital height; the middle of the capitals is at the origin */
 const atlases = new Map();
 const CHARS = " !\"#%&'()*+,-./0123456789:;=?@ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz×’–—·";
+/* All CHARS drawn once into one texture, for flat labels. A character that isn't in CHARS is left out of a label silently. */
 function atlas(weight, italic, sx) {
   const key = `${erode(weight)}|${italic}|${sx}`; if (atlases.has(key)) return atlases.get(key);
   const W = 2048, px = 190, pad = 22, cv = new OffscreenCanvas(W, W), c = cv.getContext("2d"), m = new Map(); let x = 0, y = 0; const H = Math.ceil(px * 1.16) + pad; c.fillStyle = "#fff";
@@ -108,6 +111,7 @@ export const overlay = { scene: new THREE.Scene(), cam: new THREE.OrthographicCa
 const OVS = `varying vec2 vUv; varying vec2 vP; void main(){ vUv = uv; vP = ( modelMatrix * vec4( position, 1.0 ) ).xy; gl_Position = projectionMatrix * viewMatrix * vec4( vP, 0.0, 1.0 ); }`;
 const OFS = `varying vec2 vUv; varying vec2 vP; uniform sampler2D t; uniform vec4 clip; uniform float a; void main(){ vec4 c = texture2D( t, vUv ); float m = smoothstep( clip.x - 14.0, clip.x + 2.0, vP.y ) * ( 1.0 - smoothstep( clip.y - 2.0, clip.y + 14.0, vP.y ) ); gl_FragColor = vec4( c.rgb, 1.0 ) * ( c.a * m * a ); }`;
 const ease = (k) => (k >= 1 ? 1 : 1 - Math.pow(2, -10 * k) * (1 - k));
+/* Large headings. Only the first version of the film (film/scenes-v1) and engine/test.js use them; the film now has Caption. */
 export class Heading {
   constructor(o) {
     this.o = o; this.group = new THREE.Group(); this.words = []; this.group.visible = false;

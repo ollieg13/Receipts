@@ -84,6 +84,7 @@ async function fsRest(url, init = {}) {
   if (!res.ok) throw new Error(`Firestore emulator: HTTP ${res.status} for ${url.split("/documents")[1] || url}: ${(await res.text().catch(() => "")).slice(0, 160)}`);
   return res.json();
 }
+/* These two list what lies below a document and in a collection, page by page (300 at a time). */
 async function listCollectionIds(fsHost, projectId, docPath) {
   const out = [];
   let pageToken = "";

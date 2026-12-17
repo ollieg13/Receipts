@@ -1,6 +1,6 @@
 name: Tests
 
-# Runs every suite (rules, end-to-end against the Firestore emulator, pictures, usage reports, admin tool, build) on each push
+# Runs npm test (every suite except the live demo's own, which are in npm run test:demo-show) on each push to main
 # and pull request, so a change that breaks the app is caught before it's deployed.
 on:
   push:

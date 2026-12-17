@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Renders the film. See film/engine/README.md.
 import http from "node:http"; import { spawn, execFileSync } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import os from "node:os"; import net from "node:net"; import { fileURLToPath } from "node:url";
+/* FILM = this folder. AD = demo/.ad, generated and never committed. OUT = demo/.ad/film3d: captures, font, sounds and cues.
+   SEG = where --final writes one video per chapter (--seg: another folder). GUL = the demo's data and private photos. */
 const FILM = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.dirname(FILM), AD = path.join(ROOT, "demo/.ad"), OUT = path.join(AD, "film3d"), SEG = process.argv.includes("--seg") ? path.resolve(process.argv[process.argv.indexOf("--seg") + 1]) : path.join(OUT, "seg"), GUL = path.join(ROOT, "demo/gullick");
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", A = process.argv.slice(2);
 const has = (n) => A.includes(`--${n}`), val = (n, d) => { const i = A.indexOf(`--${n}`); return i >= 0 && A[i + 1] !== undefined && !A[i + 1].startsWith("--") ? A[i + 1] : d; }, num = (n, d) => (val(n) === undefined ? d : +val(n));
@@ -8,8 +10,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), say = (...x) => con
 fs.mkdirSync(SEG, { recursive: true });
 const outs = new Map(); // name -> absolute path the page may write
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ttf": "font/ttf", ".mp4": "video/mp4", ".mov": "video/quicktime", ".wasm": "application/wasm" };
+/* walk: every file below a folder, as paths relative to it. ls: the names directly in it, without hidden ones. Both give []
+   when the folder isn't there. */
 const walk = (d, rel = "", o = []) => { let l = []; try { l = fs.readdirSync(path.join(d, rel), { withFileTypes: true }); } catch { return o; } for (const e of l) { const r = rel ? `${rel}/${e.name}` : e.name; if (e.isDirectory()) walk(d, r, o); else o.push(r); } return o; };
 const ls = (d) => { try { return fs.readdirSync(d).filter((n) => !n.startsWith(".")); } catch { return []; } };
+/* The page's own web server, on this Mac only (a free port, or --port). GET /__list: which captures, photos and scene files
+   there are. GET /film/, /ad/, /photos/, /live/: the files themselves. POST /__out/<name>: the page hands over a result; it is
+   only written to a path that allow() has registered. */
 function serve() {
   const mounts = [["/film/", FILM], ["/ad/", AD], ["/photos/", path.join(GUL, "photos")], ["/live/", path.join(GUL, "live")]];
   const s = http.createServer((q, r) => {
@@ -21,6 +28,7 @@ function serve() {
   });
   return new Promise((r) => s.listen(num("port", 0), "127.0.0.1", () => r(s)));
 }
+/* The part of the Chrome DevTools protocol that is needed here: send(method, params) -> its result, on(event, function). */
 class CDP {
   static async connect(u) { const ws = new WebSocket(u); await new Promise((a, b) => { ws.onopen = a; ws.onerror = () => b(new Error("no DevTools connection")); }); return new CDP(ws); }
   constructor(ws) { this.ws = ws; this.n = 0; this.p = new Map(); this.h = new Map(); ws.onmessage = (m) => { const j = JSON.parse(m.data); if (j.id) { const p = this.p.get(j.id); if (p) { this.p.delete(j.id); j.error ? p[1](new Error(j.error.message)) : p[0](j.result); } } else for (const f of this.h.get(j.method) || []) f(j.params); }; ws.onclose = () => { for (const p of this.p.values()) p[1](new Error("Chrome closed")); this.p.clear(); }; }
@@ -28,6 +36,8 @@ class CDP {
   on(m, f) { this.h.set(m, [...(this.h.get(m) || []), f]); }
 }
 let chrome, cdp, tmp, server, origin;
+/* Starts the server and a headless Chrome with a temporary profile, and opens the page. Errors and warnings of the page are
+   printed, each text once. stop() ends and deletes all of it, also after Ctrl-C. */
 async function start() {
   server = await serve(); origin = `http://127.0.0.1:${server.address().port}`; // profiles that a run of this script left behind (its process is gone) are removed; only folders with our own pid file
   for (const n of ls(os.tmpdir())) if (n.startsWith("receipts-film-")) { const d = path.join(os.tmpdir(), n); try { const pid = +fs.readFileSync(path.join(d, "render.pid"), "utf8"); let up = true; try { process.kill(pid, 0); } catch (e) { up = e.code !== "ESRCH"; } if (pid > 0 && !up) fs.rmSync(d, { recursive: true, force: true }); } catch {} }
@@ -39,12 +49,19 @@ async function start() {
   cdp.on("Runtime.consoleAPICalled", (p) => { if (["error", "warning"].includes(p.type)) log(p.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 1500)); }); cdp.on("Runtime.exceptionThrown", (p) => log(`exception ${p.exceptionDetails.exception?.description || p.exceptionDetails.text}`));
   await cdp.send("Runtime.enable"); await cdp.send("Page.enable"); await open();
 }
+/* Loads the page and waits until its chapters are there. --final does this again before every chapter. Loading empties
+   FILM.errors, so the errors of earlier chapters are only in the messages that were printed. */
 async function open() { const scenes = val("scenes"); await cdp.send("Page.navigate", { url: `${origin}/?${scenes ? `scenes=${scenes}` : ""}${has("phone") ? "&flat=1" : ""}` }); for (let i = 0; i < 200; i++) { await sleep(100); try { if (await ev("!!(window.FILM && FILM.encode)")) return ev("FILM.ready.then(() => FILM.scenes.map((s) => ({ id: s.id, at: s.at, end: s.end, file: s.file })))"); } catch {} } throw new Error("the page didn't load"); }
 async function ev(expression) { const r = await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; }
 async function stop() { try { await cdp?.send("Browser.close"); } catch {} for (let i = 0; i < 30 && chrome && chrome.exitCode === null; i++) await sleep(50); if (chrome && chrome.exitCode === null) chrome.kill("SIGKILL"); server?.close(); if (tmp) try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} }
 for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, async () => { await stop(); process.exit(130); });
+/* allow: registers a file that the page may write, and returns the name for POST /__out/<name>. abs: a path as typed in the
+   terminal. */
 const allow = (f) => { const n = String(outs.size) + path.basename(f); outs.set(n, f); return n; }, abs = (p) => path.resolve(process.cwd(), p);
 async function watch(p) { let done = false; const q = p.finally(() => { done = true; }); (async () => { let last = 0; while (!done) { await sleep(1000); if (done) break; try { const j = await ev("FILM.progress()"); if (j && Date.now() - last > 10000) { last = Date.now(); say(`    ${j.done}/${j.n} frames, ${(j.fps || 0).toFixed(1)} a second`); } } catch {} } })(); return q; }
+/* Does what the options ask for, in this order: --assemble (and then nothing else), --list, --cues, --still (--sheet puts the
+   stills on one picture), --preview, --phone, --final. --final tries a chapter twice; if both fail, the exit code is 1. A
+   chapter whose build() throws doesn't count as failed: it comes out black, and only a printed message says so. */
 async function main() {
   if (!fs.existsSync(path.join(OUT, "fonts/Archivo-Black.ttf"))) throw new Error("demo/.ad/film3d/fonts/Archivo-Black.ttf is missing");
   const t0 = Date.now(); await start(); const list = await ev("FILM.scenes.map((s) => ({ id: s.id, at: s.at, end: s.end, file: s.file }))");
@@ -73,7 +90,10 @@ async function main() {
   for (const e of await ev("FILM.errors")) say(`  problem: ${e.split("\n").slice(0, 4).join("\n    ")}`);
   say(`${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
+/* The chapter's start in ms, then its id: the files sort in film order. --final deletes older files with the same start. */
 const segName = (s) => `${String(Math.round(s.at * 1000)).padStart(6, "0")}-${s.id}.mp4`;
+/* Joins the chapters' videos and the sound with mux.swift, which is compiled again when its source is newer. Without mix.wav the
+   film has no sound. Says when a scene file is newer than its video; changes in extras.js and engine/ are not noticed. */
 function assemble(list) {
   const bin = path.join(OUT, "mux"), src = path.join(FILM, "mux.swift"), out = abs(val("out", path.join(AD, "receipts-film.mp4"))), wav = abs(val("audio", path.join(OUT, "audio/mix.wav")));
   if (!fs.existsSync(bin) || fs.statSync(bin).mtimeMs < fs.statSync(src).mtimeMs) execFileSync("swiftc", ["-O", "-o", bin, src], { stdio: "inherit" });

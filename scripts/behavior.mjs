@@ -22,6 +22,11 @@ export const STAGES = [
   ["Invited someone", (u) => u.has("invite_send")],
 ];
 
+/**
+ * The numbers behind the dashboard's behaviour sections: visits and their depth, paths between screens, time per screen, the
+ * stages people reach and who comes back. A visit is one page load (sid). Visits without a screen or a button don't count.
+ * `users` (accounts) is only used for the time from making an account to the first post.
+ */
 export function behavior(events, { now = Date.now(), users = [] } = {}) {
   const ev = events.filter((e) => e.uid || e.sid);
   // ---- sessions in order
@@ -69,6 +74,7 @@ export function behavior(events, { now = Date.now(), users = [] } = {}) {
   const list = [...people.values()];
   const stages = STAGES.map(([label, test], i) => { const n = list.filter(test).length; return { label, people: n }; });
   stages.forEach((s, i) => { s.ofFirst = stages[0].people ? s.people / stages[0].people : 0; s.ofPrev = i && stages[i - 1].people ? s.people / stages[i - 1].people : 1; });
+  // the last stage in the list that a person reached, even if they skipped earlier ones
   const furthest = list.map((u) => { let at = 0; STAGES.forEach(([, t], i) => { if (t(u)) at = i; }); return STAGES[at][0]; });
   // ---- adoption: what share of active people used each feature
   const adoption = count(list.flatMap((u) => [...u.acts]), (a) => a).map(([a, n]) => ({ a, people: n, share: list.length ? n / list.length : 0 }));
@@ -102,6 +108,7 @@ export function journey(events, uid) {
     steps: list.map((e, i) => ({ t: e.t, after: i ? e.t - list[i - 1].t : 0, text: describe(e) })).filter((s) => s.text),
   }));
 }
+/** One event as a short phrase for the journey command. A kind that isn't listed is printed with its raw details. */
 function describe(e) {
   const d = e.d || {};
   switch (e.k) {

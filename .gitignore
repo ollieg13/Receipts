@@ -21,21 +21,8 @@ demo/.logs/
 demo/.ad/
 demo/.ad-src/
 demo/gullick/.build/
-demo/gullick/photos/**/*.[jJ][pP][gG]
-demo/gullick/photos/**/*.[jJ][pP][eE][gG]
-demo/gullick/photos/**/*.[pP][nN][gG]
-demo/gullick/photos/**/*.[hH][eE][iI][cC]
-demo/gullick/photos/**/*.[hH][eE][iI][fF]
-demo/gullick/photos/**/*.[wW][eE][bB][pP]
-demo/gullick/photos/**/*.[gG][iI][fF]
-demo/gullick/photos/**/*.[mM][oO][vV]
-demo/gullick/photos/**/*.[mM][pP]4
-demo/gullick/live/**/*.[jJ][pP][gG]
-demo/gullick/live/**/*.[jJ][pP][eE][gG]
-demo/gullick/live/**/*.[pP][nN][gG]
-demo/gullick/live/**/*.[hH][eE][iI][cC]
-demo/gullick/live/**/*.[hH][eE][iI][fF]
-demo/gullick/live/**/*.[wW][eE][bB][pP]
-demo/gullick/live/**/*.[gG][iI][fF]
-demo/gullick/live/**/*.[mM][oO][vV]
-demo/gullick/live/**/*.[mM][pP]4
+# everything in the two photo folders stays out, whatever its format; only their README files are kept
+demo/gullick/photos/**
+!demo/gullick/photos/README.md
+demo/gullick/live/**
+!demo/gullick/live/README.md

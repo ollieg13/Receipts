@@ -71,6 +71,7 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// Every random choice (who posts what and when, captions, reactions, votes) follows from this number and the label given to rngFor.
 const SEED = 0x474c4b46; // "GLKF"
 const rngFor = (label) => mulberry32((SEED ^ hashStr(label)) >>> 0);
 const rint = (r, lo, hi) => lo + Math.floor(r() * (hi - lo + 1)); // inclusive
@@ -262,6 +263,8 @@ export function planFamily({ family, now, photos }) {
   const daysOfWeek = (wk) => { const out = []; for (let d = firstDay; d <= today; d++) if (C.weekKeyOfDay(d) === wk) out.push(d); return out; };
   const recentFloor = now - DAY;
   const recentMembers = () => new Set(posts.filter((p) => p.ts >= recentFloor && p.ts <= now).map((p) => p.m));
+  /* May this generated post be taken away again? Not when a streak depends on it, and not when it is somebody's only post of the
+     last 24 hours while no more than 11 people have one. */
   const removable = (p) => {
     if (p.src === "scripted") return false;
     const sameDay = postsOf(p.m, (q) => q !== p && q.day === p.day).length;
@@ -371,6 +374,8 @@ export function planFamily({ family, now, photos }) {
   // real photos of each kind (photos.py "pool"), taken in turn per person and kind, so neighbouring posts differ
   const poolOf = (kind) => (manifest && manifest.pool && Array.isArray(manifest.pool[kind]) ? manifest.pool[kind].filter(goodPic) : []);
   const poolTurn = {};
+  /* The picture for a post without a photo of its own: a real photo of that kind, in turn for each person, else a drawn one, else
+     the grey placeholder. */
   const artFor = (kind, memberKey) => {
     const pool = poolOf(kind);
     if (pool.length) {

@@ -1,7 +1,11 @@
 // Small things beside the phone: pictures of the people as coins, icons, paper, chips, counters. Everything is placed in picture pixels (1920 x 1080, y downwards, z towards the viewer):
 // the group follows the camera, and its z = 0 goes through the point the camera looks at, so the things are sharp, lit by the room, and can come out of the phone (on()).
 import * as THREE from "three"; import { slab, makePanel } from "/film/engine/objects.js"; import { drawText } from "/film/engine/type.js";
+/* PEOPLE = the standings before the live post, first to last. film/capture.mjs numbers the pictures of the people in this order
+   (avatar-1.png is the first), so another order shows the wrong faces. engine/bars.js has the same list. */
 export const INK = "#14171a", GREEN = "#0a7332", SLATE = "#5b677a", RED = "#c3202f", PEOPLE = ["matthew", "grandma", "ollie", "keilah", "maddy", "dad", "mom", "olivia", "tracy", "mollie", "nick", "zach", "joe"];
+/* S, out and inn(t, a, b): 0 until time a, 1 from time b. Between them S starts and ends softly, out ends softly, inn starts
+   softly. */
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, S = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * k * (k * (k * 6 - 15) + 10); }, out = (t, a, b) => 1 - Math.pow(1 - clamp((t - a) / (b - a)), 3), inn = (t, a, b) => Math.pow(clamp((t - a) / (b - a)), 2.2);
 /* arrives with one small overshoot */
 export const land = (t, a, d = 0.6, s = 1.2) => { const k = clamp((t - a) / d) - 1; return k * k * ((s + 1) * k + s) + 1; }, hop = (k) => (k <= 0 || k >= 1 ? 0 : 4 * k * (1 - k)), squash = (x, a = 0.14) => (x < 0 ? 0 : a * Math.exp(-7 * x) * Math.cos(x * 19));
@@ -11,14 +15,19 @@ export const ICON = { dumbbell: "M14.4 14.4 9.6 9.6M18.657 21.485a2 2 0 1 1-2.82
   watch: "M10 2h4M12 5v1M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", hand: "M12 14v-5", steps: "M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0ZM20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4",
   heart: "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z", flame: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z",
   bell: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0", check: "M19 7 9.5 16.5 5 12", play: "M8 5.5 18.5 12 8 18.5Z", leaf: "M12 22V13M12 21C5 18.5 3.5 11 12 2c8.500 9 7 16.500 0 19z" };
+/* One per chapter. Make the objects once, when the chapter is built. In every update place() hides them all, and put() shows
+   those that belong to that moment: an object without a put() stays hidden. me = the chapter; me.p = its phones. */
 export class Kit {
   constructor(f, me) { this.f = f; this.me = me; this.g = new THREE.Group(); f.add(this.g); this.m = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.all = []; }
   /* call it first in every update, after the camera is set */
   place() { const c = this.f._cam, p = new THREE.Vector3(...c.pos), l = new THREE.Vector3(...c.look), d = p.distanceTo(l), s = (2 * d * Math.tan((c.fov * Math.PI) / 360)) / 1080; this.g.position.copy(l); this.g.quaternion.setFromRotationMatrix(this.m.lookAt(p, l, new THREE.Vector3(0, 1, 0))); this.g.scale.setScalar(s); this.g.updateMatrix(); this.inv.copy(this.g.matrix).invert(); for (const o of this.all) o.visible = false; }
   /* where a point of phone i's screen (390 x 844) is now: [X, Y, Z] */
   on(i, x, y, z = 0) { const p = this.me.p[i]; p.updateMatrix(); const v = new THREE.Vector3((x / 390 - 0.5) * 0.7, (0.5 - y / 844) * ((0.7 * 844) / 390), 0.047).applyMatrix4(p.matrix).applyMatrix4(this.inv); return [v.x + 960, 540 - v.y, v.z + z]; }
+  /* Shows m at a place in picture pixels. s = size, sx and sy = squashed or stretched, rx, ry and rz = turned, in radians, a =
+     opacity. Hidden when s is about 0, a is 0, or the place is far above or below the picture. */
   put(m, [X, Y, Z = 0], { s = 1, sx = 1, sy = 1, rx = 0, ry = 0, rz = 0, a } = {}) { m.visible = s > 0.002 && a !== 0 && Y > -500 && Y < 1600; m.position.set(X - 960, 540 - Y, Z); m.scale.set(s * sx, s * sy, s); m.rotation.set(rx, ry, rz); if (a !== undefined && m.material.opacity !== undefined) m.material.opacity = a; return m; }
   add(m) { m.visible = false; this.g.add(m); this.all.push(m); return m; }
+  /* The place at k (0..1) on a thrown path from a to b: up = pixels it rises on the way, z = how far it comes to the viewer. */
   arc(a, b, k, up = 120, z = 60) { return [mix(a[0], b[0], k), mix(a[1], b[1], k) - 4 * k * (1 - k) * up, mix(a[2] || 0, b[2] || 0, k) + 4 * k * (1 - k) * z]; }
   async panel(name, w, o = {}) { const p = await this.f.pic(name, true), h = (w * p.h) / p.w; return this.solidPanel(p.tex, w, h, { r: o.round ?? (p.r / p.w) * w, ...o }); }
   solidPanel(tex, w, h, o = {}) { const th = o.thick ?? 7; return this.add(makePanel({ tex }, { w, h, r: o.r ?? 14, thick: th, bevel: Math.min(th * 0.35, 3), bright: o.bright ?? 1.07, lit: o.lit ?? 0.1, edge: o.edge || "#f1f3f2", rough: 0.4 })); }

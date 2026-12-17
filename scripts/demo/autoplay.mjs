@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// npm run demo:autoplay: the stage plays the whole 5-minute show by itself, and this terminal shows what to say at each
+// npm run demo:autoplay: the stage plays the whole 3-minute show by itself, and this terminal shows what to say at each
 // step, like a teleprompter. For rehearsing: watch it once, then do it yourself.
 //
-//   npm run demo:autoplay                 the show at speaking pace (about 4 min 40 s, the doc's timings)
+//   npm run demo:autoplay                 the show at speaking pace (3 min 8 s, about 30 s less when nobody plays)
 //   npm run demo:autoplay -- --fast       no pauses for speaking (about a minute; needs a stage server that passes it on)
 //   options: --no-reset (play on the data as it is), --reset (reset even when the data is fresh; by default the stage
 //            resets only when it isn't), --ports <k> (port set, default DEMO_PORT_SET or 0),

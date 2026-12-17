@@ -8,6 +8,8 @@ Task {
   do {
     let comp = AVMutableComposition(); let v = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
     var end = CMTime.zero
+    // Starts are rounded to 1/60 s, one picture. A gap between two segments stays as an empty stretch, and a gap or an overlap is
+    // only reported.
     for s in a[3...] {
       let p = s.split(separator: "=", maxSplits: 1); let at = CMTime(value: CMTimeValue((Double(p[0])! * 60).rounded()), timescale: 60)
       let asset = AVURLAsset(url: URL(fileURLWithPath: String(p[1])), options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
@@ -17,6 +19,7 @@ Task {
       if CMTimeCompare(at, end) > 0 { v.insertEmptyTimeRange(CMTimeRange(start: end, end: at)) }
       try v.insertTimeRange(r, of: t, at: at); end = CMTimeAdd(at, CMTimeConvertScale(r.duration, timescale: 60, method: .roundHalfAwayFromZero))
     }
+    // The sound becomes AAC (256 kbit/s) in a temporary file and is cut where the picture ends.
     if a[2] != "-" {
       let m4a = FileManager.default.temporaryDirectory.appendingPathComponent("receipts-mix-\(getpid()).m4a"); try? FileManager.default.removeItem(at: m4a)
       let c = Process(); c.executableURL = URL(fileURLWithPath: "/usr/bin/afconvert"); c.arguments = ["-f", "m4af", "-d", "aac", "-b", "256000", "-q", "127", a[2], m4a.path]; try c.run(); c.waitUntilExit(); if c.terminationStatus != 0 { die("afconvert failed") }

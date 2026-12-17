@@ -19,7 +19,9 @@ const link = () => { const a = address(); return a && `http://${a}:${PHONES}${BA
 /* what the film is doing: mode lobby | playing | paused | over, t = its second, at = this Mac's clock when it was there */
 let state = { mode: "lobby", t: 0, at: Date.now(), run: 1 }; const phones = new Set(), stages = new Set();
 const send = (r, o) => r.write(`data: ${JSON.stringify({ ...o, now: Date.now() })}\n\n`), tellPhones = () => { for (const r of phones) send(r, state); }, tellStages = () => { for (const r of stages) send(r, { phones: phones.size, link: link() }); };
+/* Opens a stream of events and keeps it in set until the other side closes it. changed() is called at both moments. */
 const stream = (q, r, set, changed) => { r.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" }); r.write("retry: 1000\n\n"); q.socket.setNoDelay(true); set.add(r); q.on("close", () => { set.delete(r); changed(); }); changed(); };
+// also without a change: the stage page learns of a new Wi-Fi address this way, and a phone of anything it missed
 setInterval(() => { tellPhones(); tellStages(); }, 2000);
 
 const out = (r, code, body = "", type = "text/plain; charset=utf-8", h = {}) => { r.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", ...h }); r.end(body); };
@@ -30,6 +32,8 @@ function file(q, r, f, type) { // with byte ranges: Safari plays no video withou
   r.writeHead(code, { "content-type": type, "content-length": b - a + 1, "accept-ranges": "bytes", "cache-control": "no-store", ...(code === 206 ? { "content-range": `bytes ${a}-${b}/${size}` } : {}) }); if (q.method === "HEAD") return r.end();
   const s = fs.createReadStream(f, { start: a, end: b }); s.pipe(r); s.on("error", () => r.destroy()); r.on("close", () => s.destroy());
 }
+/* The stage page's server. It checks the Host header, so that a page of another site whose name leads to this Mac gets nothing.
+   POST /state {mode, t} comes from stage.html at every change and once a second while the film plays; it goes to all phones. */
 const stage = http.createServer((q, r) => {
   const p = q.url.split("?")[0]; if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(q.headers.host || "")) return out(r, 403, "only on this Mac");
   if (p === "/") return page(r, "stage.html"); if (p === "/film.mp4") return file(q, r, FILM, "video/mp4"); if (p === "/icon.png") return file(q, r, ICON, "image/png"); if (p === "/events") return stream(q, r, stages, tellStages);
@@ -37,6 +41,8 @@ const stage = http.createServer((q, r) => {
   if (p === "/state" && q.method === "POST") { if (!/^application\/json/.test(q.headers["content-type"] || "")) return out(r, 415); let b = ""; q.on("data", (d) => { if ((b += d).length > 500) q.destroy(); }); q.on("end", () => { try { const j = JSON.parse(b), mode = ["lobby", "playing", "paused", "over"].find((m) => m === j.mode); if (!mode || !(j.t >= 0 && j.t < 1e4)) throw 0; state = { mode, t: j.t, at: Date.now(), run: state.run + (mode === "lobby" && state.mode !== "lobby" ? 1 : 0) }; tellPhones(); out(r, 204); } catch { out(r, 400); } }); return; }
   out(r, 404, "no");
 });
+/* The phones' server: reading only, and only below /<KEY>/. events = the film's state as a stream; now = this Mac's clock in ms,
+   by which phone.html works out how far its own clock is off; awake.mp4 = the clip that keeps the screen on. */
 const audience = http.createServer((q, r) => {
   const p = q.url.split("?")[0]; if (!p.startsWith(BASE) || !["GET", "HEAD"].includes(q.method)) return out(r, 404, "no"); const n = p.slice(BASE.length);
   if (n === "") return page(r, "phone.html"); if (n === "film.mp4") return file(q, r, PHONE, "video/mp4"); if (n === "awake.mp4") return file(q, r, AWAKE, "video/mp4"); if (n === "icon.png") return file(q, r, ICON, "image/png");

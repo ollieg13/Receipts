@@ -4,7 +4,7 @@ Members of a party (a group of friends who share one task list) earn points by p
 
 All of it runs in the app, in `podium-or-penalty.html`, in the sections headed `achievements`, `weekly challenges`, `scoring`, `seasons`, `Board` and `profiles, stats and the Profile tab`. There is no scoring on a server. Each phone holds every post of the party and works the results out again whenever the screen is drawn.
 
-Related: [architecture](../ARCHITECTURE.md), [all documents](../README.md), [visual design rules](../DESIGN.md).
+Related: [posts and media](posts-and-media.md), [penalties](penalties.md), [accounts and parties](accounts-and-parties.md), [architecture](../ARCHITECTURE.md), [all documents](../README.md).
 
 ## How it works
 

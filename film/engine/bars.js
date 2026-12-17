@@ -4,6 +4,7 @@ import { slab } from "./objects.js";
 import { Label } from "./type.js";
 export const PEOPLE = ["matthew", "grandma", "ollie", "keilah", "maddy", "dad", "mom", "olivia", "tracy", "mollie", "nick", "zach", "joe"];
 const ss = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+/* Only the first version of the film (film/scenes-v1) and engine/test.js use the columns. core.js still imports this file. */
 export async function makeBars(f, o = {}) {
   const values = o.values || [21, 18, 16, 15, 10, 8, 8, 8, 8, 6, 6, 6, 0], names = o.avatars || PEOPLE.slice(0, values.length), me = o.me ?? 2, W = o.w ?? 0.62, GAP = o.gap ?? 0.2, D = o.d ?? 0.5, PT = o.unit ?? 0.1, H0 = 1, BASE = 0.075;
   const g = new THREE.Group(), n = values.length, cols = []; g.unit = PT;

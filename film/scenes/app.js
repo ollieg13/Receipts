@@ -1,5 +1,6 @@
-// The film: one phone in a light, neutral room, and the app in use. Quiet camera, small captions, no objects besides the phones.
+// The film: one phone in a light, neutral room, and the app in use. Quiet camera and small captions; the small animations beside the phone are in film/extras.js.
 import { Caption } from "/film/engine/caption.js"; import { makePanel } from "/film/engine/objects.js"; import { Kit } from "/film/engine/kit.js"; import { EXTRAS } from "/film/extras.js"; // small animations beside the phone
+/* U = one css px of the app's screen in the film's units (10 cm). Y = the height at which the middle of the phones hangs. */
 const U = 0.7 / 390, Y = 3.2, FOV = 20, PI = Math.PI, D2R = PI / 180, INK = "#14171a", GREY = "#565e64", clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (k) => { k = clamp(k); return k * k * k * (k * (k * 6 - 15) + 10); }, out = (k) => 1 - Math.pow(1 - clamp(k), 3.2), mix = (a, b, k) => a + (b - a) * k;
 /* Camera: [from, to, view]. view: px, py = the point of the screen in focus (css px; a second phone stands at px + its x), z = css px of frame height, at = where that point sits in the frame (-1 left, 1 right),
@@ -29,6 +30,7 @@ const SAGE = ["#c5d0cd", "#e6ebe8"], SKY = ["#c4cfd9", "#e5ebf1"], SAND = ["#d6d
 const ROOM = [[0, SAGE], [33.4, SKY], [58.6, SAND], [85.6, LILAC], [104.4, SKY], [126.4, SAGE], [146.2, CLAY], [189.4, PAPER], [207, SAGE], [213.98, NIGHT, 0.6], [215.0, SAGE, 0.9]];
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), room = (t) => { let c = ROOM[0][1].map(hex); for (const [a0, to, d = 1.8] of ROOM) { const a = W(a0); if (t <= a) break; const k = smooth((t - a) / d), w = to.map(hex); c = c.map((x, i) => x.map((v, j) => mix(v, w[i][j], k))); } return c.map((x) => "#" + x.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")); };
 const KEYS = ["px", "py", "z", "at", "ry", "rx", "ap"];
+/* Sets the camera for second t: goes through CAM, adds a slow sway, and keeps the focus on the chosen point of the screen. */
 function view(f, t) {
   let v = { ...CAM[0][2] }; for (const [a, b, w] of CAM) { if (t < a) break; const k = b > a ? smooth((t - a) / (b - a)) : 1, o = { ...v }; for (const q of KEYS) v[q] = q === "z" ? Math.exp(mix(Math.log(o.z), Math.log(w.z), k)) : mix(o[q], w[q], k); }
   const ry = (v.ry + 3.2 * Math.sin(t * 0.42)) * D2R, rx = (v.rx + 1.2 * Math.sin(t * 0.33 + 1)) * D2R, h = v.z * (1 + 0.03 * Math.sin(t * 0.37)) * U, d = h / (2 * Math.tan((FOV / 2) * D2R));
@@ -51,8 +53,12 @@ const burst = (cards, a, b, { z, py, at, px, w, places, from, step = 0.1, ry = 9
 /* the standings as thirteen loose rows that change places */
 const ORD = { week: "ollie matthew grandma keilah maddy dad mom olivia tracy mollie nick zach joe", void: "ollie grandma keilah maddy dad mom olivia tracy matthew mollie nick zach joe", last: "maddy mom olivia ollie keilah mollie tracy zach grandma joe matthew dad nick", all: "mom olivia grandma tracy keilah mollie maddy ollie matthew joe zach dad nick" }; for (const k in ORD) ORD[k] = ORD[k].split(" ");
 const addRows = async (me, f, sets) => { me.rows = []; me.rows.under = makePanel({ tex: f.draw(32, 32, (c) => { c.fillStyle = "#ffffff"; c.fillRect(0, 0, 32, 32); }) }, { w: 390 * U, h: 462 * U, r: 0.002, thick: 0.002, bright: 1.07, lit: 0.1 }); me.rows.under.position.set(0, (422 - 291 - 231) * U, 0.0445); me.rows.under.castShadow = false; me.p[0].add(me.rows.under); for (const who of ORD.week) for (const set of sets) { const m = await f.card(`row-${set}-${who}`, { w: 390 * U, thick: 0.004, round: 0.002, bright: 1.07, lit: 0.1 }); m.visible = false; me.p[0].add(m); me.rows.push({ m, who, set, i: ORD.week.indexOf(who) }); } };
+/* Moves the rows between the seconds on and off. stages = [[second, key of ORD], ...]; hero = the person whose row comes
+   further forward than the others; top = where the first row begins on the screen, in px. */
 const moveRows = (rows, t, { on, off, stages, hero, top = 291 }) => { const up = smooth((t - on) / 0.45) * (1 - smooth((t - off + 0.4) / 0.4)); rows.under.visible = t > on && t < off; for (const { m, who, set, i } of rows) { let cur = stages[0][1], y = ORD[cur].indexOf(who), go = 0; stages.slice(1).forEach(([a, s]) => { const k = smooth((t - a - 0.02 * i) / 1.05), to = ORD[s].indexOf(who); if (k < 1 && k > 0) go = 4 * k * (1 - k) * clamp(Math.abs(to - y) / 3); y = mix(y, to, k); if (k > (who === hero ? 0.04 : 0.5)) cur = s; }); const h = who === hero ? 1 : 0;
   m.visible = t > on && t < off && set === cur; m.position.set(0, (422 - top - 33.45 - 66.9 * y) * U, 0.047 + 0.0012 * i + up * (0.05 + 0.07 * h) + 0.05 * go); m.scale.setScalar(1 + up * (0.05 + 0.04 * h)); } };
+/* Shows the right screen of a phone at second t: the last entry of its track that has begun and, for o.d seconds (0.32), the
+   change from the one before. A change during a turn of the phone (SPINS) is a cut, because its back is to the viewer. */
 function play(p, t, track) {
   let i = 0; while (i + 1 < track.length && track[i + 1][0] <= t) i++; const [at, name, o = {}] = track[i], pr = i ? track[i - 1] : null, k = i && (FLAT || !SPINS.some((c) => Math.abs(at - c) < 0.2)) ? smooth((t - at) / (o.d ?? 0.32)) : 1, po = (pr && pr[2]) || {};
   const me = { scroll: scrollAt(o.scroll, t), fix: o.fix, top: o.top, dock: o.dock };
@@ -88,6 +94,10 @@ function flat(f, t, me) {
 /* one chapter: phones [{ x, screens, track, taps }], caps [[from, to, title, sub, options]] */
 const warp = (c) => ({ ...c, at: W(c.at), end: WE(c.end), hush: (c.hush || []).map((q) => q.map(W)), phones: c.phones.map((q) => ({ ...q, glide: q.glide && q.glide.map((x, i) => (i === 2 ? x : W(x))), taps: (q.taps || []).map(([a, ...r]) => [W(a), ...r]),
   track: q.track.map(([a, n, o]) => [a && W(a), n, o && o.scroll ? { ...o, scroll: o.scroll.map(([s, y]) => [s && W(s), y]) } : o]), boards: (q.boards || []).map((b) => ({ ...b, up: W(b.up), down: W(b.down), hits: b.hits.map(([a, ch]) => [W(a), ch]) })) })), caps: (c.caps || []).map(([a, b, ...r]) => [W(a), b > 998 ? b : WE(b), ...r]) });
+/* Makes a scene for the engine out of a chapter's lists. Besides phones and caps: now = the times are film time already; more =
+   extra tracks, taps, boards and captions in film time; lifts = parts of the screen that come forward (lift); pieces = cards and
+   photos that leave the phone (path); extra = more to build; update = more to do in every update. The cues tell quiet.py when a
+   button is pressed or a letter typed, and where the film ends. */
 function chapter(c) {
   const { id, at, end, phones, caps = [], extra, hush = [], update } = c.now ? c : warp(c);
   for (const m of c.more || []) { const q = phones[m.phone || 0]; if (m.track) q.track = [...q.track, ...m.track].sort((x, y) => x[0] - y[0]); if (m.taps) q.taps = [...(q.taps || []), ...m.taps]; if (m.boards) q.boards = [...(q.boards || []), ...m.boards]; if (m.caps) caps.push(...m.caps); if (m.hush) hush.push(...m.hush); }
@@ -111,11 +121,14 @@ function chapter(c) {
     } };
 }
 const H = { fix: "home" }, SENTENCE = "Family workouts, runs and walks";
+/* Everything that is typed in the film: start, seconds per letter, text, name of the captured pictures. The letters on the screen
+   are pictures, so another text needs a new capture (film/capture.mjs). */
 const mail = type(4.75, 0.112, "ollie@example.com", "auth-email"), pass = type(7.05, 0.098, "abcdefghij", "auth-pass"), party = type(11.95, 0.118, "Gullick Family", "start-party"), name = type(14.2, 0.13, "Ollie", "start-name"), typed = type(19.15, 0.082, SENTENCE, "describe", 2), mom = type(39.95, 0.2, "Mom", "x");
 const find = type(57.72, 0.11, "work", "composer-q"), reply = type(77.3, 0.085, "See you Saturday", "comment-typed"), idea = type(140.9, 0.07, "Cook dinner for everyone", "idea"), own = type(172.75, 0.08, "Practice Spanish", "custom-name");
 /* who joins, in the order of the captured screens: [avatar, place in the row of rings], and where each one waits (picture pixels) */
 const JOIN = [[7, 44], [6, 44], [2, 112], [10, 180], [9, 375], [13, 180], [1, 316], [4, 248], [11, 375], [5, 316], [8, 375], [12, 375]], HOVER = [[790, 150], [610, 110], [420, 170], [240, 120], [690, 310], [500, 290], [310, 330], [160, 300], [760, 480], [580, 470], [400, 510], [220, 480]];
 const people = Array.from({ length: 12 }, (_, i) => [43.1 + i * 0.29, `day1-people-${String(i + 2).padStart(2, "0")}`, { d: 0.22 }]), live = (who, from, step = 0.62) => Array.from({ length: 8 }, (_, i) => [from + i * step, `${who}-live-${i + 1}`, { d: 0.25 }]);
+/* The chapters in the order of the film. Without now: true the times are those of the first, slower cut (see PACE). */
 export default [
   chapter({ id: "open", at: 0, end: 18, hush: [[0, 22.3]], phones: [{ track: [[0, "phone-home"], [2.2, "launch", { how: "open", d: 0.62 }], [3.5, "auth-empty", { d: 0.45 }], [4.35, "auth-email-00", { d: 0.06 }], ...mail[0], [6.85, "auth-pass-00", { d: 0.06 }], ...pass[0], [8.2, "auth-full", { d: 0.06 }], [8.95, "chooser", { d: 0.45 }], [10.7, "start-empty", { how: "push", d: 0.5 }], [11.6, "start-party-00", { d: 0.06 }], ...party[0], [13.95, "start-name-00", { d: 0.06 }], ...name[0], [15.0, "start-full", { d: 0.06 }], [15.85, "group-how", { how: "push", d: 0.5 }], [17.35, "describe-empty", { how: "push", d: 0.5 }]],
     taps: [[2.1, 195, 380], [4.3, 195, 377], [6.8, 195, 464], [8.7, 195, 526], [10.5, 195, 417], [11.55, 195, 210], [13.9, 195, 301], [15.65, 195, 530], [17.15, 195, 301]], boards: [{ up: 4.4, down: 8.2, email: true, hits: mail[1] }, { up: 4.4, down: 8.2, email: true, hits: pass[1] }, { up: 11.65, down: 15.0, hits: party[1] }, { up: 11.65, down: 15.0, hits: name[1] }] }], caps: [[9.3, 17.6, "Receipts", "A weekly points game\nfor families and friends", { size: 108 }]] }),

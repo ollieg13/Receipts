@@ -39,6 +39,7 @@ function toHost(x) {
   }
   return x;
 }
+// The part of Firestore that the page uses. What the page writes goes through toHost; what it reads is passed on as it is.
 function wrapFirestore(fs) {
   const ref = (r) => ({
     raw: r,
@@ -56,6 +57,8 @@ function wrapFirestore(fs) {
 
 // stands in for a canvas context: any property is a function that returns something that is also anything
 const anything = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : anything()), apply: () => anything(), set: () => true });
+// A stand-in for a page element. It keeps what is assigned to it (innerHTML, value, classes) and finds nothing when searched.
+// There is no layout, so no test here can tell how a screen looks.
 function makeElement(tag = "div") {
   const classes = new Set();
   const e = {
@@ -74,7 +77,7 @@ function makeElement(tag = "div") {
  *   uid        their Firebase uid
  *   fs         a Firestore (compat API) signed in as that uid, e.g. env.authenticatedContext(uid).firestore()
  *   config     optional overrides for window.RCPT_FIREBASE (hosted mode)
- *   search     the page's query string, e.g. "?join=ABCDE&from=Ollie" for someone opening an invite link
+ *   search     the page's query string, e.g. "?join=ABCDE&from=Sam" for someone opening an invite link
  *   userAgent  what the browser calls itself
  *   capacitor  pass an object to run as inside the iPhone app shell (window.Capacitor)
  */
@@ -95,6 +98,8 @@ export function createClient({ uid, fs, config = {}, hosted = true, now, search 
     getElementById: (id) => inputs["#" + id] || registry["#" + id] || null, createElement: (t) => makeElement(t),
     addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); },
   };
+  // The page's global object. Its addEventListener does nothing, so the app's listeners on window (errors, online and offline,
+  // pagehide, scroll) never run in a test. Listeners on document are kept; click, type, change and hide below call them.
   const g = {
     document: documentStub, localStorage, console, firebase, crypto: webcrypto, URL, URLSearchParams, Blob, atob, btoa, performance, EventTarget, Event, TextEncoder, TextDecoder, structuredClone,
     location: { search, pathname: "/", origin: "https://receipts.test", hash: "", href: "https://receipts.test/" + search },

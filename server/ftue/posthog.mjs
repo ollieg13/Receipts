@@ -43,6 +43,8 @@ export function createPostHog({ key, host = US_HOST, fetchImpl, now = Date.now, 
     });
   }
 
+  // One batch of up to 100 events. It is sent again as long as PostHog asks for that, at most `attempts` times, and cut in half when
+  // it is too big (413). Returns lists of ids; `paused` means that the key or the quota is the problem.
   async function sendChunk(events) {
     const out = { sent: [], retry: [], dropped: [], paused: false };
     let pending = events;

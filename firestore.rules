@@ -4,19 +4,25 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function partyPath(code) { return /databases/$(database)/documents/parties/$(code); }
+    // Being a member means that members/{your id} exists in the party. Nothing else is checked.
     function isMember(code) {
       return signedIn() && exists(/databases/$(database)/documents/parties/$(code)/members/$(request.auth.uid));
     }
     function isOwner(code) { return signedIn() && get(partyPath(code)).data.ownerId == request.auth.uid; }
     // The demo-activity tool: the owner writes as the fake "demo_*" teammates it adds. Real people only ever write as themselves.
     function ownsDemoId(code, id) { return id.matches('demo_[a-z]{2,12}') && isOwner(code); }
+    // The creator can switch `demo` on for any of their parties. From then on the checks that keep people to their own votes,
+    // reactions and comments don't apply to the creator there.
     function ownerOfDemoParty(code) { return isOwner(code) && get(partyPath(code)).data.get('demo', false) == true; }
 
     // ---- shapes and limits: nothing but what the app itself writes, at the sizes it writes it ----
+    // sizes are characters for text and items for lists and maps
     function text(v, n) { return v is string && v.size() <= n; }
     function idOk(id) { return id.matches('[A-Za-z0-9_-]{1,64}'); }
     function numOrNull(d, k) { return !(k in d) || d[k] == null || d[k] is number; }
 
+    // Only the length of the two lists is checked: rules can't go through a list. The app drops items that aren't tasks or
+    // penalties when it reads them (cleanParty).
     function validParty(d) {
       return d.keys().hasOnly(['name', 'code', 'createdAt', 'ownerId', 'mode', 'theme', 'themeGenCount', 'punishmentPool', 'customTasks', 'demo', 'demoSeeded', 'deleted', 'deletedAt'])
         && d.keys().hasAll(['name', 'ownerId'])
@@ -31,6 +37,7 @@ service cloud.firestore {
         && (!('demo' in d) || d.demo is bool) && (!('demoSeeded' in d) || d.demoSeeded is bool)
         && (!('deleted' in d) || d.deleted is bool) && (!('deletedAt' in d) || d.deletedAt is number);
     }
+    // equip.title is the id of a badge. That the person has earned it isn't checked.
     function validMember(d) {
       return d.keys().hasOnly(['name', 'avatarSeed', 'avatarColor', 'joinedAt', 'bio', 'equip', 'avatarPhoto'])
         && text(d.name, 80) && d.name.size() >= 1
@@ -59,6 +66,9 @@ service cloud.firestore {
     function hasProof(code, d, id) {
       return 'photo' in d || ('thumb' in d && existsAfter(/databases/$(database)/documents/parties/$(code)/media/$(id)));
     }
+    // The phase, the options and the result are not protected: any member can move a vote on, reset it or write its result.
+    // Protected are other people's nominations and ballots (ownVotes) and the last-place person's video and comment
+    // (ownFootageAndAppeal).
     function validPunishment(d) {
       return d.keys().hasOnly(['phase', 'targetId', 'targetName', 'avatarSeed', 'avatarColor', 'score', 'nominations', 'ballots', 'round', 'openedBy', 'openedAt', 'options', 'votingSince', 'runoff', 'results', 'winner', 'decidedBy', 'decidedAt', 'footage', 'appeal', 'reopenedAt'])
         && d.phase in ['nominate', 'vote', 'final']
@@ -98,6 +108,7 @@ service cloud.firestore {
       return d.diff(old).affectedKeys().hasOnly([request.auth.uid])
         && (!(request.auth.uid in d) || (d[request.auth.uid] is map && d[request.auth.uid].size() <= 5));
     }
+    // True only while the post exists, so the app deletes a post's comments, reactions and full photo before the post itself.
     function ownsLogEntry(code, id) {
       return exists(/databases/$(database)/documents/parties/$(code)/log/$(id))
         && get(/databases/$(database)/documents/parties/$(code)/log/$(id)).data.memberId == request.auth.uid;
@@ -106,7 +117,8 @@ service cloud.firestore {
     // ---- diagnostics: the app sends small batches of usage and error reports here ----
     // Anyone signed in can add a report about themselves, at most one a minute (the sender has to move their own "last report" time
     // in the same write, so the limit can't be skipped). Nobody, not even the sender, can read, change or delete a report from the app.
-    // Only the site's owner can, with admin access (scripts/admin.mjs or the Firebase console), and reports expire by themselves.
+    // Only the site's owner can, with admin access: scripts/admin.mjs (it also deletes expired reports) or the Firebase console.
+    // the app waits 75 seconds between reports (DX_GAP), so it stays clear of this limit
     function diagGapOk(uid) {
       let state = /databases/$(database)/documents/telemetry_state/$(uid);
       return !exists(state) || request.time > get(state).data.last + duration.value(60, 's');
@@ -177,6 +189,7 @@ service cloud.firestore {
         && (resource.data.ownerId == request.auth.uid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customTasks', 'punishmentPool']));
       allow delete: if isOwner(code);
 
+      // Joining is creating your own member document. Knowing the party's code is all it takes.
       match /members/{mid} {
         allow read: if isMember(code);
         allow create: if signedIn() && exists(partyPath(code)) && idOk(mid)
@@ -187,10 +200,12 @@ service cloud.firestore {
         allow delete: if isOwner(code) || (signedIn() && request.auth.uid == mid);
       }
 
+      // One document per post. The points, the task and the week are taken as the poster's app sent them; they are not compared
+      // with the party's task list or with ts.
       match /log/{id} {
         allow read: if isMember(code);
         // a post is stamped with the time it's made (a day's slack for a wrong clock, three for a phone that was offline);
-        // only the demo-activity tool, in a party the owner marked as a demo, can backdate things
+        // only the creator can backdate: their own posts in a demo party, and posts of demo_* teammates in any party of theirs
         allow create: if isMember(code) && validEntry(request.resource.data, id) && hasProof(code, request.resource.data, id)
           && ((request.resource.data.memberId == request.auth.uid
                 && (ownerOfDemoParty(code)
@@ -223,6 +238,7 @@ service cloud.firestore {
         allow delete: if isOwner(code);
       }
 
+      // one penalty vote; the key is a week like 2026-W51, or overall
       match /punishments/{key} {
         allow read: if isMember(code);
         allow create, update: if isMember(code) && (key.matches('[0-9]{4}-W[0-9]{2}') || key == 'overall') && validPunishment(request.resource.data)
@@ -235,6 +251,7 @@ service cloud.firestore {
         allow create, update: if isMember(code) && idOk(id) && (ownerOfDemoParty(code) || ownReaction());
         allow delete: if isOwner(code) || (isMember(code) && ownsLogEntry(code, id));
       }
+      // Append only: the new list has to be the old one plus one comment at the end, by the person who saves it.
       match /comments/{id} {
         allow read: if isMember(code);
         allow create: if isMember(code) && idOk(id) && request.resource.data.keys().hasOnly(['items']) && request.resource.data.items is list
@@ -249,6 +266,7 @@ service cloud.firestore {
         allow delete: if isOwner(code) || (isMember(code) && ownsLogEntry(code, id));
       }
 
+      // Written once, when the creator ends a season. The content of standings and awards isn't checked.
       match /seasons/{id} {
         allow read: if isMember(code);
         allow create: if isOwner(code) && id.matches('s[0-9]{1,4}')

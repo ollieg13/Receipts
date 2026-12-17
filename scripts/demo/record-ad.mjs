@@ -2,7 +2,7 @@
 // npm run demo:record: records the stage (the 3D world, the live phones, the music; scripts/demo/stage-ad.js and what it directs) to
 // a video file.
 //
-//   npm run demo:record                 the product film, 4:00 -> demo/.ad/receipts-film.mp4 (H.264 + AAC, 1920x1080): the stage page
+//   npm run demo:record                 the OLDER film, 4:00; replaces the one npm run film made -> demo/.ad/receipts-film.mp4 (H.264 + AAC, 1920x1080): the stage page
 //                                       with ?film=1, directed by scripts/demo/film-copy.json. Picture, music and effects; no voice,
 //                                       no lobby, no questions. About two minutes to start, then it plays in real time
 //   npm run demo:record -- --lines      the same with the presenter's lines at the bottom, to practise with -> receipts-film-lines.mp4

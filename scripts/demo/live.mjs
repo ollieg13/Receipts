@@ -272,6 +272,8 @@ export async function startLiveFamily(opts = {}) {
     timers.add(t);
   };
   const skip = (trigger, what, why) => { record(trigger, what, { ok: false, skipped: why }); say(`live: (skipped) ${what}: ${why}`); return false; };
+  /* One write by the family bot. A busy emulator gets two more tries, so fn must be safe to run again. The outcome is recorded and
+     printed; it never throws. -> true when it was written. */
   async function write(trigger, what, fn, extra = {}) {
     for (let i = 0; ; i++) {
       if (stopped) return false;
@@ -481,6 +483,8 @@ export async function startLiveFamily(opts = {}) {
      fake under the presenter's finger, and the tap would void the wrong post. */
   const ambientOn = (when) => !!live.ambient && live.ambient.enabled !== false && (live.ambient.after || "post") === when;
   let lastAmbientAt = 0, lastAmbientId = null; // the gap counts only while that post still exists (a reset wipes it)
+  /* One family member posts a photo, so that the phones keep moving. At most one per reason (why): the post's id is made from it,
+     so a bot that was restarted finds the post and adds nothing. forPost = the live post it follows. */
   async function ambient(why, forPost = null) {
     const key = "ambient|" + why;
     if (G.handled.has(key)) return false;
@@ -638,6 +642,8 @@ export async function startLiveFamily(opts = {}) {
     if (!recent) learnFrom(created, "the new Day 1 party");
     registerDay1(code, p);
   }
+  /* Starts to follow a new Day 1 party. The family joins when the stage says so, else joinWaitMs after the invited person, else
+     momWaitMs after the party appeared (live.json); startDay1 runs only once. */
   function registerDay1(code, p) {
     if (day1Parties.has(code) || stopped) return;
     const momUid = uidOf(day1.invitee);

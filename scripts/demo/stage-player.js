@@ -491,6 +491,9 @@
       await rawSleep(Math.min(100, left));
     }
   }
+  /* Asks a phone again and again until condition c holds: true, or false after ms of show time (a pause doesn't count). Throws
+     DEFER when a hidden step isn't done by its hideBy time, so that it is finished on screen. nudge {afterMs, fn}: what to try
+     once if it takes that long. */
   async function waitFor(run, key, c, ms, nudge) {
     const end = activeNow(run) + ms;
     let nudged = false;
@@ -572,6 +575,8 @@
     else st.go(si, bi);
     await sleep(run, run.fast ? 300 : run.film ? 0 : 900);
   }
+  /* One tap: shows the finger on its way (player:aim), then clicks the app's own button through the phone's bridge. -> the
+     bridge's answer; value false = not tapped, the button was gone or disabled. */
   async function aimAndTap(run, a, target) {
     const t = leaf(target);
     if (!run.fast && !run.hidden) {
@@ -638,6 +643,8 @@
     if (a.after && (await waitFor(run, a.phone, a.after, 1500))) { await sleep(run, settleMs(run, a)); return; }
     throw new StepError(`tapped ${a.label} on ${who}'s phone, but ${a.afterLabel || "the next screen"} didn't come`);
   }
+  /* Types into a field of a phone. secret: a password, of which this page only knows the name (a.name); the phone's bridge looks
+     it up itself, and the stage shows dots. */
   async function doType(run, a, secret) {
     const who = phoneName(a.phone);
     setAction(run, a.phone, `${who}: type ${secret ? "the password" : `"${a.text}"`}`);
@@ -843,6 +850,8 @@
     const end = Date.now() + ms;
     for (;;) { if (run.aborted) throw ABORT; if (fn()) return true; if (Date.now() > end) return false; await rawSleep(150); }
   }
+  /* Before the show: resets the demo, unless the server says it is fresh and the Day-1 phone shows the sign-in form, and then waits
+     up to 90 s until every phone has restarted. Throws when the reset fails. */
   async function prepare(run) {
     const st = await whenStage();
     if (run.aborted) throw ABORT;
@@ -878,6 +887,8 @@
   }
 
   /* ------------------------------------------------------------ the run */
+  /* Plays the steps in order. A step starts at its time or later, and lasts at least as long as its words take to say. Hidden
+     actions that weren't done in time move to the start of the next step, on screen. A failed action holds the show (stuck). */
   async function runShow(run) {
     const steps = run.steps;
     await gate(run); // paused while it was getting ready: hold here
@@ -930,7 +941,7 @@
       if (run.cue && run.cue.at) hold = Math.max(hold, Math.max(run.cue.at, run.cue.t0 + run.cue.firstMs) + run.cue.restMs - activeNow(run));
       if (!run.fast) await sleep(run, hold);
     }
-    // the doc's end (about 4:40): "Thank you", the applause, then done (the progress bar fills up); not for setShow() steps
+    // the show's end (END_S, 3:08): "Thank you", the applause, then done (the progress bar fills up); not for setShow() steps
     if (!run.fast && run.endAt) await sleep(run, run.endAt * 1000 - elapsed(run));
   }
   /* a step failed: say so and wait; resume() carries on with the next step, stop() ends the run */

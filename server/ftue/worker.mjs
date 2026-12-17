@@ -5,6 +5,7 @@
 import { createIngest } from "./core.mjs";
 import { createPostHog, US_HOST } from "./posthog.mjs";
 
+// One handler per set of settings, kept between requests: it holds the rate limits and the ids already seen.
 const built = new WeakMap();
 function build(env) {
   const posthog = env.POSTHOG_API_KEY ? createPostHog({ key: env.POSTHOG_API_KEY, host: env.POSTHOG_HOST || US_HOST, attempts: 2, backoffMs: 250, log: (m) => console.log(m) }) : null;

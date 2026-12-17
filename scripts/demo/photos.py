@@ -1134,6 +1134,8 @@ def vignette():
     return _VIGNETTE
 
 
+# The picture for a kind of task that has no photo: a soft gradient, two faint circles and an emoji (none if glyph is None).
+# The same kind and variant v always give the same picture.
 def make_art(kind, glyph, hsl, v):
     S = ART_PX
     rnd = random.Random(f"receipts-art:{kind}:{v}")
@@ -1209,6 +1211,8 @@ def run_job(job):
         return {"error": f"{type(e).__name__}: {e}".replace(str(ROOT) + os.sep, "")}
 
 
+# Runs the jobs in up to 8 processes, or one by one for one or two jobs, with RECEIPTS_PHOTOS_SERIAL set, or where processes
+# can't be started. The results are in the order of the jobs.
 def run_jobs(jobs):
     if not jobs:
         return []
@@ -1226,6 +1230,7 @@ def run_jobs(jobs):
 
 # ---------------------------------------------------------------------------------------------------- build
 
+# Size, time and SHA-1 of a file. The contents are only read when size or time differ from the cache (known).
 def file_sig(path, known):
     st = path.stat()
     prev = known.get(str(path))
@@ -1308,6 +1313,7 @@ def valid_video(e):
             and len(e["poster"]) <= POSTER_MAX and isinstance(e.get("thumb"), str) and len(e["thumb"]) <= THUMB_MAX)
 
 
+# What is missing, too large or malformed in a finished manifest, as a list of short names. [] = it can be used.
 def check_manifest(m, plan):
     problems = []
     if m.get("version") != 1 or not isinstance(m.get("generatedAt"), int):

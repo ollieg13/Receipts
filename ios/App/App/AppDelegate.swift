@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 
+// Capacitor's template, unchanged. The app's screens are the hosted website: see docs/design/ios-app.md.
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
 

@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { EVENTS, FUNNELS, catalogMarkdown } from "./catalog.mjs";
 
+/** Every event in the day files since a moment (ms). An id that was written twice counts once. */
 export function readEvents(dir, since = 0) {
   if (!existsSync(dir)) return [];
   const out = [], seen = new Set();
@@ -25,6 +26,7 @@ export function readEvents(dir, since = 0) {
 const median = (list) => { if (!list.length) return null; const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
 const tally = (list) => { const m = new Map(); for (const k of list) m.set(k, (m.get(k) || 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
 
+/** The numbers for the text report and the view page. A "person" here is one device (install), because nothing says who it is. */
 export function analyze(events) {
   const people = new Map();
   for (const e of [...events].sort((a, b) => a.install.localeCompare(b.install) || a.seq - b.seq || a.t - b.t)) {

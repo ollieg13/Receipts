@@ -48,16 +48,52 @@ write what.
 
 ## Documentation
 
-| Read this | To find out |
+[docs/README.md](docs/README.md) is the full index. New here? Read this page, then [the architecture](docs/ARCHITECTURE.md), then the
+document for the part you want to change.
+
+**How each part works** (design documents)
+
+| Part of the app | Document |
 | --- | --- |
-| [docs/SETUP.md](docs/SETUP.md) | how the app is put online, its settings and what it costs |
-| [docs/DESIGN.md](docs/DESIGN.md) | the design system: colors, type, spacing and components |
-| [docs/FTUE.md](docs/FTUE.md) | what is measured in a new person's first five minutes |
-| [docs/ADMIN.md](docs/ADMIN.md) | the owner's usage and error reports |
-| [docs/NATIVE.md](docs/NATIVE.md) | how to build and run the iPhone version |
-| [docs/APPSTORE.md](docs/APPSTORE.md) | the steps for publishing it on the App Store |
-| [docs/UI-REWORK-PLAN.md](docs/UI-REWORK-PLAN.md) | the plan and reasons behind the November redesign |
-| [demo/README.md](demo/README.md) | how the class demo works |
+| The whole system, start to finish | [Architecture](docs/ARCHITECTURE.md) |
+| What is stored, and who may read and write it | [Data and security](docs/design/data-and-security.md) |
+| Sign-in, starting and joining a party, invites, app lock | [Accounts and parties](docs/design/accounts-and-parties.md) |
+| Posts, photos and video, reactions, comments, reporting | [Posts and media](docs/design/posts-and-media.md) |
+| Points, weeks, ranks, streaks, badges, challenges, seasons | [Scoring and standings](docs/design/scoring-and-standings.md) |
+| The penalty vote | [Penalties](docs/design/penalties.md) |
+| Suggested tasks, penalties and points | [AI suggestions](docs/design/ai-suggestions.md) |
+| Drawing the screen, taps, gestures, sounds | [Rendering and input](docs/design/rendering-and-input.md) |
+| The "Try a demo team" party | [Demo team](docs/design/demo-team.md) |
+| Usage reports, error reports, first-visit statistics | [Usage reports](docs/design/usage-reports.md) |
+| The iPhone version | [iPhone app](docs/design/ios-app.md) |
+| Build, deploy, tests, checks | [Build and tests](docs/design/build-and-tests.md) |
+| Tools for presenting the app | [Class demo and film](docs/design/class-demo-and-film.md) |
+
+**What it looks like and how it responds** (UI and UX specifications)
+
+| Subject | Document |
+| --- | --- |
+| Principles, layout, navigation map | [UI overview](docs/ui/README.md) |
+| Every screen and sheet, with its states and controls | [Screens](docs/ui/screens.md) |
+| Buttons, forms, gestures, motion, sound, accessibility | [Interactions](docs/ui/interactions.md) |
+| Colors, type, spacing, components | [Design system](docs/DESIGN.md) |
+
+**What isn't built yet**
+
+| Subject | Document |
+| --- | --- |
+| Known problems and planned features, in order | [Backlog](docs/BACKLOG.md) |
+| Design documents for features that aren't built | [docs/planned/](docs/README.md#not-built-yet) |
+
+**How to do things** (guides)
+
+| Task | Guide |
+| --- | --- |
+| Put the app online, change its settings, see what it costs | [Setup](docs/SETUP.md) |
+| Read the usage and error reports | [Admin](docs/ADMIN.md) |
+| Measure a new person's first five minutes | [First-time statistics](docs/FTUE.md) |
+| Build and run the iPhone version | [iPhone app, step by step](docs/NATIVE.md) |
+| Publish it on the App Store | [App Store guide](docs/APPSTORE.md) |
 
 ## Everyday commands
 

@@ -124,6 +124,7 @@
     }, 50);
   }, true);
   var lastSent = "", soon = 0;
+  /* Tells the stage how this phone is doing. always: also when nothing has changed since the last message. */
   function status(always) {
     var party = "";
     try { party = localStorage.getItem("rcpt:lastParty") || ""; } catch (e) {}

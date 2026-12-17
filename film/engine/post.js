@@ -9,6 +9,8 @@ function pass(fs, uniforms, o = {}) {
 }
 const rt = (w, h, type, o = {}) => new THREE.WebGLRenderTarget(w, h, { type, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, ...o });
 const U = (v) => ({ value: v });
+/* One picture goes through begin() (empties the sum), add() for every sub-frame, and finish(): it fills the gaps that few lens
+   positions leave in the blur, adds the glow of bright places, and writes the picture with its colours to the canvas. */
 export class Post {
   constructor(r) {
     this.r = r; this.w = 0;
@@ -59,6 +61,8 @@ export class Post {
   }
   go(p, to) { this.r.setRenderTarget(to); this.r.render(p.s, cam); }
   begin() { const r = this.r; r.setRenderTarget(this.sum); r.setClearColor(0, 0); r.clear(); }
+  /* Adds this.main to the sum. w = 1 / number of sub-frames, c = the camera. The alpha channel collects how blurred each pixel
+     is, at most 11 % of the picture's height. */
   add(w, c) { const u = this.acc.u; u.tC.value = this.main.texture; u.tD.value = this.main.depthTexture; u.w.value = w; u.near.value = c.near; u.far.value = c.far; u.focus.value = c.focus; u.ap.value = c.apPx; u.lim.value = this.h * 0.11; this.go(this.acc, this.sum); }
   finish(o) {
     let src = this.sum;

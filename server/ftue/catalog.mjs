@@ -35,6 +35,8 @@ export const FUNNELS = {
 const FIELDS = ["email", "password", "party_name", "your_name", "invite_code", "theme", "caption", "task_search", "task_name", "comment", "feedback"];
 const BLOCKS = ["no_party_name", "no_name", "bad_code", "code_not_found", "no_theme", "no_tasks", "no_media", "cap", "no_email", "no_task_name", "no_recipient"];
 
+// phase and when are for the documentation and the reports. max is how often one device records the event; with `by` it is
+// counted separately for each value of that property. The app keeps to max, the server doesn't check it.
 const e = (phase, when, max, props = {}, by = "") => ({ phase, when, max, props, by });
 
 export const EVENTS = {

@@ -1,7 +1,9 @@
 // The studio: analytic softboxes instead of an environment map (so the lights can move every sub-frame), moods, the seamless backdrop.
 import * as THREE from "three";
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+// The number of soft lights that reflections show: key, overhead, back right, back left, and the strip that travels (apply).
 const NB = 5;
+/* The shader values that every lit material shares. Studio.apply() changes them in place, so all materials follow at once. */
 export const S = {
   uEnvTop: { value: V3() }, uEnvBot: { value: V3() }, uEnvFloor: { value: V3() },
   uBoxN: { value: Array.from({ length: NB }, () => V3(0, 1, 0)) }, uBoxR: { value: Array.from({ length: NB }, () => V3(1, 0, 0)) },
@@ -54,6 +56,7 @@ THREE.ShaderChunk.lights_fragment_maps = /* glsl */`
   #endif
 #endif
 `;
+// For every material of this page. A material with an onBeforeCompile of its own would not get the values in S.
 THREE.Material.prototype.onBeforeCompile = function (s) { Object.assign(s.uniforms, S); };
 THREE.Material.prototype.customProgramCacheKey = function () { return "studio1"; };
 
@@ -79,6 +82,8 @@ export function mixMood(a, b, k) {
 
 /* ------------------------------------------------------------ the light of one sub-frame */
 const t1 = V3(), t2 = V3(), UP = V3(0, 1, 0);
+/* Sets soft light i: dir = where it hangs, seen from the subject; size = half its width and half its height, as tangents of the
+   angle; gain = strength; roll = turned in its own plane, in radians. */
 function box(i, dir, size, color, gain, roll = 0) {
   const n = S.uBoxN.value[i].copy(dir).normalize();
   t1.crossVectors(Math.abs(n.y) > 0.95 ? t2.set(0, 0, 1) : UP, n).normalize(); t2.crossVectors(n, t1);
@@ -94,6 +99,8 @@ export class Studio {
     scene.add(this.sky, this.sky.target, this.key, this.key.target, this.rim, this.rim.target);
     this.makeCyc(scene);
   }
+  /* The backdrop in one piece: a round floor (radius 26), a curved corner (12) and a wall (60 high), in units of 10 cm. Its shader
+     draws the light on the wall, the shadows, the glow of the phones and the mirror picture in the floor. */
   makeCyc(scene) {
     const R0 = 26, CR = 12, H = 60, prof = [];
     for (let i = 0; i <= 10; i++) prof.push(new THREE.Vector2(Math.max(0.0001, (R0 * i) / 10), 0));
@@ -196,5 +203,6 @@ export class Studio {
     u.uPool.value.copy(p.pool ? V3(...p.pool) : look); u.uPoolR.value = p.poolR || Math.max(2.2, dist * 0.95); u.uPoolK.value = k * (p.poolK ?? 1); u.uGloss.value = p.gloss ?? m.gloss; u.uFloorK.value = p.floor ?? 1; u.uShade.value = p.shadow ?? 1; u.uBase.value = m.base; u.uGlowK.value = m.glow; u.uGobo.value = p.gobo ?? m.gobo; u.uGoboX.value = (p.goboX ?? (sw - 0.5) * 0.5); u.uViewFwd.value.copy(fwd);
     return (p.exposure ?? 1) * m.exposure;
   }
+  /* Light that the phones' screens throw on the floor, at most 8: [{p: place, r: radius, c: [r, g, b]}]. The rest is turned off. */
   setGlows(list) { const u = this.cycU; for (let i = 0; i < 8; i++) { const g = list[i]; if (g) { u.uGlowP.value[i].set(g.p.x, g.p.y, g.p.z, g.r); u.uGlowC.value[i].set(...g.c); } else u.uGlowP.value[i].set(0, 0, 0, 0); } }
 }

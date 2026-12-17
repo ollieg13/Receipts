@@ -16,6 +16,7 @@ export function defaultProject() {
 }
 /** An access token for whoever is logged in to the Firebase CLI on this machine (`npx firebase login`). */
 async function cliToken() {
+  // These are internal modules of firebase-tools, not a public interface, so an update of that package can break this.
   const lib = resolve(ROOT, "node_modules/firebase-tools/lib");
   let auth, requireAuth, apiv2;
   try { auth = require(lib + "/auth"); requireAuth = require(lib + "/requireAuth").requireAuth; apiv2 = require(lib + "/apiv2"); }
@@ -26,6 +27,10 @@ async function cliToken() {
   return { email: account.user && account.user.email, get: () => apiv2.getAccessToken() };
 }
 
+/**
+ * Opens the project's data over the REST API, with the rights of the Firebase login (or as the emulators' owner). The security
+ * rules don't apply to it. Returns query, list, deleteDocs, authUsers and call, which throws an Error with `status` on failure.
+ */
 export async function connect({ emulator = false, project } = {}) {
   const pid = project || (emulator ? "demo-receipts" : defaultProject());
   if (!pid) throw new Error("Which project? Pass --project <id> (or run from the folder that has .firebaserc).");
@@ -74,6 +79,7 @@ export async function connect({ emulator = false, project } = {}) {
 }
 
 /* ------------------------------------------------------------------ reading ------------------------------------------------------------------ */
+/** One value in the form of Firestore's REST API ({ stringValue: "..." }) as a plain value. Times become Date objects. */
 export function decode(v) {
   if (v == null || "nullValue" in v) return null;
   if ("stringValue" in v) return v.stringValue;
@@ -144,6 +150,7 @@ export function deviceLabel(ua = "") {
   const br = /Edg\//.test(ua) ? "Edge" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Other";
   return os + " " + br;
 }
+// [value, how often] pairs, most frequent first; empty values are left out
 const count = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); if (k != null && k !== "") m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
 const median = (xs) => { const s = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 export const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
@@ -159,6 +166,10 @@ export function peopleIndex(parties, users) {
   return { idx, get, label, short };
 }
 
+/**
+ * Errors with the same source, code, start of the message and first stack line are one problem. The app reports a repeated error
+ * with a running count (n) for that visit, so the total is the highest n of each visit, added up.
+ */
 export function errorGroups(events) {
   const groups = new Map();
   for (const e of events) {

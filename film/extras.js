@@ -22,7 +22,7 @@ function calendar(k, { x, y, on, off, pages, flips, w = 196, h = 204 }) {
   const body = k.block(w, h, { r: 20, thick: 16, color: "#ffffff", glow: 0.2 }), tex = pages.map(([a, b]) => k.draw(w, h, (c) => { c.beginPath(); c.roundRect(0, 0, w, h, 20); c.clip(); c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); c.fillStyle = GREEN; c.fillRect(0, 0, w, 54); c.fillStyle = "#ffffff"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = SYS(600, 25); c.fillText(a, w / 2, 28); c.fillStyle = INK; drawText(c, b, w / 2, 165, b.length > 2 ? 78 : 104, { align: "c" }); })), geo = () => new THREE.PlaneGeometry(w, h).translate(0, -h / 2, 0), ps = tex.map((q, i) => k.flat(q, w, h, { geo: geo(), order: 10 - i }));
   return (t) => { const Y = y - 620 * (1 - land(t, on, 0.75, 0.8)) - 640 * inn(t, off, off + 0.5), r = 0.05 * sin((t - on) * 5) * Math.exp(-1.6 * (t - on)); if (t < on || t > off + 0.5) return; k.put(body, [x, Y, 0], { rz: r }); ps.forEach((p, i) => { const f = i < flips.length ? clamp((t - flips[i]) / 0.34) : 0; if (f < 1) k.put(p, [x + sin(r) * -h / 2, Y - h / 2, 9 + (pages.length - i) * 0.6], { rz: r, rx: -2.5 * f * f, a: 1 - S(f, 0.55, 1) }); }); };
 }
-/* coloured columns that rise from the lower edge, each with somebody on it */
+/* the path of the paper plane from a to b for fly() in kit.js, q = 0..1: up = px it rises on the way, side = px it swings out */
 const PLANE = (a, b, up, side = 0) => (q) => { const e = q * q * (3 - 2 * q); return [mix(a[0], b[0], e) + side * sin(q * PI), mix(a[1], b[1], e) - up * sin(q * PI), mix(a[2], b[2], e) + 130 * sin(q * PI)]; };
 export const EXTRAS = {
   /* a receipt is printed while the group and the player are named */
