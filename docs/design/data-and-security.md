@@ -1,13 +1,13 @@
 # Data and security
 
-Everything people share in Receipts is stored in Cloud Firestore, Google's document database. A document is a set of named fields. Documents live in collections, and a document can have collections of its own. The app reads and writes Firestore directly from the phone, so the security rules in `firestore.rules` decide what is allowed. Anything the rules accept can be stored, whatever the app's screens would permit.
+On the hosted site and in the iPhone app, everything people share in Receipts is stored in Cloud Firestore, Google's document database. A document is a set of named fields. Documents live in collections, and a document can have collections of its own. The app reads and writes Firestore directly from the phone, so the security rules in `firestore.rules` decide what is allowed. Anything the rules accept can be stored, whatever the app's screens would permit.
 
 The code is in `podium-or-penalty.html`, in the sections "untrusted data", "stored shapes", "backends" and "hosted mode (Firebase)", and in `firestore.rules`.
 
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
   ui["Screens"] --> mut["Mutations: saved()"]
   mut --> be["S.backend"]
   be --> shim["firestoreShim"]
@@ -42,7 +42,7 @@ Joining a party means creating your own member document. Knowing the five-charac
 
 ## The documents
 
-`?` marks an optional field. Text limits are in characters. Times are milliseconds since 1970 unless stated otherwise. Fields that aren't listed are refused.
+`?` marks an optional field. Text limits are in characters. Times are milliseconds since 1970 unless stated otherwise. Fields that aren't listed are refused. Inside lists and maps (tasks, nominations, season standings and so on) the rules check only what is mentioned here.
 
 ### parties/{code}
 
@@ -56,7 +56,7 @@ The code has five characters from `A-Z` and `2-9`, without I, O, 0 and 1 (`genCo
 | `createdAt` | number? | When it was started. The first season counts from here |
 | `mode` | `personal` or `themed`? | Own tasks, or a list written from a description |
 | `theme` | text, 400? | That description |
-| `themeGenCount` | number? | How many times the list was generated |
+| `themeGenCount` | number? | 1 if the party started with a suggested list, plus 1 for every save from the "Regenerate task list" sheet |
 | `customTasks` | list, up to 150? | The task list: `id`, `name`, `points`, `cat`, `addedBy`, `source`, `freq` |
 | `punishmentPool` | list, up to 60? | Suggested penalties, as text |
 | `demo`, `demoSeeded` | true or false? | A demo party, and whether the sample activity was added |
@@ -64,7 +64,7 @@ The code has five characters from `A-Z` and `2-9`, without I, O, 0 and 1 (`genCo
 
 - Read: any signed-in person who knows the code. Nobody can list or search parties.
 - Create: any signed-in person, as its creator.
-- Update: the creator may change anything except `ownerId`. Other members may change only `customTasks` and `punishmentPool`.
+- Update: members only. The creator may change anything except `ownerId`, the others only `customTasks` and `punishmentPool`.
 - Delete: the creator.
 
 ### parties/{code}/members/{uid}
@@ -100,7 +100,7 @@ One document per post.
 
 The full photo or clip of a post: `photo` (`data:image/…`, 250,000) and `video`? (`data:video/…`, 700,000). It is written together with its post and fetched when the post comes into view (`ensureMedia`).
 
-- Read: members. Create: with the post, by its author. Update: never. Delete: the author while the post exists, or the creator.
+- Read: members. Create: with the post, by its author, or by the creator for a `demo_…` teammate. Update: never. Delete: the author while the post exists, or the creator.
 
 ### Other documents in a party
 
@@ -112,13 +112,13 @@ The full photo or clip of a post: `photo` (`data:image/…`, 250,000) and `video
 | `punishments/{weekKey}` or `punishments/overall` | One penalty vote, described below | members | members, with the limits below | members |
 | `seasons/{s1, s2, …}` | `number`, `name` (80), `startedAt`, `endedAt`, `endedBy`, `standings`, `awards` | members | creator, create only | creator |
 
-Reactions and comments on a penalty video use the id `pun-` followed by the week, for example `pun-2026-W51`.
+Reactions and comments on a penalty video use the id `pun-` followed by the id of the vote, for example `pun-2026-W51`.
 
-A penalty vote holds `phase` (`nominate`, `vote` or `final`), who is last (`targetId`, `targetName`, `avatarSeed`, `avatarColor`, `score`), `nominations` and `ballots` by `uid`, `options`, `round`, `runoff`, `openedBy`, `openedAt`, `votingSince`, `results`, `winner`, `decidedBy`, `decidedAt`, `reopenedAt`, `footage` (the video or photo of the penalty) and `appeal` (the last-place person's comment). The rules add:
+A penalty vote holds `phase` (`nominate`, `vote` or `final`), who is last (`targetId`, `targetName`, `avatarSeed`, `avatarColor`, `score`), `nominations` and `ballots` by `uid`, `options`, `round`, `runoff`, `openedBy`, `openedAt`, `votingSince`, `results`, `winner`, `decidedBy`, `decidedAt`, `reopenedAt`, `footage` (the photo or video of the penalty, `photo` up to 250,000 and `video` up to 700,000) and `appeal` (the last-place person's comment). The rules add:
 
-- A member can add or change only their own nomination and ballot, or empty the whole map.
-- Only the last-place person can add `footage` or `appeal`. Anyone can remove them by resetting the vote.
-- Any member can change the phase and the result, and can delete the vote.
+- A member can add, change or remove only their own nomination and ballot, or empty the whole map.
+- Only the person in `targetId` can add `footage` or `appeal`. Any member can remove them.
+- Any member can change everything else, also `targetId` and the result, and can delete the vote.
 
 The meaning of each step is in [penalties](penalties.md).
 
@@ -166,7 +166,7 @@ The claude.ai database has none of the last five. There `makeCloud` reads, chang
 
 ### What is watched
 
-`startWatchers` opens listeners for the party, members, posts, voids, penalties and seasons. On the hosted site `makeWindow` watches reactions and comments only for the posts that can be on screen: the newest ones (`S.feedLimit` plus 40), this week's, and the person's own from the last 30 days. Listeners aren't restarted when one fails. `S.syncError` is set, and Home shows "Can't load the latest updates" with a reload button. Pulling down to refresh also starts them again (`refreshNow`).
+`startWatchers` opens listeners for the party, members, posts, voids, penalties and seasons. On the hosted site `makeWindow` watches reactions and comments only for the posts that can be on screen: the newest ones (`S.feedLimit` plus 40), this week's, and the person's own from the last 30 days. Penalty proof (`pun-…`) isn't in that list, so its reactions and comments load only after the person adds one there (see [posts and media](posts-and-media.md)). Listeners aren't restarted when one fails. `S.syncError` is set, and Home shows "Can't load the latest updates" with a reload button. Pulling down to refresh also starts them again (`refreshNow`).
 
 ### Cleaning what comes in
 
@@ -185,7 +185,7 @@ Content that can't be decoded doesn't stop the app. A video that isn't valid sho
 
 ### The page itself
 
-`build.mjs` adds a Content-Security-Policy that allows scripts only from the site and from the Google hosts Firebase needs. Inline scripts don't run. `firebase.json` adds the headers `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Permissions-Policy`.
+`build.mjs` adds a Content-Security-Policy, a list of addresses the browser may load from. It allows scripts only from the site and from the Google hosts Firebase needs. Inline scripts don't run. `firebase.json` adds the headers `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Permissions-Policy`.
 
 ### What stays on the device
 
@@ -205,10 +205,10 @@ Content that can't be decoded doesn't stop the app. A video that isn't valid sho
 
 ## Offline use
 
-- Firestore keeps a copy of the party on the device (`enablePersistence`). A party that was opened before shows at once, and unchanged data isn't downloaded again. Private windows do without it.
-- Changes made offline are shown at once and wait in Firestore's own queue, also across a restart. A post says "Sending…" until the server has it. A bar under the header says that the person is offline.
+- Firestore keeps a copy of the party on the device (`enablePersistence`). A party that was opened before opens quickly, and unchanged data isn't downloaded again. Private windows do without it.
+- Changes made offline are shown at once and wait in Firestore's own queue, also across a restart. A post says "Sending…" until the server has it, though not after a restart. A bar under the header says that the person is offline.
 - A save that waits doesn't fail, so no error appears. If the rules refuse it later, the change disappears, with a message if the app is still open.
-- The service worker (`assets/sw.js`) asks the network first and falls back to its copy of the site's own files. It isn't registered in the iPhone app or with the emulators.
+- The service worker (`assets/sw.js`), a script the browser runs between the page and the network, asks the network first and falls back to its copy of the site's own files. It isn't registered in the iPhone app or with the emulators.
 - The cache belongs to whoever was signed in. After logging out or deleting an account the page reloads and the next start wipes it (`clearCacheAndReload`).
 
 ## Deletion
@@ -219,23 +219,24 @@ Content that can't be decoded doesn't stop the app. A video that isn't valid sho
 | A comment | nobody, one at a time | | |
 | Leaving a party | a member | the party disappears from their list. `users/{uid}/parties/{code}` is kept with `left: true` | their membership, profile and posts |
 | A party | the creator | first `deleted: true`, so that everyone with it open is told, then every document, 25 at a time, members last, then the party | reports about it. Other people's lists, until their app next tries to open it |
-| An account (`deleteAccount`) | the person, once they own no party | posts, penalty videos and memberships in every party they are in or have left, their party list, and the login | comments and reactions on others' posts, nominations and ballots, names in past penalties and seasons, the block list, reports and usage reports |
-| Usage reports | the site's owner | reports older than 90 days, whenever an admin command runs | |
+| An account (`deleteAccount`) | the person, once they own no party | posts, penalty videos and memberships in every party they are in or have left, their party list, and the login | comments and reactions on others' posts, nominations and ballots, their comment on a penalty, names in past penalties and seasons, the block list, reports and usage reports |
+| Usage reports | the site's owner | reports older than 90 days, whenever an admin command that reads usage reports runs | |
 
 ## Why it is this way
 
-- **Two checks, in the rules and on reading.** Before the audit in commit `a8e7bc1`, a member could store a post whose id or picture address ended up as code in other people's pages. The rules now fix the shape and size of every document. The cleaning functions also cover data from before that.
+- **Two checks, in the rules and on reading.** Before the audit in commit `a8e7bc1`, a member could store a post whose id or picture address ended up as code in other people's pages. The rules now fix the fields of every document and limit the size of most. The cleaning functions also cover data from before that.
 - **Each person writes only their own entry.** Two people reacting, commenting, adding a task or nominating at the same moment used to overwrite each other (same commit).
 - **Reactions are stored by person.** The rules can then compare the changed keys with the person's id.
 - **Posts are split in two documents, and few reactions are watched.** Opening a party used to read every photo, reaction and comment. That allowed about 135 openings a day on the free plan (commit `fa355d1`).
 - **Leaving keeps a hidden note**, so that deleting an account can still find the party (commit `a8e7bc1`).
 - **The party is marked as deleted first**, so that other members see an explanation and not a feed that empties by itself (comment at `deleteParty`).
-- **Reports can't be read from the app**, not even by their sender (commit `b6d97ee`).
+- **Usage reports can't be read from the app**, not even by their sender (commit `b6d97ee`). The same goes for reports about people and posts.
 
 ## Where it differs from what is intended
 
 - **Deleting an account can be blocked for good.** If a party on the person's list was deleted by its creator, `deleteAccount` can't read its posts, reports "Couldn't remove your posts" and stops. A party they had left isn't shown in the app, so they can't remove it.
-- **An account is checked for a recent sign-in last.** Firebase may refuse to delete a login that is too old. The posts are already gone by then. Signing in again and repeating finishes the job.
+- **An account is checked for a recent sign-in last.** Firebase may refuse to delete a login that is too old. The posts are already gone by then, and the person is on the setup screens, where logging out and deleting the account don't work (see entries 2 and 3 in the [backlog](../BACKLOG.md#fix-first)).
+- **An interrupted party deletion may be impossible to finish.** If it stops after the creator's own member document is gone, trying again is refused, because marking the party as deleted needs membership.
 - **Points, weeks and limits aren't checked by the server.** A modified app can post up to 100 points, for any week, as often as it likes, which changes finished weeks too.
 - **The vote is secret on the screen only.** Every member's phone receives all ballots. Any member can also write the result directly or delete the vote.
 - **A creator can switch `demo` on** for a party with real members, and can then write votes, reactions and comments in their name.
@@ -259,7 +260,7 @@ All but the last need Java for the Firestore emulator. Not covered: the offline 
 
 ## Changing it
 
-- **Adding a field** takes a change in the rules (`hasOnly` refuses unknown fields), in the matching `clean…` function (it drops unknown fields), where it is written, in both backends if it needs a new method, and in `tests/rules.test.mjs`. If it is personal, update `assets/privacy.html`.
+- **Adding a field** takes a change in the rules (`hasOnly` refuses unknown fields), in the matching `clean…` function (all but `cleanParty` drop unknown fields), where it is written, in both backends if it needs a new method, and in `tests/rules.test.mjs`. If it is personal, update `assets/privacy.html`.
 - **Rules and app are published together** by `npm run deploy`, but open tabs keep running the old app. New rules have to accept what the previous version writes.
 - **Whole documents are written back** by `saveMyProfile`, `startVoting`, `finalizeVote` and `reopenVote` from the cleaned copy in `S`. A field that cleaning drops is removed from the stored document at that moment.
 - **Delete in the right order.** A member may delete a post's comments, reactions and photo only while the post exists (`ownsLogEntry`).

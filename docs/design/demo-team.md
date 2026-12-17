@@ -14,7 +14,7 @@ There are three ways in:
 | Fill with demo activity | Settings, for the creator of a party that has no demo data | `confirm-fill-demo`, `loadDemo({ into: true })` | The party that is open | Yourself, as captain |
 | Try the demo team | Login screen of the claude.ai and browser-only versions | `load-demo`, `loadDemo()` | One fixed party, code `WESUF` | Logged in as the sample captain |
 
-If the fixed party already exists, the third button opens it instead of making it again.
+"Captain" is only a part in the sample team. The app has no such role, and it gives no rights. If the fixed party already exists, the third button opens it instead of making it again.
 
 ```mermaid
 sequenceDiagram
@@ -48,9 +48,9 @@ A progress sheet (`S.modal.type` `demo-load`) is up while this runs. Its text co
 | Posts | About 185 over 35 days, about 25 of them in your name | Planned per person and day from `level`. The four most active people post almost every day in the last ten days |
 | Photos | One per post | `demoPhoto()`: a 360-pixel canvas with a gradient and an emoji |
 | Clips | Up to three, 2.4 seconds each | `makeDemoClip()`: two on posts, one as the penalty video |
-| Reactions and comments | About 500 and 150 | Random teammates, `DEMO_COMMENTS` |
+| Reactions and comments | About 540 and 160 | Random members of the sample team, you included, `DEMO_COMMENTS` |
 | Penalty votes | Last week: finished, with video. This week: open, waiting for you. Three older results | `DEMO_PUNISHMENTS` |
-| Season | One, "Spring Season" | Fixed awards, standings from `level` |
+| Season | One, "Spring Season" | Standings and champion from `level` and a random part, the other awards fixed |
 
 The random numbers come from `mulberry32(20261015)`, a generator with a fixed seed, so the plan is nearly the same each time. It varies a little with the time of day. The party's start date is set to 38 days ago so that the history fits.
 
@@ -82,7 +82,7 @@ Settings shows "Demo tools" to the creator of a demo party.
 
 | Mark | Meaning |
 |---|---|
-| `demo: true` on the party | Demo tools are shown; the database rules allow backdated and invented entries; first-use statistics and the admin report count the party apart |
+| `demo: true` on the party | Demo tools are shown; the database rules allow backdated and invented entries; the first-use statistics mark what happens in it as demo; the admin dashboard adds "(demo)" to its name but still counts its posts in the totals |
 | `demoSeeded: true` on the party | Already filled; prevents a second run |
 | Member id `demo_` plus a short name | A sample teammate. Has no login. Hidden by default in the admin report |
 | Post ids starting with `d` (filled) or `b` (later activity) | Made by this code. There is no mark on the post itself |
@@ -115,7 +115,7 @@ Found by reading the code; not reproduced in a running app for this document.
 
 - **A failed fill is reported as a success and cannot be repeated.** `loadDemo()` shows a message but does not pass the error on, so `startDemoTeam()` still records `demo_ready`. The flags are saved first, so a half-filled party no longer offers the fill button. Closing the app during the fill has the same result.
 - **The fill sheet is not locked while it works.** It is meant to show "Working…" and refuse to close, but `render()` returns early and that state is never drawn. If you close the sheet, the fill goes on, the app redraws for every write, and the sheet you have open when it ends is closed.
-- **About 25 posts are written in your own name**, which changes your points and streak. The warning does not mention it.
+- **About 25 posts are written in your own name**, which changes your points and streak. So are about 55 reactions, a dozen comments and your ballots in the finished votes. The warning does not mention it.
 - **The demo flag loosens the rules for real people too.** A creator can set `demo: true` on any party and can then change the votes, reactions and comments of its real members.
 - **Sample teammates never vote or nominate after the fill.** The open vote needs "Close early", and a new vote cannot reach the voting stage, because half the party has to nominate (see [penalties.md](penalties.md)).
 - **Live activity has no limit.** Left on, it makes about 360 posts an hour.

@@ -24,6 +24,7 @@
     "test:admin": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/admin.test.mjs\"",
     "test:pictures": "firebase emulators:exec --only firestore --project demo-receipts \"node tests/pictures.test.mjs\"",
     "lint:design": "node scripts/design-lint.mjs",
+    "docs:screens": "node scripts/doc-screens.mjs",
     "ftue:server": "node server/ftue/node.mjs",
     "ftue:view": "node server/ftue/node.mjs --view",
     "ftue:report": "node server/ftue/report.mjs",

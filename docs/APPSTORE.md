@@ -1,7 +1,7 @@
 # Putting Receipts on the App Store: the complete guide
 
 Read this top to bottom once, then work through the checklists. Apple changes its rules and screens often, so where a
-label here doesn't match what you see, trust the screen. Build steps (Xcode, signing, running on a phone) are in `NATIVE.md`;
+label here doesn't match what you see, trust the screen. Build steps (Xcode, signing, running on a phone) are in [NATIVE.md](NATIVE.md);
 this guide covers everything from "the app runs" to "it is live", and what to do after.
 
 Rough timeline: accounts and paperwork 1 to 3 days (mostly waiting), code changes for review 1 to 3 days, TestFlight 2 to 7 days,
@@ -16,7 +16,7 @@ App Review usually 1 to 3 days per attempt. Plan for at least one rejection; mos
 |---|---|
 | Apple account type | **Individual** is fastest (your name shows as the seller). **Organization** needs a D-U-N-S number and a registered business and takes weeks. Use Individual. |
 | App name (30 characters) | "Receipts" is probably taken. Have 3 fallbacks ready, e.g. "Receipts: Friend Goals", "Receipts Crew", "Receipts Party". Names are first come, first served. |
-| Bundle ID | `com.ollieg13.receipts` (permanent once the app record is created). |
+| Bundle ID | The `appId` in `capacitor.config.json` (permanent once the app record is created). |
 | Price | Free, no in-app purchases. This keeps review simple (no payment rules, no tax forms). |
 | Countries | Start with the US (or wherever your friends are). You can add more later. |
 | Minimum age | 12+ or 13+ is realistic because of user-generated photos and comments. |
@@ -41,41 +41,40 @@ email address you check, a phone number, your Mac with Xcode (see `NATIVE.md`, P
 
 ## Phase 2. Code changes to make BEFORE you submit
 
-These are the things Apple actually rejects apps like this for. Do them first; each is small. Ask me to implement any of them.
+These are the things Apple actually rejects apps like this for. Much of it is built. What is left is marked **Open**; do that first.
 
 ### 2.1 Don't look like "just a website" (Guideline 4.2, Minimum Functionality)
-Apple rejects thin wrappers. Receipts has real functionality, but add at least two native touches so the reviewer sees an app:
-- **Native share sheet** for invites and results (`@capacitor/share`). Replaces `navigator.share` inside the app.
-- **Native camera / photo picker** (`@capacitor/camera`) for posting proof and profile photos.
-- **Haptics** on posting and voting (`@capacitor/haptics`).
-- **Push notifications** (best, but needs an Apple push key and a server; the free Firebase plan can't send them from a server function, so this is optional for v1).
-- Keep the app **bundled offline shell**: set `webDir` content so a branded screen shows if there is no internet instead of a blank page.
+Apple rejects thin wrappers. Receipts has real functionality, and at least two native touches let the reviewer see an app:
+- **Built:** haptics on buttons, gestures and posting (`@capacitor/haptics`; a submitted vote has none of its own), an app lock with Face ID, Touch ID or passcode, other web pages in a browser inside the app, and a branded page when there is no internet (`assets/offline.html`). The list is in [iPhone app](design/ios-app.md#phone-features).
+- **Open:** publish a newer version of the site with `npm run deploy`. The version that was online on December 17 is too old for most of these features ([why](design/ios-app.md#where-it-differs-from-what-is-intended)).
+- **Open, optional:** native camera / photo picker (`@capacitor/camera`) for posting proof and profile photos. The app uses ordinary file inputs.
+- **Open, optional:** native share sheet (`@capacitor/share`). The plugin is installed, but sharing uses `navigator.share`.
+- **Open, optional:** push notifications (best, but needs an Apple push key and a server; the free Firebase plan can't send them from a server function).
 
 ### 2.2 Sign in (Guideline 4.8)
-You offer Google sign-in. Apple requires an equivalent privacy-preserving option (Sign in with Apple) when you offer third-party social login.
-Two ways out:
-- **Easiest:** inside the iOS app, hide the Google button and keep email + password only. Google sign-in is blocked in embedded web views anyway.
-- **Or** add Sign in with Apple (needs a Services ID and Firebase Apple provider setup).
-Since 2024 Apple also accepts apps whose only login is the app's own email account, which is what you'd have.
+Apple requires an equivalent privacy-preserving option (Sign in with Apple) when you offer third-party social login.
+- **Done:** the website offers Google sign-in, but the iOS app hides the button and has email + password only. Google sign-in is blocked in embedded web views anyway. Since 2024 Apple accepts apps whose only login is the app's own email account.
+- **The alternative** is to add Sign in with Apple (needs a Services ID and Firebase Apple provider setup).
 
 ### 2.3 User-generated content safety (Guideline 1.2): REQUIRED
 Because people post photos, videos and comments, Apple requires **all four**:
-1. **A way to report** a post, comment or person (a "Report" button on each post and comment).
-2. **A way to block** abusive users (hide their posts and comments for you).
-3. **Filtering/moderation**: your party creator can void posts today; state this in review notes. Add a rule that reports are reviewed within 24 hours.
-4. **Published contact info**: support email in the app (Settings) and on the support page.
-Also add an **EULA / terms** line at sign-up: "No objectionable content or abusive behaviour." `privacy.html` already carries house rules; add a short Terms section and link to it at sign-up.
-Where reports go: simplest is to write them into Firestore (`reports` collection) and read them with the admin tool, plus email the support address. I can build this.
+1. **A way to report** a post, comment or person. **Built:** the ⋯ menu on a post, the flag on a comment, **Report** on a profile. **Open:** a penalty video has no report button of its own.
+2. **A way to block** abusive users. **Built:** it hides their posts and comments for you, and Settings → Blocked people undoes it.
+3. **Filtering/moderation**: your party creator can void posts; state this in review notes. **Open:** add a rule that reports are reviewed within 24 hours.
+4. **Published contact info**. **Open:** support email in the app (Settings) and on the support page.
+
+The **terms** line at sign-up is built: whoever creates an account agrees to the house rules in `privacy.html` ("nothing abusive, hateful or sexual").
+Reports are saved in Firestore (`reports` collection) and read with `npm run admin -- reports`. Nobody is notified when one arrives, so look regularly.
 
 ### 2.4 Account deletion (Guideline 5.1.1(v))
-Required if you can create accounts. Already done: Settings → Delete my account. Make sure it fully deletes the account and posts and doesn't just deactivate. In the review notes say where it is.
+Required if you can create accounts. Already done: Settings → Delete my account. It deletes the login, the profile and the posts; what stays is listed in [data and security](design/data-and-security.md#deletion). **Open:** it fails for someone who still has a party on their list that its creator has deleted. In the review notes say where it is.
 
 ### 2.5 Permissions text (Guideline 5.1.1)
-Already in `Info.plist` for camera, photo library, microphone. Keep the wording honest and specific. If you add contacts or notifications later, add their strings too.
+Already in `Info.plist` for camera, photo library, microphone and Face ID. Keep the wording honest and specific. **Open:** the microphone text says that sound is recorded, but the app keeps clips without sound. If you add contacts or notifications later, add their strings too.
 
 ### 2.6 Links and external behaviour
 - The privacy policy link must work: `https://receipts-crew.web.app/privacy.html`. Check that it mentions photos, videos, comments, telemetry, and account deletion, and gives a contact email.
-- Don't mention Android, other stores, or "add to home screen" inside the iOS app (the install banner must be hidden when the app runs in the native shell).
+- Don't mention Android, other stores, or "add to home screen" inside the iOS app. Receipts no longer has an install prompt, so there is nothing to hide.
 - Don't show a "Download the app" prompt inside the app.
 
 ### 2.7 Quality bar
@@ -100,14 +99,14 @@ Under **iOS App → 1.0 Prepare for Submission**.
 **Name (30):** Receipts: Friend Goals
 **Subtitle (30):** Post proof. Beat your friends.
 **Promotional text (170, editable any time without review):**
-Log tasks with a photo, earn points, and see who's ahead each week. Whoever finishes last does a penalty the group picks.
+Log tasks with a photo, earn points, and see who's ahead each week. Whoever is last does a penalty the group picks.
 
 **Description (4000):**
 Receipts is a weekly points game for you and your friends.
 
 Make a party, add the tasks you all want to do (study, workouts, chores, practice, anything), and post a photo or short video as proof each time you finish one. Points add up on a live leaderboard that resets every Monday.
 
-Whoever ends the week in last place does a penalty. The group nominates ideas, votes, and the loser has to follow through. Not sure what to pick? Penalty ideas are built in.
+Whoever is in last place does a penalty. The group nominates ideas, votes, and the loser has to follow through. Not sure what to pick? Penalty ideas are built in.
 
 WHAT YOU CAN DO
 • Start a party and invite friends by text, email or link
@@ -187,7 +186,7 @@ Also fill **Pricing and Availability**: Free, all territories or select. **EU Di
    - **Sign-in required: yes.** Provide a **demo account**: create a throwaway account on the live site just for Apple, join it to a party that has realistic sample posts, and write its email and password in the fields. Keep the account working for the whole review. Don't use your real password.
    - **Contact info**: your name, phone, email (Apple calls if something blocks them).
    - **Notes**: paste something like:
-     > Receipts is a social accountability game for friend groups. Sign in with the demo account, open the party "<name>" (code XXXXX), and you can: post a task with a photo (the Simulator/photo library works), react and comment, view standings, and vote on a penalty. User-generated content safety: every post and comment has a Report button and users can be blocked; the party creator can void posts; reports are reviewed within 24 hours at <support email>. Account deletion: Settings → Delete my account. The app loads its interface from our own server so we can ship fixes quickly; all features work through our own backend (Firebase). No in-app purchases, ads or tracking.
+     > Receipts is a social accountability game for friend groups. Sign in with the demo account, open the party "<name>" (code XXXXX), and you can: post a task with a photo (the Simulator/photo library works), react and comment, view standings, and vote on a penalty. User-generated content safety: posts, comments and people can be reported and people can be blocked; the party creator can void posts; reports are reviewed within 24 hours at <support email>. Account deletion: Settings → Delete my account. The app loads its interface from our own server so we can ship fixes quickly; all features work through our own backend (Firebase). No in-app purchases, ads or tracking.
 4. **Version Release:** choose *Manually release this version* for your first launch so you control the day, or *Automatically after approval*.
 5. Click **Add for Review**, then **Submit to App Review**. Status goes Waiting for Review → In Review (hours) → Pending Developer Release / Ready for Sale, or **Rejected** / **Metadata Rejected**.
 
@@ -199,8 +198,8 @@ Rejection is normal and not final. Open the message in App Store Connect → **R
 | Guideline | What it means | Fix |
 |---|---|---|
 | **4.2 Minimum Functionality** | Feels like a website | Add native features (2.1). In the reply, list what is native and what is app-specific (camera, share, haptics, offline screen, accounts). |
-| **1.2 User-Generated Content** | Missing report/block/moderation/contact | Build the report and block features (2.3) and mention the moderation process. |
-| **4.8 Login Services** | Google login without Apple login | Hide Google in the app or add Sign in with Apple. |
+| **1.2 User-Generated Content** | Missing report/block/moderation/contact | Point to the report and block features (2.3), close what is still open there, and describe the moderation process. |
+| **4.8 Login Services** | Google login without Apple login | Reply that the app offers only its own email accounts (2.2), or add Sign in with Apple. |
 | **2.1 App Completeness** | Crash, bug, or demo account didn't work | Test the demo account from scratch; fix; resubmit. |
 | **5.1.1 Data Collection and Storage** | Privacy label or permission text mismatch, no deletion | Match the label to reality; make deletion work. |
 | **5.1.2 Data Use** | Tracking wording | Make sure telemetry is described and no ad tracking exists. |
@@ -223,11 +222,14 @@ Reply in the Resolution Center (polite, specific), fix, upload a new build (Buil
 
 ## Master checklist
 - [ ] Apple Developer Program active, agreements accepted
-- [ ] Xcode installed; app runs on Simulator and a real iPhone
-- [ ] Hide Google sign-in in-app (or add Sign in with Apple)
-- [ ] Report + block + terms/EULA + support contact built (1.2)
-- [ ] At least two native features (share, camera, haptics)
-- [ ] Install banner hidden in the native shell
+- [x] Xcode installed; app runs on Simulator
+- [ ] App tested on a real iPhone
+- [x] Google sign-in hidden in-app
+- [x] Report, block and the terms line at sign-up built (1.2)
+- [ ] Support contact published (1.2)
+- [x] At least two native features (haptics, app lock)
+- [ ] Newer version of the site published, so that these features work (2.1)
+- [x] No install prompt in the app
 - [ ] Privacy policy updated (photos, comments, analytics, deletion, contact) and live
 - [ ] Account deletion tested end to end
 - [ ] App record created; name, subtitle, description, keywords, support URL
@@ -238,4 +240,4 @@ Reply in the Resolution Center (polite, specific), fix, upload a new build (Buil
 - [ ] Submitted; reply to Resolution Center promptly if asked
 
 ## Decisions only you can make
-Which name; Individual account; free vs paid; categories (Lifestyle vs Social Networking); whether to add push notifications now or later; Sign in with Apple vs email-only inside the app.
+Which name; Individual account; free vs paid; categories (Lifestyle vs Social Networking); whether to add push notifications now or later; whether to stay with email-only inside the app or add Sign in with Apple.

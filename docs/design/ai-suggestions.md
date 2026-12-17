@@ -18,6 +18,7 @@ flowchart TD
     F -->|"busy, timeout or unreadable"| G["Template on model 2"]
     G -->|"busy, timeout or unreadable"| H["Template on model 3"]
     F -->|"request refused"| I["Built-in lists"]
+    G -->|"request refused"| I
     H -->|"failed"| I
     E -->|"no"| I
     D --> J["Check and clean the reply"]
@@ -37,7 +38,7 @@ flowchart TD
 | Penalties | "Generate penalties" under Profile, More, "Party & tasks" | The party's creator | The description of how harsh they should be, and the number 10 |
 | Points | "Suggest points" beside a new task | Any member | The task's name and the party's category names |
 
-Nothing is saved without a tap. The task list and the penalties open in an editable review list. "Suggest points" fills in the points field, and the category field if it is empty.
+On a site with `ai: true` the two buttons in "Party & tasks" end in "with AI". Nothing is saved without a tap. The task list and the penalties open in an editable review list. "Suggest points" fills in the points field, and the category field if it is empty.
 
 ### A call on the hosted site
 
@@ -46,7 +47,7 @@ Nothing is saved without a tap. The task list and the penalties open in an edita
 3. `callAiTemplate()` sends a POST request to `https://firebasevertexai.googleapis.com/v1beta/projects/<project>/templates/<id>:templateGenerateContent`. The body holds only the template's inputs. The headers carry the Firebase API key, the user's sign-in token and an App Check token. **App Check** is a Firebase service that shows that a request comes from the real site. Each attempt is stopped after 25 seconds.
 4. `parseAiJson()` reads the reply as JSON, also when it is wrapped in a code block or surrounded by other text.
 5. The `adapt` function in `AI_TPL` turns the reply into the shape the app uses.
-6. A `sanitize...` function checks it (see [Checking what comes back](#checking-what-comes-back)).
+6. A `sanitize...` function checks a list; `suggestTaskPoints()` checks points itself (see [Checking what comes back](#checking-what-comes-back)).
 
 `hostedAi()` moves on to the next model after status 429 (too many requests), any status of 500 or higher, a timeout, a lost connection or a reply that is not JSON. Any other 4xx status stops it, because another model would not help with a wrong request or missing permission.
 
@@ -89,7 +90,7 @@ The instructions are in the system part of each template, and what the user type
 | `S.aiGen`, `S.punGen` | The open review: `status` (`idle`, `loading`, `done`, `error`), the items, `error`, `source`. In memory only |
 | `S.sampleAvailable` | `false` hides all AI buttons. It is always `true` on the hosted site |
 
-Stored on the party document: `theme` (the description), `customTasks` (tasks from a generated list have `source: "ai"`), `punishmentPool` and `themeGenCount`. In `firebase-config.json`, `ai: true` turns the service on and `appCheckSiteKey` is the reCAPTCHA Enterprise key for App Check.
+Stored on the party document: `theme` (the description), `customTasks` (tasks from a generated list have `source: "ai"`; saving a regenerated list replaces those and keeps the others), `punishmentPool` and `themeGenCount`. In `firebase-config.json`, `ai: true` turns the service on and `appCheckSiteKey` is the reCAPTCHA Enterprise key for App Check.
 
 Each result also adds an `ai` event to the usage reports: the kind, whether it worked, how long it took, and for lists the number of items and whether the built-in list answered. The text itself is not included. `npm run admin` sums them up, see [ADMIN.md](../ADMIN.md).
 
@@ -101,7 +102,7 @@ Each result also adds an `ai` event to the usage reports: the kind, whether it w
 | `MIN_AI_PTS`, `MAX_AI_PTS` | 3, 40 | Points in a generated list. A single task can have 1 to 50 |
 | `MAX_AI_CATS` | 8 | Categories in a list |
 | `MIN_PUN_OK`, `MAX_PUN` | 5, 15 | The fewest and most usable penalties. Ten are asked for |
-| `MAX_AI_GENERATIONS` | 5 | Saved task lists per party, counted in `themeGenCount`. The first list counts too |
+| `MAX_AI_GENERATIONS` | 5 | Saved task lists per party, counted in `themeGenCount`. The first list counts too. After that the Regenerate button is gone, but edits can still be saved |
 | Text fields | 300 and 200 characters | Description of the group, and how harsh penalties should be |
 
 ### Checking what comes back
@@ -117,7 +118,7 @@ The meaning of the text is not checked. The app relies on the prompt, on the mod
 
 ### The built-in lists
 
-These need no network. `localTaskData()` compares the words of the description with the keywords of 20 subjects in `GEN_DOMAINS`, such as sport, study, music or home. It uses the best match, and a second one if it scores at least 60 percent as well. It spreads the tasks over about one category per four tasks, adds from `GEN_EXTRA`, and fills up from `GEN_GENERIC`. The order is random, so another try gives a different list. A few sports have their own skills in `SPORT_SKILLS`.
+These need no network. `localTaskData()` compares the words of the description with the keywords of 20 subjects in `GEN_DOMAINS`, such as sport, study, music or home. It uses the best match, and a second one if it scores at least 60 percent as well. It spreads the tasks over about one category per four tasks, adds from `GEN_EXTRA`, and fills up from `GEN_GENERIC`. The order is random, so another try gives a different list. Many sports have their own skills in `SPORT_SKILLS`.
 
 `localPunishments()` looks for words such as "mild" or "harsh" and mixes ten from three lists. `localPointSuggestion()` looks for words that suggest a short, normal or long task, and uses a duration such as "30 minutes" if the name contains one.
 
@@ -152,10 +153,11 @@ The page can also run as an artifact on claude.ai, without Firebase. `getSample(
 ## Where it differs from what is intended
 
 - **Regenerating loses the description.** "Regenerate" should write a new list for the group's saved description, `S.party.theme`. It reads `S.onbDraft.theme`, which is only filled while a party is being created. After a reload the description that is sent is empty. After creating another party it can be the wrong one.
-- **The fallback often fails when regenerating.** The built-in lists are small, and tasks the party already has are removed. In a check with six descriptions and 15 tasks, a second list was rejected in 46 to 100 percent of tries. Generated penalties have the same problem after "Add to list". The user is then told to try a more specific description, which does not help.
+- **The fallback often fails when regenerating.** The built-in lists are small, and tasks the party already has are removed. In a check with six descriptions and 15 tasks, a second list was rejected in 46 to 100 percent of tries. Penalties are worse: the built-in lists hold 11 to 14 for one description, so once ten are in the party's list, a second request with the same description always fails. The user is then told to try a more specific description, which does not help.
 - **An AI reply with too few usable items also ends in that message.** The built-in list is not tried in that case.
 - **The limit of five does not limit requests.** It counts saves from the "Regenerate task list" sheet, including saves with only hand edits. Generating without saving is unlimited, and so are penalties and points.
 - **Some ordinary words match the wrong subject.** "go" is a keyword for board games, so "friends who go to the gym" also gets chess tasks.
+- **Four keywords never match.** `web dev*`, `3d print*`, `build session*` and `board game*` contain a space and a `*`. `kwHit()` treats a key with a space as a fixed phrase, so it looks for the star itself.
 - **"The AI couldn't be reached" also appears when no AI is set up,** for example in the local development build. "Suggest points" never says that the built-in guess answered.
 - **Edits in the review lists can be lost.** The rows are drawn again from memory when the number of tasks is changed, when a new list is requested, or when the party updates behind the sheet. Text that was typed but not saved is gone.
 - **A few built-in penalties break the rules given to the AI.** "Post an old embarrassing photo in the group chat" is one.
@@ -178,4 +180,4 @@ Nothing tests `hostedAi()`, `callAiTemplate()`, `parseAiJson()`, `AI_TPL` or the
 - **New input or output field:** change the template, `AI_TPL` and the `sanitize...` function together. Publish the templates before the site, because old pages keep calling the old names.
 - **More data sent to Gemini:** update `assets/privacy.html` first. It lists exactly what is sent.
 - **New address:** the Content-Security-Policy in `build.mjs` allows `https://*.googleapis.com`. Any other host has to be added there.
-- **New keywords:** check them against ordinary sentences. A key without `*` matches the whole word and its plural, and a key with a space matches a phrase.
+- **New keywords:** check them against ordinary sentences. A key without `*` matches the whole word and its plural, and a key with a space matches a phrase. The two can't be combined.

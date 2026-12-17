@@ -7,7 +7,7 @@ All of the code is in `podium-or-penalty.html`, mostly under the headings "mutat
 The app runs in three modes, and some limits differ between them:
 
 - **Hosted**: the website and the iPhone app, with Firestore as the database. `HOSTED` is true.
-- **claude.ai**: the page opened as an artifact, with the database claude.ai provides.
+- **claude.ai**: the page opened inside claude.ai as an artifact (a page that claude.ai hosts), with the database claude.ai provides.
 - **Solo**: no database. Everything is in the browser's localStorage.
 
 ## How it works
@@ -67,13 +67,13 @@ sequenceDiagram
   F->>F: redraw with the full picture
 ```
 
-`loadVisibleMedia` runs after every draw and on scrolling. It looks for pictures marked `data-pending` that are between 600 px above the screen and 900 px below it. Fetched pictures stay in `S.media` until the person leaves the party or closes the page. A failed fetch is tried again no sooner than 15 seconds later. The poster's own device keeps the full picture from the start and doesn't fetch it.
+`loadVisibleMedia` runs after every draw and on scrolling. It looks for pictures marked `data-pending` that are between 600 px above the screen and 900 px below it. Fetched pictures stay in `S.media` until the person leaves the party or closes the page. A failed fetch is tried again no sooner than 15 seconds later. The poster's own device has the full picture from the start and doesn't fetch it during that visit.
 
 If no thumbnail can be made, the post is saved the original way, with the photo inside it. Posts from before the split look like that too and still work. claude.ai and solo mode always use one document.
 
 ### Profile photos
 
-A profile photo is separate from posts. `startCrop` opens a round window in which the picture can be moved and zoomed, and `cropToUri` turns the part inside it into a 192-pixel JPEG of about 30,000 characters. It is saved in the member's own document as `avatarPhoto` and kept on the device (`rcpt:photo:<uid>`) for the next party the person joins.
+A profile photo is separate from posts. `startCrop` opens a round window in which the picture can be moved and zoomed, and `cropToUri` turns the part inside it into a 192-pixel JPEG, with the quality lowered until it is under 30,000 characters. It is saved in the member's own document as `avatarPhoto` and kept on the device (`rcpt:photo:<uid>`) for the next party the person joins.
 
 ### Home and the feed
 
@@ -91,12 +91,12 @@ There are five reactions (`REACTION_EMOJI`). The heart has its own button and th
 
 Comments open in a sheet. They are only ever added to: a comment can't be edited or deleted on its own.
 
-The bell opens the Activity sheet: the 40 latest reactions and comments by others on your posts and penalty proof. One person's emoji on one post are one line. The number on the bell counts items newer than the last time the sheet was opened on this device. A tap opens the post's picture. A dot on the Home tab means that the newest item in the feed is by someone else and arrived after your last visit to Home (`hasUnseenActivity`). There are no push notifications.
+The bell opens the Activity sheet: the 40 latest reactions and comments by others on your posts and penalty proof. One person's emoji on one post are one line. The number on the bell counts items newer than the last time the sheet was opened on this device. A tap opens the post's picture. A dot on the Home tab means that the newest item in the feed is by someone else and arrived after your last visit to Home (`hasUnseenActivity`). While penalty proof is pinned, it counts as the newest item, so later posts don't show the dot. There are no push notifications.
 
 ### Removing, voiding, reporting
 
 - **Editing** isn't possible. The rules refuse every update to a post.
-- **Deleting** your own post: Profile, More, My posts, which lists this week's posts. One tap deletes it, with its comments, reactions and full picture. There is no confirmation.
+- **Deleting** your own post: Profile, More, My posts, which lists this week's posts. One tap deletes it, with its comments, reactions and full picture. There is no confirmation. Old posts without a picture also have a Delete button under Standings, Posts.
 - **Voiding** is for the party's creator only: Standings, Posts, Void. The post stays visible with a "Void" stamp and no longer counts for points, streaks or task limits. It is also left out of stories, Top posts, the profile grid and the bell. It can be undone.
 - **Reporting and blocking** exist only on the hosted site. The three-dot menu on someone else's post (or pressing and holding the post for about half a second) offers "Report this post", "Report" the person and "Block". Comments have a flag button, and profiles have Report and Block. Reports go to a collection that nobody can read from the app; the owner lists them with `npm run admin -- reports` (see [ADMIN.md](../ADMIN.md)).
 
@@ -136,6 +136,8 @@ The buttons are handled in `onClick` by their `data-act` name, such as `pick-pho
 | `rcpt:draft:<uid>:<code>`, and the same with `:photo` | `{ task, note, at }` and the picture; ignored and removed after three days |
 | `rcpt:storyseen:<code>` | time of the newest post opened, per member |
 | `rcpt:actseen:<code>` | when the Activity sheet was last opened |
+| `rcpt:seen:<code>` | when Home was last shown, for the dot on its tab |
+| `rcpt:photo:<uid>` | the profile photo for the next party |
 | `rcpt:blocked:<uid>` | a copy of the blocked ids |
 
 ### In the database (below `parties/{code}` unless noted)
@@ -190,16 +192,16 @@ Faults:
 - **Reactions and comments on penalty proof don't load on the hosted site.** `makeWindow` only watches ids in `S.log`, and penalty proof isn't there. They appear after you react or comment yourself, and they are missing from the bell.
 - **Clips start over whenever the screen is redrawn**, for example when a friend reacts. A clip you paused plays again. Every draw replaces the whole page; [UI-REWORK-PLAN.md](../UI-REWORK-PLAN.md) (section 8) planned smaller updates, which aren't built.
 - **A report on a comment quotes the author's latest comment** on that post, which may not be the one that was flagged.
-- **Blocking has gaps.** A blocked person still appears in the people strip, where their new post can be opened, and in your activity. Unblocking on one device is undone by another device that still has the old list.
+- **Blocking has gaps.** A blocked person still appears in the people strip, where their new post can be opened, in your activity, and their profile still shows all their photos. Unblocking on one device is undone by another device that still has the old list.
 - **Text in the "New task" form is lost** when the sheet redraws, for example after adding a photo.
 - **Some ways into the sheet ignore the draft** (your own picture in the strip, and the tutorial's post button), and closing the sheet then deletes it.
-- **A task that reaches its limit while the sheet is open** leaves the sheet on screen without its picture, and a second press of Post reports an error.
+- **If a task reaches its limit while the sheet is open**, pressing Post shows the limit message, but the picture, the caption and the draft are already gone. The sheet stays on screen until the next redraw, and a second press of Post reports an error.
 - **A penalty photo or clip is lost if saving it fails.** Only ordinary posts are handed back.
 
 Limits and missing parts:
 
 - Task limits and points are checked only in the app. The rules accept any points from 0 to 100 and any number of posts.
-- Only this week's posts can be deleted, and there is no confirmation. The rules let the creator delete any post, but there is no button for it.
+- Only this week's posts (and old ones without a picture) can be deleted, and there is no confirmation. The rules let the creator delete any post, but there is no button for it.
 - Posts can't be edited. Comments can't be deleted or edited.
 - Penalty proof has no report menu.
 - Clips have no sound, although the iPhone app's microphone text says sound is recorded.
@@ -223,7 +225,7 @@ Not covered: `readPhoto`, `makeThumb`, `processVideoFile` and `recordClip`, beca
 
 ## Changing it
 
-- Change sizes in three places together: the constants in the app, `cleanEntry`, and `firestore.rules`. A new field on a post must be added to `validEntry` in the rules and to `cleanEntry`, or it is refused or dropped.
+- Picture sizes are set in `readPhoto`, `makeThumb`, `processVideoFile` and the constants `MAX_VIDEO_SECS`, `VIDEO_PX` and `MEDIA_BUDGET`. They must stay below the limits in `firestore.rules`. Text lengths are cut in `cleanEntry` and limited in the rules. A new field on a post must be added to `validEntry` in the rules and to `cleanEntry`, or it is refused or dropped.
 - Use `thumbOf` for small pictures and `fullOf(e).photo` for large ones. `fullOf` keeps `thumb`, so `thumbOf(fullOf(e))` is still the small one.
 - A new way to change a post should go through `saved`, with an undo function and a plain message.
 - After changing `S.draftPhoto`, `S.draftNote` or the chosen task, call `draftSync`. Open the sheet with `openComposer`, so that a draft is restored.

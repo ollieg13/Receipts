@@ -32,7 +32,7 @@ How the interface of Receipts responds: rules that hold on every screen. What ea
 | "Send report" | Until a reason is chosen |
 | "Suggest tasks", "Generate" | While a list is being written |
 | Sign-in buttons | While signing in |
-| Buttons for deleting a party or the account, and for demo data | While that runs |
+| Buttons for deleting a party or the account, "Try a demo team" and "Add more activity" | While that runs |
 
 Everything else stays active and explains with a [message](#messages) what is missing. A task that has reached its limit is faded, but a tap still explains when it is available again.
 
@@ -64,7 +64,7 @@ These are smaller than the rule: the switches in Settings (28 px high, and the r
 
 - Labels stand above the field. Examples inside a field are in a lighter color and disappear when typing.
 - The field in use has a 2 px green border.
-- Length is limited while typing. There are no counters.
+- Length is limited while typing. There are no counters. The name and category in a suggested list have no limit while typing and are cut when they are saved (60 and 28 characters).
 - **Checks happen when the button is pressed**, one at a time, and the problem is shown as a message at the bottom of the screen. Fields aren't marked. Exceptions: sign-in, Invite friends and the generated lists show their errors in the form.
 
 | Where | Rule | Text |
@@ -75,7 +75,7 @@ These are smaller than the rule: the switches in Settings (28 px high, and the r
 | | The code exists | "No party with that code" |
 | Suggested tasks | A description, up to 300 characters | "Describe your group first" |
 | Review | At least one task | "Add at least one task" |
-| New task, everywhere | A name, up to 48 characters | "Name the task" |
+| New task | A name, up to 48 characters | "Name the task" |
 | | Points 1 to 50 (3 to 40 in a suggested list), corrected without a message | |
 | Suggest points | A name | "Name the task first" |
 | Post | A picture | "Add a photo or video to post this" |
@@ -100,7 +100,7 @@ Messages for missing input are in the table above, and those that belong to one 
 |---|---|
 | Posted | "Posted. You're #{rank}" or "Posted. Up to #{rank}" |
 | Post, draft, comment | "Draft restored", "Deleted", "Post voided", "Void removed", "This post has enough comments already" |
-| Vote | "Nominations are open", "Nomination saved", "Voting is open", "Ballot saved. Results show once everyone has voted", "The result is in", "It's a tie, so there's a runoff between the top options", "Back to nominations", "Cleared" |
+| Vote | "Nominations are open", "Nomination saved", "Voting is open", "Ballot saved. Results show once everyone has voted", "The result is in", "It's a tie, so there's a runoff between the top options", "Back to nominations", "Cleared", "Comment posted" |
 | A vote that has changed on another phone | "This vote already moved on", "This vote already closed", "There's no penalty to assign yet", "At least half the party needs to vote first" |
 | Party | "Code copied", "Left {code}. You can rejoin any time with that code", "Party deleted", "The party creator deleted this party", "Can't find that party anymore", "That party was already gone", "Only the party creator can delete it" |
 | Lists | "Task added", "Task list updated", "Added", "Season {n} archived" |
@@ -108,7 +108,8 @@ Messages for missing input are in the table above, and those that belong to one 
 | Connection | "Back online" |
 | Saving failed | "Couldn't save that. Check your connection and try again." |
 | A post wasn't saved | "Couldn't post that. Check your connection and try again." |
-| Other failures | "Couldn't delete that post. Try again.", "Couldn't post that comment. Try again.", "Couldn't finish deleting. Try again.", "Couldn't share that", "Couldn't read that image", "That video is too large. Try a shorter one.", "This browser can't process videos" |
+| Other failures | "Couldn't delete that post. Try again.", "Couldn't post that comment. Try again.", "Couldn't finish deleting. Try again.", "Couldn't share that", "Couldn't copy that", "Couldn't read that image", "Couldn't read that video", "That video is too large. Try a shorter one.", "This browser can't process videos", "Couldn't use that photo. Try another.", "Couldn't suggest points. Enter your own.", "Couldn't delete your account. Try again." |
+| Demo data | "Demo activity added to {party}", "Added 18 posts with reactions and comments", "Couldn't create the demo team", "Couldn't set up the demo team", "Couldn't add activity" |
 | A tap that failed for an unknown reason | "Something went wrong. Try again." |
 
 Wording: one or two short sentences without an exclamation mark. A single short sentence usually has no final period. Failures begin with "Couldn't" and, where something helps, say what to do.
@@ -129,7 +130,7 @@ Ways to close it:
 
 On a touch screen the sheet slides out in 200 ms. With a mouse it disappears at once.
 
-**Sheets that must be answered** ignore a tap beside them, dragging and the back swipe: Your photo always, the demo team while it is set up, deleting an account and filling with demo data while they run. These have no x.
+**Sheets that must be answered** ignore a tap beside them, dragging and the back swipe: Your photo always, the demo team while it is set up, and deleting an account while it runs. These have no x. Escape still closes them, which isn't intended.
 
 **Closing means leaving it.** The New post sheet discards the post, also after a tap beside it. A report keeps nothing. Text in the feedback sheet is kept until the app is reloaded, and the invite sheet until then or until another party is opened.
 
@@ -142,8 +143,8 @@ Questions before an action use a sheet (Log out, Delete your account, Fill with 
 | Gesture | Where | Result | The same without the gesture |
 |---|---|---|---|
 | Pull down | Any screen in a party, scrolled to the top | The page follows with resistance and a circle with an arrow appears. The arrow turns when it is far enough. On release the app connects again, for at least 0.7 s | None needed: updates arrive by themselves |
-| Swipe sideways | Home, Standings, Penalty, Profile | Next or previous tab. The page follows the finger, and resists at the first and last tab | Bottom bar |
-| Swipe from the left edge | Anywhere | Back, or closes the sheet or photo. A round arrow follows the finger and turns green when it is far enough | Back button, x |
+| Swipe sideways | Home, Standings, Penalty, Profile; not on a page opened from them | Next or previous tab. The page follows the finger, and resists at the first and last tab | Bottom bar |
+| Swipe from the left edge | Anywhere except the tutorial, the lock screen and Your photo | Back, or closes the sheet or photo. Nothing if there is nothing to go back to. A round arrow follows the finger and turns green when it is far enough | Back button, x |
 | Drag down | Sheet, photo viewer | Closes it. Springs back if released too early | x, tap |
 | Hold, about half a second | Someone else's post | Post options | The three dots |
 | Double tap | Photo or clip | Adds a heart | The heart button |
@@ -183,15 +184,15 @@ Vibration exists only in the **iPhone app**. Sound works everywhere, can be turn
 | Event | Vibration | Sound |
 |---|---|---|
 | Ordinary button or link | none | short click |
-| Tab, filter, switch, color, opening Your parties, Activity, a profile page, Post options; the x of a sheet | light | short, slightly lower click |
+| Tab, filter, switch, color, opening Your parties, Activity, a page under Profile, Post options; the x of a sheet | light | short, slightly lower click |
 | Heart or reaction, "Next" and "Back" in the tutorial | light | the same |
 | The post button in the bottom bar | medium | short rising note |
-| Post sent, app unlocked, last step of the tutorial | success | two notes |
+| Post sent, app unlocked, last step and heart of the tutorial | success | two notes |
 | Deleting, removing, leaving, logging out, blocking, canceling or closing a vote | warning | low note |
 | A gesture has gone far enough; hold | light; medium for hold | none intended |
 | Refresh finished | success | none |
 | Connection lost | warning | none |
-| Photo tapped, tap beside a sheet, typing | none | none |
+| Photo or clip tapped, also twice for a heart; tap beside a sheet; typing | none | none |
 
 A vote that was submitted, a save or an error have no signal of their own; they only have the click of the button.
 
@@ -281,13 +282,13 @@ Found by reading the code and the pictures; not reproduced in a running app. Fau
 | A message never hides what you are doing | In the post sheet it covers the caption field (pictures A13 and B10) |
 | A message can be read | The one after leaving a party contains the code needed to return. It disappears after 2.4 seconds like the others |
 | State is readable without sight | The options of a ballot, filter chips, reaction chips, colors, and the check mark on members who have voted have no spoken state |
-| Every field has a name | The caption, task search, custom penalty, new penalty, feedback and the fields of generated lists have only an example text. "Choose from the list…" has none |
+| Every field has a name | The caption, task search, custom penalty, new penalty, feedback and the row for adding a task to a suggested list have only an example text. "Choose from the list…" and the fields of generated penalties have nothing |
 | Errors are announced | Sign-in, invite and AI errors, and "Writing your task list…", appear silently |
 | The tutorial works with a keyboard and screen reader | The progress bar is hidden from screen readers but its seven parts still receive the focus. The tutorial and the lock screen don't take the focus |
 | Headings give the structure | Screens in a party have no first-level heading. Titles are second level |
 | Fields don't zoom on an iPhone | The fields of a suggested task list and the period menu use 14 px, so Safari can zoom in |
 | Sounds don't double | The heart in the tutorial plays the click and its own sound. "Next" to the last step plays two sounds |
-| Each event has its signal | Design rules ask for a success signal after a vote or save and a warning after an error. Neither is built |
+| Each event has its signal | Design rules ask for a success signal after a vote or save and a warning after an error. Neither is built. A post that couldn't be saved plays the success signal too |
 | The backdrop gets lighter while a sheet is dragged | It first jumps to a darker shade, most visibly in the light theme, because the script uses its own color instead of the token |
 | The area beside the column has its own shade (`--outer`) | The page's own background covers it, so it has the same color as the column |
 

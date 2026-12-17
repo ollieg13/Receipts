@@ -2,7 +2,7 @@
 
 These are the tools for presenting Receipts to an audience. There are two: a live demo, in which the real app runs on several phones on one screen, and a rendered film of the app, with a page that plays it while the audience follows on their phones.
 
-**The product needs none of this.** The app never loads anything from these folders, `build.mjs` doesn't build them, and a deploy doesn't publish them. They are also much larger than the app: about 32,000 lines, against about 7,300 in `podium-or-penalty.html`. A new engineer who works on the app can ignore them, with one exception: `npm test` runs `tests/demo.test.mjs`, which plays the demo's script against the app (see [Tests](#tests)).
+**The product needs none of this.** The app never loads anything from these folders, `build.mjs` doesn't build them, and a deploy doesn't publish them. They are also much larger than the app: about 34,000 lines without their tests, against about 7,800 in `podium-or-penalty.html`. A new engineer who works on the app can ignore them, with one exception: `npm test` runs `tests/demo.test.mjs`, which plays the demo's script against the app (see [Tests](#tests)).
 
 The code is in `scripts/demo/` and `film/`, the demo's data in `demo/`. The tools are written for macOS with Google Chrome.
 
@@ -17,7 +17,7 @@ Related: [the demo's manual](../../demo/README.md), [the film and what the prese
 | Interactive film, called "the ad": it plays on the stage and the audience answers on their phones | `npm run demo`, then Play | Older, kept. Its script is [SCRIPT-INTERACTIVE.md](../../demo/SCRIPT-INTERACTIVE.md). |
 | Play started from a terminal | `npm run demo:autoplay` | Older, kept. It only tells the open stage page to play. |
 | Recorded film (4 min): the stage page filmed in real time | `npm run demo:record` | Replaced by the rendered film. **It writes to the same file** (see [below](#where-it-differs-from-what-is-intended)). |
-| First version of the rendered film | none | Replaced. `film/scenes-v1/`, `film/CONTRACT.md` and most of `film/audio/` belong to it. |
+| First version of the rendered film | none | Replaced. `film/scenes-v1/` and most of `film/audio/` belong to it. |
 
 ## How it works
 
@@ -80,7 +80,7 @@ flowchart TD
 
 1. `capture.mjs` starts a live demo on port set 8, drives the app in headless Chrome and saves whole screens, long pages, single rows and cards, and a row of pictures for every text that is typed. It is run by hand and only when the app's screens have changed, followed by `touchup.py`.
 2. `npm run film` runs `film/make.sh`, which does the rest in this order: cues, music, pictures, joining, the phones' version, the practice version. It takes about 20 minutes.
-3. `render.mjs` serves `film/` to a headless Chrome on a random port. The page draws with three.js, encodes H.264 itself (`encode` in `engine/out.js`) and posts each finished chapter back.
+3. `render.mjs` serves `film/` to a headless Chrome on a random port. The page draws with three.js (a library for 3D graphics), encodes H.264 itself (`encode` in `engine/out.js`) and posts each finished chapter back.
 4. The practice version has the presenter's lines (`say` in `scripts/demo/film-copy.json`) in a band below the picture.
 
 One picture is the average of ten sub-pictures. Each has its own moment, lens position, light position and shift by part of a pixel. The average gives motion blur, depth of field, soft shadows and smooth edges.
@@ -121,11 +121,11 @@ The phone works out the difference between its clock and the Mac's from the quic
 | `film/extras.js` | The small animations beside the phone, one function per chapter | The film |
 | `film/audio/quiet.py`, `caf.py`, `dsp.py` | The music and the sounds of buttons and keys | The film |
 | `film/show/` | The server, the stage page and the phones' page | `npm run show` |
-| `film/scenes-v1/`, `film/CONTRACT.md`, the other files in `film/audio/` | The first version and earlier copies of `app.js` and `quiet.py` | Nothing now |
+| `film/scenes-v1/`, the other files in `film/audio/` | The first version and earlier copies of `app.js` and `quiet.py` | Nothing now |
 
 ### Generated files, never committed
 
-`.gitignore` covers all of these. In the two photo folders it works by file extension (JPEG, PNG, HEIC, WebP, GIF, MOV, MP4), so a photo in another format would not be left out.
+`.gitignore` covers all of these. In the two photo folders it leaves out every file except their README, whatever the format.
 
 | Path | What it is |
 |---|---|
@@ -174,14 +174,14 @@ The live demo's data is in the emulators and is gone when they stop. The stage s
 - **Film time.** Everything in a chapter must follow from `t` alone, because `update()` runs about ten times per picture. `Math.random`, `Date` or a value kept from the last picture makes sub-pictures that don't match.
 - **Two time scales.** Chapters from the first, slower cut keep their old times. `PACE` and `W()` in `app.js` convert them. Chapters marked `now: true`, everything under `more`, and `CAM_NEW` are in film time.
 - **Typed text** is a row of captured pictures. A new text needs a new capture.
-- **The people's order.** `PEOPLE` in `engine/kit.js` is the order in which `capture.mjs` numbers the pictures of the people. Another order shows the wrong faces.
+- **The people's order.** `PEOPLE` in `engine/kit.js` is the order in which `capture.mjs` numbers the pictures of the people. `engine/bars.js` has a second copy. Another order shows the wrong faces.
 - **The demo's clock** starts on a Monday at 09:30. Only the demo's copy of the app gets a shifted clock, and only the emulator's copy of `firestore.rules` accepts posts dated up to 15 days back.
 - **Who gets in.** The demo's gateway lets in only devices that opened one of its links, and refuses the audience everything that would change the story. The show's phone server offers only the film and what its page needs.
 - **School and café Wi-Fi** often keeps devices apart. Then no phone can join. A phone hotspot works.
 
 ## Why it is this way
 
-- The film is computed, because the recorder filmed a live browser: it dropped pictures and had no motion blur (`film/CONTRACT.md`).
+- The film is computed, because the recorder filmed a live browser: it dropped pictures and had no motion blur. This comes from the plan of the first version, which is no longer in the repository.
 - It has no voice, because the presenter talks over it (`demo/SCRIPT.md`).
 - Each phone on the stage has its own port so that each has its own sign-in. Each further phone has its own way to the database, because Chrome allows six connections per address within a page, and four phones blocked each other (`run.mjs`).
 - The stage is on 5059 because Chrome refuses 5060 (`ports.mjs`).
@@ -215,7 +215,7 @@ Nothing in `film/` has tests: the renderer, the music, the show server and the p
 
 **If you change the app**, `tests/demo.test.mjs` may fail, because it uses the app's real buttons and texts. `run.mjs` also depends on a few exact places: the address of the Firebase SDK in `app.js`, its first line `"use strict";`, and the three-day limit for posts in `firestore.rules`. It stops with a message that names the place.
 
-**If you want to remove these tools**, delete `demo/`, `scripts/demo/`, `film/` and `tests/demo*.test.mjs`, and take `tests/demo.test.mjs` out of the `test` script and the `demo*`, `film` and `show` scripts out of `package.json`.
+**If you want to remove these tools**, delete `demo/`, `scripts/demo/`, `film/` and `tests/demo*.test.mjs`, and take `tests/demo.test.mjs` out of the `test` script and the `demo*`, `test:demo`, `test:demo-show`, `film` and `show` scripts out of `package.json`. `.claude/launch.json` has an entry for the show page.
 
 **To make the film on another Mac** you need:
 

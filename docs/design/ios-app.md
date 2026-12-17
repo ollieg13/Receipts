@@ -1,8 +1,8 @@
 # iPhone app
 
-The iPhone app is a thin native program that shows the hosted website in a full-screen web view. It is made with Capacitor, a tool that wraps a web page in a native project and gives the page access to phone features through plugins. People get an icon, haptics, an app lock and a page that behaves like an app. Everything else is the same code as the website.
+The iPhone app is a thin native program that shows the hosted website in a full-screen web view. It is made with Capacitor, a tool that wraps a web page in a native project and gives the page access to phone features through plugins. People get an icon, haptics (short vibrations), an app lock and a page that behaves like an app. Everything else is the same code as the website.
 
-The native project is in `ios/`. Its settings are in `capacitor.config.json`. The parts of the page that use the phone are in `podium-or-penalty.html`, behind the constant `NATIVE`. The steps to build, install and publish are in [NATIVE.md](../NATIVE.md) and [APPSTORE.md](../APPSTORE.md).
+The app needs iOS 15 or newer. The native project is in `ios/`. Its settings are in `capacitor.config.json`. The parts of the page that use the phone are in `podium-or-penalty.html`, behind the constant `NATIVE`. The steps to build, install and publish are in [NATIVE.md](../NATIVE.md) and [APPSTORE.md](../APPSTORE.md).
 
 The app isn't in the App Store. It has been built with Xcode and looked at in the Simulator. The repository has no record of a test on a real phone.
 
@@ -101,14 +101,15 @@ Styles that start with `html.native` turn off text selection, the long-press men
 
 ## Where it differs from what is intended
 
-- **Phone features don't work with the published site.** On 17 December 2026 the published site was build `d123b45` of 19 November, from before the fix in `78d2728`. The app loads that site, so haptics, the app lock, the status bar and the in-app browser wait for the next `npm run deploy`.
+- **Phone features don't work with the published site.** On 17 December 2026 the published site was build `d123b45` of 19 November, from before the fix in `78d2728`. The app loads that site, so haptics, the app lock, the status bar and the in-app browser wait for the next `npm run deploy`. Hiding the launch image is a plugin call too: until then the image should stay for its full ten seconds at every start. This follows from the code of that build and wasn't timed.
 - **Invite links open Safari, not the app.** The listener for `appUrlOpen` is there, but the project has no Associated Domains entitlement and no address scheme of its own, so iOS never hands it a link. People type the code in the app.
 - **A failed start has no button.** If the page loads but Firebase doesn't, the screen says to reload. The app has no reload button, so the person has to close it and open it again.
 - **The offline page may come late.** Only `render` hides the launch image, and the offline page doesn't run it. The image can therefore cover the offline page for up to ten seconds. This follows from the settings and wasn't timed.
 - **The share plugin isn't used.** `@capacitor/share` is installed and compiled, but sharing uses the web function.
 - **The lock isn't drawn when the app goes to the background,** so iOS may show the last screen in its list of open apps.
 - **iPad is switched on without a layout for it.** [APPSTORE.md](../APPSTORE.md) advises making the app iPhone-only.
-- **There are no push notifications.** They would need a server.
+- **The text for the microphone is wrong.** `Info.plist` says that sound is recorded with a clip. `recordClip()` stores clips without sound.
+- **There are no push notifications.** They would need a server. See the proposal in [phone notifications](../planned/push-notifications.md).
 
 ## Tests
 

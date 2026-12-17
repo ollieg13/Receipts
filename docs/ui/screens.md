@@ -66,6 +66,8 @@ Errors (`AUTH_MSG`):
 | Account disabled | "This account has been disabled." |
 | Too many tries | "Too many tries. Wait a minute and try again." |
 | No connection | "Can't reach the server. Check your connection." |
+| The way of signing in is switched off in Firebase | "That way of signing in isn't turned on." |
+| The reset e-mail can't be sent | "Couldn't send that email." |
 | Anything else | "Couldn't sign in. Try again." or "Google sign-in didn't work. Try email instead." |
 
 Two notices can appear above the form:
@@ -115,7 +117,7 @@ Two notices can appear above the form:
 
 **Step 4, Review** (A7). "{n} tasks · {lowest}–{highest} pts. Edit anything before you save." Then either "Written by AI. Check the list before you save it." or the notice "The AI couldn't be reached, so these are basic suggestions based on your description. Edit them or add your own."
 
-The tasks are grouped by category. Each one is a small form: name, an x to remove it, category, points (3 to 40), a limit ("No limit", "Per day", "Per week", "Cooldown") and the number that belongs to the limit. Below the list is a row to add a task, then the same choice of number as in step 3.
+The tasks are grouped by category. Each one is a small form: name, an x to remove it, category, points (3 to 40), a limit ("No limit", "Per day", "Per week", "Cooldown") and the number that belongs to the limit, for a cooldown with "hrs" or "days". Below the list is a row to add a task, then the same choice of number as in step 3.
 
 | Control | What happens |
 |---|---|
@@ -186,7 +188,7 @@ Each step has a progress bar of seven parts and "Skip" at the top (not on step 7
 
 | Dot | Meaning |
 |---|---|
-| Green, on Home | Someone else posted since you last looked at Home |
+| Green, on Home | Someone else posted since you last looked at Home. While penalty proof is pinned (72 hours), only the proof lights the dot |
 | Green, on Penalty | A vote is open and you have done your part |
 | Red, on Penalty | A vote is open and waits for your nomination or ballot |
 
@@ -194,7 +196,13 @@ Each step has a progress bar of seven parts and "Skip" at the top (not on step 7
 
 ### Home
 
-(`viewHome`, `boardCard`, `peopleStrip`) Where you stand, what needs you, and what the others did. Pictures A11, A14, B6, B11.
+<p>
+  <img src="images/app/home.jpg" width="220" alt="Home: the scorecard with rank and points, a row asking for a ballot, the people strip, and the feed">
+  <img src="images/app/feed.jpg" width="220" alt="Home scrolled down: a pinned penalty proof with the buttons to react and comment">
+  <img src="images/app/home-dark.jpg" width="220" alt="Home in the dark theme">
+</p>
+
+(`viewHome`, `boardCard`, `peopleStrip`) Where you stand, what needs you, and what the others did. Pictures A11, A14, B6, B11; [a full party](images/app/home.jpg), [dark](images/app/home-dark.jpg).
 
 ![Contact sheet A9 to A16: the last step of the tutorial, the invite sheet, Home without posts, adding the first task, the post sheet with a photo, Home after posting, Standings and Penalty](images/screens-a2.jpg)
 
@@ -231,7 +239,7 @@ Each step has a progress bar of seven parts and "Skip" at the top (not on step 7
 
 Rows 5 to 7 have an x. Once used or dismissed, the row doesn't return for that week or vote on this device. Remind and Nudge open the phone's share sheet. Without one, the text is copied: "Copied. Paste it into your group chat".
 
-**3. People.** A row of avatars in this week's order, with first names; you are "You". It isn't shown when you are alone. A green ring means a post from the last 24 hours that you haven't opened. A tap opens that photo. Without a ring it opens the person's profile, or the post sheet for yourself.
+**3. People.** A row of avatars in this week's order, with first names; you are "You". It isn't shown when you are alone. A green ring means a post with a picture from the last 24 hours that you haven't opened on this device. A tap opens that photo. Without a ring it opens the person's profile, or the post sheet for yourself.
 
 **4. Filter.** "Latest" and "Top posts". Top posts shows "Most points this week" and up to 20 posts, marked "Top post #1" and so on.
 
@@ -241,15 +249,15 @@ Rows 5 to 7 have an x. Once used or dismissed, the row doesn't return for that w
 
 ### A post
 
-(`feedPost`, `postMedia`) On Home and under Standings, Posts.
+(`feedPost`, `postMedia`) On Home and under Standings, Posts. [Picture](images/app/feed.jpg) (proof of a penalty).
 
 1. Avatar, name and time ("just now", "5m ago", "2h ago", "3d ago", then the date). "Sending…" until the post is saved. "Void" in red if the creator has voided it.
-2. Three dots (other people's posts only) open [Post options](#post-options-report-and-blocked-people). Holding the post does the same. **claude.ai version:** no dots.
+2. Three dots (other people's posts only, and not on proof of a penalty) open [Post options](#post-options-report-and-blocked-people). Holding the post does the same. **claude.ai version:** no dots.
 3. The photo or clip, square, from edge to edge. Until the full picture has loaded, a small blurred copy takes its place. A clip has a camera mark and plays without sound when 60% of it is visible.
-4. The task's name, the category with your running total ("Health · 45 pts this week"), and the points ("+12"). On a voided post the points are crossed out and the whole post is faded. Proof of a penalty shows "Chosen by the group" and the tag "Penalty" instead.
-5. Heart, comment and smiley buttons, the first two with a count.
+4. The task's name, the category with the person's total for that week up to and including this post ("Health · 45 pts this week", for older posts "45 pts in week 48"), and the points ("+12"). On a voided post the points are crossed out and the whole post is faded. Proof of a penalty shows "Chosen by the group" and the tag "Penalty" instead.
+5. Heart, comment and smiley buttons, the first two with a count. The number at the heart counts everyone who gave any reaction.
 6. Reactions that were given, as small chips.
-7. "Liked by {name} and {n} others". This counts everyone who gave any reaction.
+7. "Liked by {name} and {n} others", counted in the same way.
 8. The caption, after the person's first name.
 9. "View 1 comment" or "View all {n} comments".
 
@@ -269,7 +277,13 @@ If a reaction can't be saved, it disappears again with "Couldn't save that. Chec
 
 ### Standings
 
-(`viewBoard`) The ranking. Pictures A15 and B12.
+<p>
+  <img src="images/app/standings.jpg" width="220" alt="Standings: a row about the open vote, then the ranked list with points, streaks and movement">
+  <img src="images/app/compare.jpg" width="220" alt="Standings scrolled down: the penalty line, the comparison of two people, and the leaders of each category">
+  <img src="images/app/standings-dark.jpg" width="220" alt="Standings in the dark theme">
+</p>
+
+(`viewBoard`) The ranking. Pictures A15 and B12; [a full party](images/app/standings.jpg), [Compare](images/app/compare.jpg), [dark](images/app/standings-dark.jpg).
 
 **Top.** The title "Standings", a menu with "This week", "All time" and each earlier week with posts ("Week of Nov 23"), and a share button for [Share the results](#share-the-results). Then two tabs: "Leaderboard" and "Posts". The menu and the share button belong to Leaderboard only.
 
@@ -290,12 +304,12 @@ If a reaction can't be saved, it disappears again with "Couldn't save that. Chec
 
 2. One row per member: rank (gold, silver and bronze for 1 to 3; equal points share a rank), avatar, name with the tag "You" on your own row, "{n} posts" with the streak from three days, the movement since yesterday, and the points. Your row has a slightly different background. A tap opens the profile.
 3. Above last place, a red line with "Penalty line". The rows below it add "{n} pts to leave last place". Nothing is marked when everyone has the same points.
-4. "Compare", from two members: two menus with names, both avatars and points this week, the lead ("Sam +12" or "Even"), a bar, and "Weeks won", "All-time pts" and "Day streak". It starts with you and the person above you.
+4. "Compare", from two members: two menus with names, both avatars and points this week, the lead ("Sam +12" or "Even"), a bar, and "Weeks won" (weeks in which one had more points than the other, the current one included), "All-time pts" and "Day streak". It starts with you and the person above you, or below you if you lead.
 5. "Top in each category": cards to scroll sideways with the category, the person and their points. A tap opens the profile.
 
 Without any points, every member is listed with 0.
 
-**Posts** (`playsPanel`): chips "All", "Mine", "With proof" and "Voided", and "The party creator can void a post that looks fake." The creator reads "As the party creator, you can void a post that looks fake." and has a button "Void" or "Remove void" under each post; others see "voided by the party creator". Your own posts say "your post". 40 posts, then "Show more posts". Empty: "Nothing here yet".
+**Posts** (`playsPanel`): chips "All", "Mine", "With proof" and "Voided", and "The party creator can void a post that looks fake." The creator reads "As the party creator, you can void a post that looks fake." and has a button "Void" or "Remove void" under each post; others see "voided by the party creator". Your own posts say "your post". 40 posts at first; "Show more posts" adds 20. Empty: "Nothing here yet".
 
 ![Contact sheet B9 to B13: choosing a task, the post sheet with a photo, Home after posting, Standings and Penalty with two members who are tied](images/screens-b2.jpg)
 
@@ -303,7 +317,12 @@ Without any points, every member is listed with 0.
 
 ### Penalty
 
-(`viewStakes`, `voteBox`, `punishSection`) Deciding what last place has to do. The process is explained in [penalties.md](../design/penalties.md). Pictures A16, A19, B13.
+<p>
+  <img src="images/app/penalty.jpg" width="220" alt="Penalty: the open vote with its three steps, the person in last place, and who has voted">
+  <img src="images/app/ballot.jpg" width="220" alt="Penalty scrolled down: the ballot with checkboxes, the buttons Cancel, Close early and Submit ballot, and the two folds">
+</p>
+
+(`viewStakes`, `voteBox`, `punishSection`) Deciding what last place has to do. The process is explained in [penalties.md](../design/penalties.md). Pictures A16, A19, B13; [an open vote](images/app/penalty.jpg), [the ballot](images/app/ballot.jpg).
 
 "Penalty", "Whoever finishes last does a penalty. Everyone suggests ideas, then votes privately.", then one card and two folds. The card is titled "This week's penalty" with a tag for its state, and has a red border while it waits for you. A second card, "All-time penalty", is drawn only if such a vote exists. No button starts one at present.
 
@@ -356,7 +375,13 @@ The last ballot ends the vote by itself: "The result is in", or "It's a tie, so 
 
 ### Profile
 
-(`viewProfile`) Pictures A17 (your own).
+<p>
+  <img src="images/app/profile.jpg" width="220" alt="Profile: picture, name, ranks, four figures and the grid of posts">
+  <img src="images/app/stats.jpg" width="220" alt="Profile, Stats: weekly points, records and weekly challenges">
+  <img src="images/app/more.jpg" width="220" alt="Profile, More: the list of pages">
+</p>
+
+(`viewProfile`) Pictures A17 (your own), [Posts](images/app/profile.jpg), [Stats](images/app/stats.jpg), [More](images/app/more.jpg).
 
 ![Contact sheet A17 to A21: Profile, the Activity sheet, an open penalty vote, joining with a code, and the demo team being set up](images/screens-a3.jpg)
 
@@ -375,6 +400,10 @@ The last ballot ends the vote by itself: "The result is in", or "It's a tie, so 
 **More.** "My posts", "Badges", "Weekly challenges", "Seasons", "Party & tasks", "Settings".
 
 ### Pages under Profile
+
+<p>
+  <img src="images/app/settings.jpg" width="220" alt="Settings: account, appearance and preferences">
+</p>
 
 (`viewYou`) Each has a Back button and a title.
 
@@ -395,14 +424,14 @@ The last ballot ends the vote by itself: "The result is in", or "It's a tie, so 
 | "Regenerate tasks with AI" | Creator only, and only in a party with a suggested list. "with AI" is left out where no AI is set up, here and on the next button |
 | "Generate penalties with AI" | Creator only |
 | "Switch parties" | Opens [Your parties](#your-parties) |
-| "Leave this party" | Leaves at once, without asking: "Left {code}. You can rejoin any time with that code" |
+| "Leave this party" | Leaves at once, without asking: "Left {code}. You can rejoin any time with that code". Then the next party in your list opens, or Join a party if there is none |
 | "Delete this party" | Creator only. Opens a warning below: "Delete this party for everyone? All posts and photos will be removed. This can't be undone." with "Cancel" and "Delete party" ("Deleting…") |
-| "Add a task" | Name (48 characters), category ("Goals" if empty), points (1 to 50, starts at 10) and a limit: "No limit", 1 to 3 per day, 1 or 2 per week, or "Cooldown…" with a number of hours or days. "Suggest points" fills in the points: "Suggested 12 pts". "Add task" without a name: "Name the task" |
+| "Add a task" | Name (48 characters), category ("Goals" if empty), points (1 to 50, starts at 10) and a limit: "No limit", 1 to 3 per day, 1 or 2 per week, or "Cooldown…" with a number of hours or days. "Suggest points" fills in the points, and the category if it is empty: "Suggested 12 pts". "Add task" without a name: "Name the task" |
 | "The task list" | Every task with category, points, limit and who added it. "Remove" on your own tasks, and on all for the creator; it removes at once |
 
-**Edit profile** (`viewYouEditProfile`). "Display name" (24 characters), "Bio" (150), "Profile picture" with the same controls as in Start a party but all twelve colors. The name and bio are saved with "Save" ("Saved"); an empty name keeps the old one. Colors, shape and photo are saved as soon as they are chosen.
+**Edit profile** (`viewYouEditProfile`). "Display name" (24 characters), "Bio" (150), "Profile picture" with the same controls as in Start a party but all twelve colors ("Shuffle" is called "Shuffle shape" here). The name and bio are saved with "Save" ("Saved"); an empty name keeps the old one. Colors, shape and photo are saved as soon as they are chosen.
 
-**Settings** (`viewYouSettings`)
+**Settings** (`viewYouSettings`, [picture](images/app/settings.jpg))
 
 | Group | Rows |
 |---|---|
@@ -424,23 +453,27 @@ A sheet has a short bar at the top, a title, and an x, unless stated otherwise. 
 
 ### New post
 
+<p>
+  <img src="images/app/post-sheet.jpg" width="220" alt="New post: Photo and Video, the category filters, recent tasks, and the search field with New task">
+</p>
+
 (`composerSheet`, `composerMedia`) Picture first, then the task, then caption and Post. Pictures A12, A13, B9, B10. It opens at the last unfinished post, if there is one from the last three days: "Draft restored".
 
 **The party has no tasks yet** (A12). "Tasks are what you post for points. Add the first one to get started." A small form: "What did you do?", "Points" (10), "Category" ("Goals"), and "Continue to photo". Without a name: "Name the task". The new task is added to the party's list immediately. The creator of a party with a suggested list also has "Generate tasks with AI".
 
-**Choosing a task** (B9). Always 92% of the window high, with a bar fixed at the bottom.
+**Choosing a task** (B9, [a longer list](images/app/post-sheet.jpg)). Always 92% of the window high, with a bar fixed at the bottom.
 
 | Part | Content |
 |---|---|
 | Picture row | "Photo" and "Video". Then a small picture, "Photo added" or "Video added", "Now choose what it's for" and "Retake" |
 | Hint, without a picture | "Add a photo or a short video (up to 8s), then choose what it's for." |
 | Category chips | "All" and each category, scrolling sideways |
-| List | "Recent" with your last three tasks, then every category with its tasks, their limit and their points |
+| List | "Recent" with your last three tasks, then every category with its tasks, their limit and their points. In a party with "Your own tasks" also who added the task, "by Sam" |
 | Bottom bar | "Search {n} tasks…" and "New task", which opens the small form inside the sheet |
 
 A task that has reached its limit is faded and shows "Done today", "Done this week" or "Cooling down" instead of points. Tapping it explains: "Already posted today. It resets at midnight", "You've posted the maximum this week. It resets Monday" or "Available again in 5h". A search without result: "Nothing matches that". The picture and the task can be chosen in either order.
 
-**Ready to post** (A13, B10). The picture large with "Retake"; the task in a row with its points and "Change", which returns to the list and keeps the picture; "Add a caption…" (240 characters); and the main button.
+**Ready to post** (A13, B10). The picture large with "Retake", or "Photo" and "Video" while there is none; the task in a row with its points and "Change", which returns to the list and keeps the picture; "Add a caption…" (240 characters); and the main button.
 
 | State of the button | Text |
 |---|---|
@@ -467,7 +500,11 @@ One row per person with the full name and the emojis they gave. A tap opens the 
 
 ### Activity
 
-(`activityItems`; A18) The last 40 reactions and comments on your own posts: "{name} reacted ❤️ 🔥 to your post", "{name} commented: …", the time, and a small picture. Items that arrived since you last opened the sheet have a green dot and "New". A tap opens the photo. Empty: "Nothing yet", "Likes and comments on your posts show up here."
+<p>
+  <img src="images/app/activity.jpg" width="220" alt="Activity: who reacted to or commented on your posts">
+</p>
+
+(`activityItems`; A18, [a longer list](images/app/activity.jpg)) The last 40 reactions and comments on your own posts: "{name} reacted ❤️ 🔥 to your post", "{name} commented: …", the time, and a small picture. Items that arrived since you last opened the sheet have a green dot and "New". A tap opens the photo. Empty: "Nothing yet", "Likes and comments on your posts show up here."
 
 ### Post options, Report and Blocked people
 
@@ -512,7 +549,7 @@ One row per party with its name and code. The open one is marked "Here". Others 
 
 ### Generated lists
 
-- **Regenerate task list** (type `regen`, creator only): the same review as step 4 of Start a party, with "Cancel", "Regenerate" and "Save changes" ("Task list updated"). Only suggested tasks are listed; tasks added by hand stay. After five saves: "This party has used all 5 regenerations. You can still edit tasks by hand below and save."
+- **Regenerate task list** (type `regen`, creator only): the same review as step 4 of Start a party, with "Cancel", "Regenerate" and "Save changes" ("Task list updated"). Only suggested tasks are listed; tasks added by hand stay. Every save counts, also one with only hand edits. After four saves in a party that started with a suggested list, or five in a party that skipped it, "Regenerate" and the choice of number are gone and the sheet says: "This party has used all 5 regenerations. You can still edit tasks by hand below and save."
 - **Generate penalties** (type `punish-gen`, creator only): "How harsh or embarrassing should they be?" (200 characters), then "Generate". Empty: "Describe how harsh the penalties should be". While it works: "Writing penalties…". The result is a list of text fields to edit or remove, with "Regenerate", "Add to list" ("Added to the penalty list") and "Replace list" ("Penalty list replaced").
 
 ### Feedback, account and demo sheets
@@ -521,9 +558,9 @@ One row per party with its name and code. The open one is marked "Here". Others 
 |---|---|
 | "Send feedback" | An explanation of what is sent, a box "What happened?" (600 characters) and "Send". Empty: "Write a few words first". Then "Thanks, we got it" |
 | Log out | Avatar, "Log out of {name}?", "You can log back in from this device at any time. Your party and posts will still be here.", a red "Log out" and "Cancel" |
-| "Delete your account?" | "This removes your login, your posts, and your place in every party. It can't be undone. Parties you created have to be deleted first." A red "Delete my account" ("Deleting…") and "Cancel". It can't be closed while it works. Refusals: "First delete the party you created: …" and "For security, log out and back in, then try again". Then "Your account was deleted" |
-| "Fill with demo activity?" | What will be added, the warning "This is written into the real shared party. The only way to take it back out is to delete the party.", "Add demo activity" ("Working…" with a line on progress) and "Cancel" |
-| "Setting up the demo team" (A21) | "Adding sample teammates and five weeks of posts, photos, likes and comments. This takes about a minute.", a spinner and the current step, such as "Creating sample videos…". It closes by itself and can't be closed before |
+| "Delete your account?" | "This removes your login, your posts, and your place in every party. It can't be undone. Parties you created have to be deleted first." A red "Delete my account" ("Deleting…") and "Cancel". While it works, only Escape still closes it. Refusals: "First delete the party you created: …" and "For security, log out and back in, then try again". Then "Your account was deleted" |
+| "Fill with demo activity?" | What will be added, the warning "This is written into the real shared party. The only way to take it back out is to delete the party.", "Add demo activity" and "Cancel". While it works, a line above the buttons names the current step. The buttons don't change, and the sheet can still be closed: the work goes on behind it |
+| "Setting up the demo team" (A21) | "Adding sample teammates and five weeks of posts, photos, likes and comments. This takes about a minute.", a spinner and the current step, such as "Creating sample videos…". It closes by itself. Before that, only Escape closes it |
 
 ---
 
@@ -555,7 +592,7 @@ Plain pages from `assets/`, without the app's script. They follow the phone's li
 
 ## Where it differs from what is intended
 
-Found by reading the code and the pictures. Nothing was reproduced in a running app for this page. Faults of a whole subsystem are listed in its own document: [accounts and parties](../design/accounts-and-parties.md), [posts and media](../design/posts-and-media.md), [scoring and standings](../design/scoring-and-standings.md), [penalties](../design/penalties.md), [AI suggestions](../design/ai-suggestions.md).
+Found by reading the code and the pictures. Nothing was reproduced in a running app for this page. Faults of a whole subsystem are listed in its own document: [accounts and parties](../design/accounts-and-parties.md), [posts and media](../design/posts-and-media.md), [scoring and standings](../design/scoring-and-standings.md), [penalties](../design/penalties.md), [AI suggestions](../design/ai-suggestions.md), [demo team](../design/demo-team.md).
 
 | Where | Difference |
 |---|---|
@@ -571,6 +608,7 @@ Found by reading the code and the pictures. Nothing was reproduced in a running 
 | Settings, "Delete this party" | It opens Party & tasks at the top, while the question appears below the list of members, out of sight in a larger party |
 | Settings, "Edit profile" and "Party & tasks" | Back leads to Profile instead of Settings |
 | Badges | A title can be changed but not taken off |
+| Fill with demo activity | The sheet is meant to say "Working…" and stay open until it is done. That state is never drawn (see [demo team](../design/demo-team.md#where-it-differs-from-what-is-intended)) |
 | Penalty | The button and the texts say "video", but a photo is accepted too |
 | Photo viewer | It shows the small copy of the photo (B7). In the light theme the caption is dark grey on black and hard to read |
 | Words | The same action is called "Log a task" (empty Home, the post button) and "Post a task" (tutorial). "Void" and "void" are both used |

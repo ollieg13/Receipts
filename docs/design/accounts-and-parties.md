@@ -4,10 +4,12 @@ A person signs in, then starts a party (a group of friends) or joins one with a 
 document covers everything on that path: the app's state object, signing in and out, deleting an account, creating, joining,
 switching and leaving parties, who owns a party, the app lock, device preferences and the walkthrough shown to newcomers.
 
-All of it is in `podium-or-penalty.html`, in the sections headed "state", "app lock", "subscriptions", "onboarding", "inviting",
-"intro tutorial", "bringing people back", "events" and "hosted mode (Firebase)". The access rules are in `firestore.rules`. What happens
-inside a party is described in [posts and media](posts-and-media.md), [scoring and standings](scoring-and-standings.md) and
-[penalties](penalties.md), the suggested task list in [AI suggestions](ai-suggestions.md).
+All of it is in `podium-or-penalty.html`, in the sections headed "state", "app lock", "appearance + device preferences",
+"first-time experience (FTUE)" (its end holds the list of parties), "seasons" (deleting a party), "subscriptions", "onboarding",
+"intro tutorial" (with inviting), "bringing people back", "events" and "hosted mode (Firebase)". The access rules are in
+`firestore.rules`. What happens inside a party is described in [posts and media](posts-and-media.md) (also reporting and
+blocking), [scoring and standings](scoring-and-standings.md) and [penalties](penalties.md), the suggested task list in
+[AI suggestions](ai-suggestions.md).
 
 Two words used below:
 
@@ -35,9 +37,10 @@ flowchart TD
 
 ### Starting up and signing in
 
-`boot()` shows the splash and calls `bootHosted()`. That loads the Firebase scripts, creates the backend with `makeCloud()` and
-registers `onAuth()` with Firebase. Firebase then calls `onAuth(user)` whenever someone signs in or out, including at start-up when
-a session from last time is still valid. The code does not change Firebase's default, so a session survives closing the app.
+`boot()` shows the splash and calls `bootHosted()`. That loads the Firebase scripts, creates the backend (the object that reads
+and writes the database) with `makeCloud()` and registers `onAuth()` with Firebase. Firebase then calls `onAuth(user)` whenever
+someone signs in or out, including at start-up when a session from last time is still valid. The code does not change Firebase's
+default, so a session survives closing the app.
 
 The sign-in screen (`renderHostedLogin()`) has two modes, "Log in" and "Create account", kept in `S.authForm.mode`.
 
@@ -57,20 +60,21 @@ flowchart TD
   B --> C{"Invite remembered?"}
   C -- "yes, and I'm not in that party" --> D["Join screen: You're invited"]
   C -- "yes, and I'm already in it" --> E["Make it the last party"]
-  C -- "no" --> F["Try the last party, then the others in the list"]
+  C -- "no, or its party can't be found" --> F["Try the last party, then the others in the list"]
   E --> F
   F -- "one loads" --> G["enterParty(code)"]
   F -- "none" --> H["Chooser: Start a party or Join with a code"]
 ```
 
-Each party and the invite get three attempts, because one failed read must not look like a missing party. A party is only removed from
-the list when the server says it does not exist. A second sign-in event for the person whose party is already open is ignored.
+Each party and the invite get three attempts, because one failed read must not look like a missing party. Here a party is only
+removed from the list when the server says it does not exist. If every party fails to load, the chooser appears as well. A second
+sign-in event for the person whose party is already open is ignored.
 
 ### Signing out and deleting the account
 
-**Signing out** (Settings, "Log out" or "Switch account", both open the same sheet) calls `logout()`. It sends waiting usage reports
-and signs out of Firebase. `onAuth(null)` clears the state and shows the sign-in screen. If the browser kept an offline copy of the
-database, `clearCacheAndReload()` marks it to be wiped (`rcpt:clearcache`) and reloads the page.
+**Signing out** (Settings, "Log out of" with your name, or "Switch account"; both open the same sheet) calls `logout()`. It sends
+waiting usage reports and signs out of Firebase. `onAuth(null)` clears the state and shows the sign-in screen. If the browser kept
+an offline copy of the database, `clearCacheAndReload()` marks it to be wiped (`rcpt:clearcache`) and reloads the page.
 
 **Deleting the account** (`deleteAccount()`) works in this order:
 
@@ -80,9 +84,10 @@ database, `clearCacheAndReload()` marks it to be wiped (`rcpt:clearcache`) and r
    the note in their own list. If a party fails, carry on with the rest, then stop with a message.
 4. Delete the Firebase login.
 
-Comments, reactions, nominations and ballots on other people's items stay, as do season standings that contain the person's name.
+Comments, reactions, nominations and ballots on other people's items stay, as do the person's comment on a penalty result and their
+name in past penalties and season standings.
 The privacy page says so for comments and reactions. Usage reports, reports about posts (see [ADMIN.md](../ADMIN.md)), the list of
-blocked people and what is saved on the phone also stay.
+blocked people and most of what is saved on the phone also stay.
 
 ### Choosing: start or join
 
@@ -97,7 +102,7 @@ the form. The avatar being prepared is in `S.draftAv`; it belongs to nobody unti
 `S.onbStep` holds the current step. Parties where people write their own tasks skip the last two.
 
 ```mermaid
-flowchart LR
+flowchart TB
   A["basics: party name, your name, avatar"] --> B["mode: own tasks or suggested list"]
   B -- "own tasks" --> E["finishCreate()"]
   B -- "suggested list" --> C["theme: describe the group"]
@@ -175,9 +180,10 @@ the same from "Your parties" for a party that is not open.
 
 ### The app lock
 
-An option in the iPhone app only. Settings offers the switch when `lockCheck()` finds Face ID, Touch ID or a passcode; switching it
-on asks the phone to confirm once. The lock applies when the app is opened and every time it goes into the background, however
-briefly. `lockHtml()` covers the app, and `unlock()` asks the phone again, which accepts the passcode as well as Face ID.
+An option in the iPhone app only. Settings offers the switch when `lockCheck()` finds Face ID, Touch ID or a passcode; switching
+it on asks the phone to confirm once. The lock applies when the app is opened and every time it goes into the background, however
+briefly. `lockHtml()` covers the app, and `unlock()` asks the phone again, which accepts the passcode as well as Face ID. It works
+only with a page that contains commit `78d2728`; the site published on December 17, 2026 was older (see [iPhone app](ios-app.md)).
 
 ### Appearance and device preferences
 
@@ -227,8 +233,9 @@ Buttons carry a `data-act` name, and one function, `onClick()`, handles them all
 | `draftPhoto`, `draftVideo`, `draftNote`, `draftBusy`, `pendingBallot` | a post or a ballot being prepared |
 | `boardView`, `periodSel`, `feedSort`, `feedLimit`, `logCat`, `logQ`, `actFilter`, `tabScroll` | filters and scroll positions |
 
-`resetActiveParty()` must clear every field that belongs to one party, or the next party shows the previous one's data. Some fields
-(`user`, `blocked`, `authForm`, `inv`, `report`, `crop`, `lockAvail`, `accountBusy`) are added later and are not in the initial object.
+`resetActiveParty()` must clear every field that belongs to one party, or the next party shows the previous one's data. Some
+fields (`user`, `blocked`, `authForm`, `inv`, `report`, `crop`, `locked`, `lockAvail`, `lockBusy`, `accountBusy`) are added later
+and are not in the initial object.
 
 ### Stored in the database
 
@@ -246,7 +253,8 @@ The rules and the storage layer are described in [data and security](data-and-se
 | Key | Content |
 |---|---|
 | `rcpt:self`, `rcpt:name` | last person's id; last name used, offered on the setup screens |
-| `rcpt:parties:<uid>`, `rcpt:lastParty:<uid>` | list of up to 20 parties; the one to open first (without `:<uid>` outside the hosted site) |
+| `rcpt:parties:<uid>` (`rcpt:parties` outside the hosted site) | list of up to 20 parties |
+| `rcpt:lastParty:<id>`, `rcpt:lastParty` | the party to open first. Both are written everywhere; the hosted site reads only the one with the id |
 | `rcpt:invite`, `rcpt:invite-from` | an invite that has not been used yet |
 | `rcpt:accounts`, `rcpt:session` | profiles and the "logged out" mark outside the hosted site |
 | `rcpt:photo:<uid>`, `rcpt:blocked:<uid>` | profile photo for the next party; blocked people |
@@ -260,7 +268,8 @@ The rules and the storage layer are described in [data and security](data-and-se
 - Party names have at most 32 characters, people's names 24 and bios 150 in the forms. The database allows up to 80, 80 and 200.
 - Any signed-in person can read one party's main document if they know the code (this is how joining works). Nobody can list parties,
   and members, posts and votes are readable by members only.
-- A post keeps the name its author had when it was made. Renaming yourself does not change older posts.
+- A post stores the name and avatar its author had when it was made. The feed shows a member's current ones and uses the stored ones
+  only for someone who is no longer a member. Comments always show the stored name.
 - Parties saved without an `ownerId` treat the earliest member as the owner (`partyOwnerId()`).
 - The device list holds 20 parties. Older ones drop off the list; the membership is not affected.
 
@@ -288,11 +297,12 @@ Found by reading the code. Those marked * were also confirmed by running the pag
 | Switching or leaving always ends on a screen. | * If loading the party fails, or the next party in the list no longer exists, the app stays on "Connecting…" until it is reloaded. |
 | Rejoining brings everything back. | * The posts come back, but `do-join` overwrites the member entry, so the bio, the title and the join date are lost. |
 | One tap creates one party. | * The buttons stay active while the party is saved, so a quick second tap creates a second party. |
-| "Join or create another party" can be undone. | * The chooser has no link back to the party that was open. Reloading reopens it; the iPhone app has to be closed and started again. The same screen follows when a party is deleted, even for someone who has other parties. |
+| "Join or create another party" can be undone. | * The chooser has no link back to the party that was open. Reloading reopens it; the iPhone app has to be closed and started again. When a party is deleted, everyone in it also lands on a setup screen, even someone who has other parties. |
 | Opening the app goes straight to Home. | * If the party arrives before the member list, the "Start a party" form is drawn for a moment. |
 | Edits to a suggested task list last until it is saved. | They live only in the input fields. Choosing another number of tasks redraws the review step from the original list. In an existing party, any live update (a friend posting) redraws it too. |
 | Unblocking someone works everywhere. | `loadBlocks()` merges the phone's list with the account's, so another phone that still lists the person blocks them again. |
-| Invite links open the iPhone app. | They open Safari. The project has no Associated Domains entitlement (see [APPSTORE.md](../APPSTORE.md)). |
+| Invite links open the iPhone app. | They open Safari. The project has no Associated Domains entitlement, the setting that lets iOS hand a site's links to an app (see [APPSTORE.md](../APPSTORE.md)). |
+| A party leaves the list only when it is gone. | "Delete" in "Your parties" on a party that can't be loaded, for example because of a bad connection, says "That party was already gone" and removes it from the list and the account, although it still exists (`deletePartyByCode()`). Its code brings it back. |
 | The lock keeps others out, and the owner in. | * If the phone's passcode is removed while the lock is on, it can never be confirmed and the app stays locked. The lock screen is also drawn only on return, so iOS may show the last screen in the app switcher (not tested on a phone). |
 
 Limits: a party cannot be renamed, given a new code or handed to another owner, and a member cannot be removed, although the rules

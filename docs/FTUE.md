@@ -10,7 +10,8 @@ the app  ──POST /v1/ftue──▶  ingest server (server/ftue)  ──Captur
 ```
 
 It is **off** until `firebase-config.json` names the server. It is separate from the usage and error reports in
-[ADMIN.md](ADMIN.md): those start after sign-in and are tied to accounts; this starts before sign-in and isn't.
+[ADMIN.md](ADMIN.md): those start after sign-in and are tied to accounts; this starts before sign-in and isn't. How both are built is
+in [usage reports](design/usage-reports.md).
 
 ## What counts
 - **A new person** is a device that has never saved anything for the app before. Devices that used it earlier are skipped.
@@ -133,6 +134,8 @@ another app's browser, light or dark, language, screen width band, how they arri
 The table is generated from `server/ftue/catalog.mjs` (`npm run ftue:report -- --catalog`). To add an event: add it there
 and to `FTUE_EVENTS` in `podium-or-penalty.html`, trigger it, and paste the new table here. The tests fail if any of that
 is missed.
+
+`setting_changed` still allows the value `ticker`, but the app no longer has that setting, so it isn't sent.
 
 ## Funnels
 | Funnel | Steps |

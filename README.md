@@ -7,11 +7,18 @@ every Monday, and whoever finishes last does a penalty that the group votes on.
 It runs as a website that can be added to a phone's home screen, and there is an iPhone version that wraps the same site.
 The live site is <https://receipts-crew.web.app>. It can be older than the code here.
 
-![Four screens: picking a task, adding a photo, the home screen after posting, and the standings](docs/ui/images/screens-b2.jpg)
+<p>
+  <img src="docs/ui/images/app/home.jpg" width="200" alt="Home: this week's rank and points, the people in the party and the feed">
+  <img src="docs/ui/images/app/standings.jpg" width="200" alt="Standings: everyone ranked by this week's points">
+  <img src="docs/ui/images/app/penalty.jpg" width="200" alt="Penalty: the vote on what the person in last place has to do">
+  <img src="docs/ui/images/app/home-dark.jpg" width="200" alt="Home in the dark theme">
+</p>
+
+The pictures show the sample party that is built into the app ("Try a demo team").
 
 ## Get started
 
-You need **Node 20 or newer** (the automatic tests use 22), and **Java 21 or newer** for the local database. You don't need a
+You need **Node 22 or newer**, and **Java 21 or newer** for the local database. You don't need a
 Firebase account to run or test the app on your own computer.
 
 ```bash
@@ -21,7 +28,8 @@ npm run dev
 ```
 
 `npm run dev` builds the app and starts a local copy of its sign-in, database and website. Open the address it prints for Hosting and
-create an account with any made-up e-mail address: nothing leaves your computer. After a change, run `node build.mjs --emulator` and
+create an account with any made-up e-mail address: accounts and posts stay on your computer. You need a connection, because the
+Firebase library and the font are loaded from Google. After a change, run `node build.mjs --emulator` and
 reload the page with a new ending such as `/?v=2`, because browsers keep the old page.
 
 To put a copy online under your own Firebase project, follow [docs/SETUP.md](docs/SETUP.md).
@@ -103,6 +111,7 @@ document for the part you want to change.
 | `npm run test:logic` | only the fast checks that need no database |
 | `npm run dev` | a local copy of everything |
 | `npm run lint:design` | checks that the style stays inside the design system |
+| `npm run docs:screens` | takes the phone pictures in the UI specification again |
 | `npm run coverage` | the tests with a coverage report in `coverage/` |
 | `npm run admin -- report` | the owner's usage report (needs access to the Firebase project) |
 | `npm run deploy` | tests, builds and publishes the site and the database rules |

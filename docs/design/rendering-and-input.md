@@ -80,7 +80,7 @@ sequenceDiagram
 
 If a branch throws, the listener logs it, reports it and shows "Something went wrong. Try again."
 
-Text fields, selects and file pickers use the same attribute, handled by two `input` listeners and one `change` listener.
+Selects, file pickers and most text fields that are read while typing use the same attribute, handled by one `change` and one `input` listener. A second `input` listener looks at the `id` of the fields on the setup screens.
 
 ## How it is put together
 
@@ -121,7 +121,7 @@ Text fields, selects and file pickers use the same attribute, handled by two `in
 | Field | Meaning |
 |---|---|
 | `S.modal` | `null`, or `{ type, ... }` for the open sheet. Only one can be open |
-| `S.lightbox` | Id of the post in the photo viewer; `pun-<week>` for a penalty video |
+| `S.lightbox` | Id of the post in the photo viewer; `pun-<period>` for penalty proof, where the period is a week or `overall` |
 | `S.tab`, `S.youPage`, `S.profileId` | Where the person is |
 | `S.anim` | Play the entry animation in the next drawing. Cleared by `render()` |
 | `S.refreshing` | A pull to refresh is running; the page stays pushed down |
@@ -167,15 +167,15 @@ Swipes in the tutorial and the photo crop (drag, pinch, mouse wheel) have their 
 
 ### Vibration and sound
 
-`hapticFor()` looks an action up in `HAPTIC_LIGHT` or `HAPTIC_WARN`. An action without an entry plays the `tap` sound if the element is a button, link, tab or switch (`clickable()`), unless it is in `SOUND_SELF`, whose members make their own sound later.
+`hapticFor()` looks an action up in `HAPTIC_LIGHT` or `HAPTIC_WARN`. An action without an entry plays the `tap` sound if the element is a button, link, tab or switch (`clickable()`), unless it is in `SOUND_SELF`, whose members make their own sound (`photo-tap` makes none).
 
 | Kind | Vibration (iPhone app only) | Sound | Used for |
 |---|---|---|---|
 | `tap` | none | one short note | Ordinary buttons |
 | `light` | light impact | one short note | Tabs, filters, switches |
 | `medium` | medium impact | rising note | The + button |
-| `ok` | success | two notes | After posting, unlocking, the end of the tutorial |
-| `warn` | warning | low note | Deleting, leaving, logging out |
+| `ok` | success | two notes | After posting and unlocking, at the end of the tutorial and for the heart in it |
+| `warn` | warning | low note | Deleting, leaving, logging out, blocking, cancelling or closing a vote |
 
 Sounds are generated with Web Audio from the table `SOUNDS`. Settings has a switch. Gestures call `haptic(kind, true)`, which vibrates without a sound.
 
@@ -196,7 +196,7 @@ Sounds are generated with Web Audio from the table `SOUNDS`. Settings has a swit
 - While sample data is written (see [demo-team.md](demo-team.md)), `render()` returns early, because the party changes hundreds of times behind the progress sheet.
 - A sheet that must be answered has `data-act="noop"` on its backdrop, so a tap, drag or back swipe cannot close it.
 - Closing the post sheet discards its draft. A reload or a crash does not.
-- When the page becomes visible again it is redrawn only if no sheet is open.
+- When the page becomes visible again it is redrawn only if no sheet is open and the app is not locked. If a new week has started, it is always redrawn.
 - `_memo` and `_runCache` cache scores within one drawing and are emptied at the start of the next.
 - A press-and-hold that opened a menu suppresses the next click within 900 ms, so the lifted finger does not also tap.
 

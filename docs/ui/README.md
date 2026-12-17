@@ -51,7 +51,7 @@ Everything is drawn in one column, at most 430 px wide (`--app-w`) and centered 
 | Top bar | 52 px plus the phone's safe area | Logo and name, party name with an arrow, bell |
 | Bottom bar | 56 px plus the safe area | Four tabs of equal width and a 64 px place for the post button (48 px square) |
 | Margins | 16 px on screens, 24 px in sheets | |
-| Sheet | Full column width, as high as its content, at most 92% of the window | The post sheet is always 92% high |
+| Sheet | Full column width, as high as its content, at most 92% of the window | The post sheet is always 92% high once the party has a task |
 | Sign-in, setup and tutorial | At most 460 px wide, without the two bars | A little wider than the app column |
 
 Layers from back to front, by `z-index`: top bar (30), pull-to-refresh circle (35), bottom bar (40), sheet and its backdrop (60), photo viewer (70), message (90), tutorial (130), back-swipe circle (150), lock screen (200). A message that appears while the tutorial or the lock screen is open is therefore hidden behind it.
@@ -138,7 +138,9 @@ The specifications describe the website. Differences are marked **iPhone app** o
 
 ## Screenshots
 
-The contact sheets were taken on December 3 from a development build at phone size in the light theme. The names are stand-ins, and "stand-in proof photo" takes the place of a real picture.
+There are two sets. Nobody in them is real.
+
+**Contact sheets.** Several screens on one picture, taken on December 3 from a development build at phone size in the light theme. They show the way of a new party. The names are stand-ins, and "stand-in proof photo" takes the place of a real picture.
 
 | File | Shows |
 |---|---|
@@ -149,7 +151,19 @@ The contact sheets were taken on December 3 from a development build at phone si
 | [screens-b2.jpg](images/screens-b2.jpg) | B9 to B13: the post sheet, Home, Standings and Penalty with two members who are tied |
 | [screens-w.jpg](images/screens-w.jpg) | Loading, and steps 2 to 6 of the tutorial |
 
-They are placed in [screens.md](screens.md) next to the screens they show. Since they were taken, the wording for ties has changed (commit `49ad357`); the affected pictures are marked there. There are no pictures of the dark theme, Settings, the Stats tab, an error or the offline bar.
+They are placed in [screens.md](screens.md) next to the screens they show. Since they were taken, the wording for ties has changed (commit `49ad357`); the affected pictures are marked there.
+
+**Single screens**, in `images/app/`. One picture per screen, 390 by 844 px, taken on December 17 from a party of twelve, the [demo team](../design/demo-team.md). `npm run docs:screens` takes them again after a change, and `npm run docs:screens -- --only home,penalty` only some of them. It needs Java, Google Chrome and a connection (the Firebase SDK and the font come from Google), works with the local emulators and puts nothing online (`scripts/doc-screens.mjs`).
+
+| Screen | Files |
+|---|---|
+| Home | [home](images/app/home.jpg), [a post in the feed](images/app/feed.jpg), [in the dark theme](images/app/home-dark.jpg) |
+| Standings | [the list](images/app/standings.jpg), [Compare and the category leaders](images/app/compare.jpg), [in the dark theme](images/app/standings-dark.jpg) |
+| Penalty | [an open vote](images/app/penalty.jpg), [the ballot and the folds](images/app/ballot.jpg) |
+| Profile | [Posts](images/app/profile.jpg), [Stats](images/app/stats.jpg), [More](images/app/more.jpg), [Settings](images/app/settings.jpg) |
+| Sheets | [New post](images/app/post-sheet.jpg), [Activity](images/app/activity.jpg) |
+
+There are no pictures of an error, the offline bar, the lock screen or the claude.ai version.
 
 ## Where it differs from what is intended
 
@@ -163,5 +177,5 @@ Differences on single screens are at the end of [screens.md](screens.md). Differ
 2. Run `npm run lint:design`. It checks the style sheet, and it fails if the number of inline `style=""` attributes goes above the budget of 49. It doesn't see colors or durations written in the script.
 3. Give every screen its empty state and its error text. Every save can fail; `saved()` puts the screen back and shows a message.
 4. Check the new screen in light and dark, at 375 and 430 px, with a 24-character name, and with the keyboard only.
-5. Update [screens.md](screens.md), and [interactions.md](interactions.md) if a message, gesture or rule changes.
+5. Update [screens.md](screens.md), and [interactions.md](interactions.md) if a message, gesture or rule changes. Take the pictures again with `npm run docs:screens`.
 6. Run `npm run test:logic` and `npm run test:artifact`. They look for some labels by their exact text, so a change of wording can fail a test on purpose.

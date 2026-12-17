@@ -1,4 +1,6 @@
-# Receipts: presenting the film
+# Receipts: presenting the interactive film
+
+This is the older version, in which the room takes part. The current one is in [SCRIPT.md](SCRIPT.md).
 
 You press **▶ Play** once. The film then runs by itself for about 3 minutes: the real app on real phones, with a voice and music. The
 class takes part on their own phones: they tap, judge a photo and vote. At the end every phone shows its own receipt. You don't read
@@ -77,5 +79,6 @@ To switch it off, set `"lastPlace": false` under `"room"` in `scripts/demo/ad-co
 | You want to show it again | **↺ Restart** (top right; move the mouse to see it), then **Reset demo** (bottom left). When the code is back, click **▶ Play**. The phones reconnect by themselves |
 | The end card stays up | This is intended, so people can read their receipt. **Esc** closes it |
 
-As a backup, `npm run demo:record` writes a video to `demo/.ad/receipts-ad.mp4`. With `-- --play 12` it is filmed with twelve simulated
-phones; don't present that as a real audience. The words and the timing are in `scripts/demo/ad-copy.json`.
+As a backup, `npm run demo:record -- --room` writes a video to `demo/.ad/receipts-ad.mp4`. Without `--room` it would overwrite the
+current film. With `-- --play 12` it is filmed with twelve simulated phones, to `demo/.ad/receipts-ad-simulated-12.mp4`; don't present
+that as a real audience. The words and the timing are in `scripts/demo/ad-copy.json`.

@@ -1,6 +1,9 @@
-# Live demo: the Gullick Family
+# Live demo: the demo family
 
-A film about how Receipts works, shown on a big screen with the real app running in it. The people in the room take part on their own phones: they answer questions, and their answers change what happens in the film. At the end every phone shows its own receipt. The Gullick Family is the demo's data.
+> **This is the live demo and the older, interactive film.** The current presentation is the rendered film: `npm run show`, with the
+> lines to say in [SCRIPT.md](SCRIPT.md). How all of it is built is in [class demo and film](../docs/design/class-demo-and-film.md).
+
+A film about how Receipts works, shown on a big screen with the real app running in it. The people in the room take part on their own phones: they answer questions, and their answers change what happens in the film. At the end every phone shows its own receipt. The data is a made-up history of a family of 13, the demo family. Names, logins and the party's code are in `demo/gullick/family.json`. This page calls the member whose phone the presenter uses **the presenter's member** (`party.owner` in that file).
 
 ## One command
 
@@ -15,7 +18,7 @@ The command gets everything ready, in order. It stops at the first problem and t
 1. **Checks** ports, Node, Java and disk space.
 2. **Prepares** the photos.
 3. **Builds** the app into `demo/.site` and starts the Auth and Firestore emulators.
-4. **Seeds** the Gullick Family (party GLKFM) and frees the Day-1 email.
+4. **Seeds** the demo family and frees the Day-1 email.
 5. **Serves** the phones, the stage and the photo upload page.
 6. **Starts** the family bot and the phone gateway (for phones on the Wi-Fi), opens the **stage** window in Chrome and keeps the Mac awake.
 
@@ -107,17 +110,19 @@ This renders the ad's sound into `demo/.ad/` (gitignored), in about 2 minutes: t
 
 **Only a part:** `-- --only voice`, `music`, `sfx`, or names from the list, separated by commas.
 
-**As a video:** `npm run demo:record` starts a demo of its own (port set 6), plays the ad and writes `demo/.ad/receipts-ad.mp4`. With `-- --play 12` it adds twelve **simulated** phones (`sim-room.mjs`) that answer like people. That is for checking the film: never call it a real audience.
+**As a video:** `npm run demo:record -- --room` starts a demo of its own (port set 6), plays the ad and writes `demo/.ad/receipts-ad.mp4`. With `-- --play 12` it adds twelve **simulated** phones (`sim-room.mjs`) that answer like people, and writes `demo/.ad/receipts-ad-simulated-12.mp4`. That is for checking the film: never call it a real audience.
+
+**Don't run `npm run demo:record` without options.** It records an older film of 4 minutes over `demo/.ad/receipts-film.mp4`, the file that `npm run show` plays. With `-- --lines` it replaces the practice version. `-- --out <path>` writes somewhere else.
 
 ## Phones in the audience
 
 The QR code in the lobby (and once more in the film, at 0:31) is for everyone on the same Wi-Fi, up to **30 phones** at once. After the scan, the phone shows the film's first question. Nobody has to sign in, pick a name or install anything.
 
-- **Their name.** Each phone is signed in as a member of the demo family, the one the fewest phones have so far (never Ollie, whose phone is on the stage). **Change** on the phone opens "Who are you?" with the rest of the family. Two phones can be the same person: the second Grandma is "Grandma 2" on the scoreboard. A phone keeps its name when it reloads, scans again or the demo is reset.
+- **Their name.** Each phone is signed in as a member of the demo family, the one the fewest phones have so far (never the presenter's member, whose phone is on the stage). **Change** on the phone opens "Who are you?" with the rest of the family. Two phones can be the same person: the second Grandma is "Grandma 2" on the scoreboard. A phone keeps its name when it reloads, scans again or the demo is reset.
 - **Under the film is the real app**, signed in as that person. "Open the app" goes there.
 - **The screen stays on** after the phone's first tap: a silent black video plays behind the page, because iPhones offer web pages on the Wi-Fi no other way. Try it on one real iPhone before the room comes in.
 - **In the app they can react and comment,** and the stage shows it. Only the film's questions earn points.
-- **They can't post, vote in the app, void, sign up or be Ollie.** The gateway refuses it, so the story stays as planned. The room votes through the film's question.
+- **They can't post, vote in the app, void, sign up or be the presenter's member.** The gateway refuses it, so the story stays as planned. The room votes through the film's question.
 - **After a reset** the phones sign in again by themselves. If one doesn't, scan again.
 - **If the Mac changes to another Wi-Fi** or hotspot, the code changes by itself within seconds, and phones scan the new one. If the Mac had no Wi-Fi when you started, the code appears once it has.
 - **The first time,** macOS asks whether "node" may accept incoming network connections. Click Allow, or no phone can connect.
@@ -126,7 +131,7 @@ The QR code in the lobby (and once more in the film, at 0:31) is for everyone on
 
 ## On your own phone
 
-The phone gateway is on by default (`--no-phone` turns it off), for the audience's QR code. Your own presenter link, which can sign in as Ollie, is printed only when you ask for it: `npm run demo -- --phone`. The phone has to be on the same Wi-Fi as the Mac. With `--phone`, under READY the terminal prints a link and a QR code (also saved as `demo/.logs/phone-qr.svg`), with a reminder to keep that terminal off the projector: anyone who scans it can be Ollie. Scan it with the iPhone camera, then pick who you are: Ollie (you), anyone else in the family, or someone new who joins with the invite link. The phone is the real app on the same emulators as the stage, so a post from the phone appears on the stage right away and the family bot reacts to it. The phone's camera works for photos.
+The phone gateway is on by default (`--no-phone` turns it off), for the audience's QR code. Your own presenter link, which can sign in as the presenter's member, is printed only when you ask for it: `npm run demo -- --phone`. The phone has to be on the same Wi-Fi as the Mac. With `--phone`, under READY the terminal prints a link and a QR code (also saved as `demo/.logs/phone-qr.svg`), with a reminder to keep that terminal off the projector: anyone who scans it can be the presenter's member. Scan it with the iPhone camera, then pick who you are: the presenter's member, anyone else in the family, or someone new who joins with the invite link. The phone is the real app on the same emulators as the stage, so a post from the phone appears on the stage right away and the family bot reacts to it. The phone's camera works for photos.
 
 - **Who gets in.** Only a device that opened that link or the audience link (each carries a secret token). Every other device on the network is turned away. The token stays the same between runs, so the same QR code keeps working. Ports (set 0): 5080 for the app, 5081 for Firestore, 5082 for Auth, all on the Mac's Wi-Fi address.
 - **No Wi-Fi, or the gateway's ports are busy:** the demo starts anyway, without the gateway (READY says so), and the lobby has no QR code. Once the Mac is on a Wi-Fi, the gateway starts by itself. With `--phone` it is a hard requirement.
@@ -136,23 +141,23 @@ The phone gateway is on by default (`--no-phone` turns it off), for the audience
 
 ## Present it yourself
 
-Press → in the lobby. The same scenes, with you doing the taps and the talking (about 4 min 40 s). The questions and the receipt belong to the film and don't appear here; the effects do: hearts that fly from the family's phones, comments, confetti when Ollie posts, the VOID stamp, the verdict.
+Press → in the lobby. The same scenes, with you doing the taps and the talking (about 4 min 40 s). The questions and the receipt belong to the film and don't appear here; the effects do: hearts that fly from the family's phones, comments, confetti when you post, the VOID stamp, the verdict.
 
 1. **Title.** Talk.
 2. **Day 1** (the brand-new phone; Mom's phone shows a lock screen until the invite):
    - Point at "Just looking? Try a demo team" but don't tap it (it signs the phone into a demo account; Shift+R starts Day 1 over).
-   - Click into the Day-1 phone, then Create account with **ollie@example.com**. The password is `login.password` in `demo/gullick/family.json`; it is not printed anywhere.
-   - Start a party: "Gullick Family", Ollie, pick a colour.
+   - Click into the Day-1 phone, then Create account with the email under `account` in `demo/gullick/day1.json`. The password is `login.password` in `demo/gullick/family.json`; it is not printed anywhere.
+   - Start a party: the party's name and yours as in `day1.json`, pick a colour.
    - Pick **Suggested task list** and describe it (for example "Family workouts, runs and walks").
    - Scroll down with the trackpad (PageDown moves the stage on) and tap Create party, then Skip the tour.
    - Tap **Invite** and Copy invite.
    - Press → (or **Send invite to Mom**). Mom's phone opens the invite: pick a colour and tap Join the party, then Skip.
    - Press →. The family arrives, one by one, and Grandma posts.
-3. **Five weeks later** (Mom, Ollie, Grandma):
-   - Ollie is #3, 5 points behind Matthew.
+3. **Five weeks later** (Mom, the presenter's member, Grandma):
+   - The presenter's member is #3, 5 points behind first place.
    - **Post:** tap + and pick Workout, add the photo (it is on the Desktop as `receipts-workout.jpg`), then Post. Every phone updates, and the family reacts in about 15 s.
-   - **Void:** let the reactions settle (about 15 s: they grow the cards), then go to Standings, then Posts, and tap Void on Matthew's "Ran 26 miles before breakfast".
-   - **Vote:** go to the Penalty tab, tick **exactly one** option and tap Submit ballot. The other 12 ballots are a dead heat (6-6-6-6), so yours decides, and Joe answers whichever it is. Two ticks would leave a tie, and the app then starts a runoff.
+   - **Void:** let the reactions settle (about 15 s: they grow the cards), then go to Standings, then Posts, and tap Void on the leader's "Ran 26 miles before breakfast".
+   - **Vote:** go to the Penalty tab, tick **exactly one** option and tap Submit ballot. The other 12 ballots are a dead heat (6-6-6-6), so yours decides, and the member in last place answers whichever it is. Two ticks would leave a tie, and the app then starts a runoff.
    - **Standings.** About 12 s after the vote one family member posts a photo, so the side phones keep moving (it never changes the top three or last place).
 4. **Coming next.** Talk.
 
@@ -190,7 +195,7 @@ Press → in the lobby. The same scenes, with you doing the taps and the talking
 - **The shot list:** `demo/gullick/PHOTO-LIST.md`. How to name the files: `demo/gullick/photos/README.md`.
 - **Missing shots get calm emoji pictures,** so nothing breaks.
 - **The photo you post live** goes in `demo/gullick/live/workout.jpg`. It is copied to `~/Desktop/receipts-workout.jpg`, one click away in the file picker. Until there is one, `npm run demo` puts a stand-in Workout picture there (READY says STAND-IN), so you never browse your own folders on the projector. A photo you put on the Desktop under that name yourself is left alone.
-- **One stand-in.** Ollie's Monday reading post (S28) shows a second crop of S06, because the photo taken for it had a page that doesn't belong on a projector. To use a new one, replace `demo/gullick/photos/S28.jpg` with it, set `STAND_INS = {}` in `scripts/demo/photos.py`, then run `npm run demo:photos` and `npm run demo:reset`.
+- **Three stand-ins.** Three posts show another post's photo, because the one taken for them isn't fit for a projector or doesn't show the task: S28 shows a second crop of S06, S29 shows S30, and S19 shows S08. To use a new photo, replace for example `demo/gullick/photos/S28.jpg` with it, delete only its entry from `STAND_INS` in `scripts/demo/photos.py`, then run `npm run demo:photos` and `npm run demo:reset`.
 
 ## Reset between run-throughs
 
@@ -227,12 +232,12 @@ With the demo running and the stage open, this presses Play for you, and the ter
 
 ## Other options
 
-- **The stage** is http://127.0.0.1:5059/ (not 5060: Chrome refuses that port). Every phone on it is the real app on its own port (Ollie 5055, Mom 5056, Grandma 5057, Day 1 5058), so each has its own sign-in.
-- `--classic` opens the old single phone-sized window signed in as Ollie instead of the stage. `--also mollie` adds a phone window for someone else.
+- **The stage** is http://127.0.0.1:5059/ (not 5060: Chrome refuses that port). Every phone on it is the real app on its own port (the presenter's member 5055, Mom 5056, Grandma 5057, Day 1 5058), so each has its own sign-in.
+- `--classic` opens the old single phone-sized window signed in as the presenter's member instead of the stage. `--also <member>` adds a phone window for someone else (the `key` of a member in `family.json`).
 - `--no-open`, `--no-live`, `--no-phone`, `--ports <0-9>`, `--sdk cdn`, `--help`.
 - `http://127.0.0.1:5059/?lobby=0` opens the stage without the lobby, `?lobby=1` always with it.
-- To sign in as anyone and reset that browser's demo state, open `http://127.0.0.1:5055/__start?as=ollie` (or mom, grandma…).
-- **The family bot** reacts and comments when Ollie posts, after the void and after the vote. On Day 1 the family joins on the stage's "Everyone's in" step (9 s after Mom when there is no stage), all 13 in within 4 s, and Grandma posts first. Its lines in the terminal start with `live:`. With `--no-live`, `npm run demo:live` runs it on its own.
+- To sign in as anyone and reset that browser's demo state, open `http://127.0.0.1:5055/__start?as=mom` (or the `key` of another member).
+- **The family bot** reacts and comments when you post, after the void and after the vote. On Day 1 the family joins on the stage's "Everyone's in" step (9 s after Mom when there is no stage), all 13 in within 4 s, and Grandma posts first. Its lines in the terminal start with `live:`. With `--no-live`, `npm run demo:live` runs it on its own.
 
 ## Troubleshooting
 
@@ -240,7 +245,7 @@ With the demo running and the stage open, this presses Play for you, and the ter
 | --- | --- |
 | No sound | Click once on the stage (Chrome plays sound only after a click), press **M**, and check the Mac's output: a projector may have taken it over HDMI. READY's "The ad" line says whether the sound exists; if not, run `npm run demo:ad`, then Cmd-R on the stage. |
 | READY: "lines of its script changed since the voice was made" | `npm run demo:ad -- --only voice`, then Cmd-R on the stage. |
-| No QR code on the lobby | The Mac has no Wi-Fi: join one, or a hotspot, and the code appears within seconds. If READY says the gateway's ports were in use, stop what holds them and run `npm run demo` again. The ad plays without phones too, with keys 1-4 on the laptop. |
+| No QR code on the lobby | The Mac has no Wi-Fi: join one, or a hotspot, and the code appears within seconds. If READY says the gateway's ports were in use, stop what holds them (`npm run show` uses the same ones) and run `npm run demo` again. The ad plays without phones too, with keys 1-4 on the laptop. |
 | "Reset first" instead of the QR code | The demo has been played since its last reset: press **Reset demo** (bottom left). |
 | Phones scan but nothing loads | The Wi-Fi keeps devices apart (school, café): use a hotspot. Or macOS blocks node: System Settings > Network > Firewall. |
 | An audience phone is on a sign-in screen | It signs in again by itself within a few seconds, once per reset. If not, scan the code again. |
@@ -288,7 +293,10 @@ With the demo running and the stage open, this presses Play for you, and the ter
   | `stage-fx.js` + `stage-fx.css` | the lobby and the effects |
   | `demo-bridge.js` | in every phone of the stage: forwards keys, takes the player's taps |
   | `ad-render.mjs` + `ad-score.mjs` | `npm run demo:ad`: the voice, and the music as code |
+  | `voice-make.py` + `voice-take.mjs` | a voice for the ad from a speech model on this Mac; fitting a recording to its line |
   | `record-ad.mjs` | `npm run demo:record` |
+  | `film-copy.json` | `say`: the presenter's lines for the current film, used by `npm run film`. `steps`: the words of the older film that `demo:record` makes |
+  | `cards.mjs` | pictures of single parts of the app, for the films |
   | `autoplay.mjs` | `npm run demo:autoplay` |
   | `live.mjs` | the family bot |
   | `day1.mjs` | the Day-1 account |
@@ -296,6 +304,8 @@ With the demo running and the stage open, this presses Play for you, and the ter
   | `photos.py` | the photo pipeline |
   | `seed.mjs` | the family data |
   | `ports.mjs` | the port sets |
+  | `start.html` | signs a phone in as a family member and clears its state (`/__start`) |
+  | `test-show.mjs` | `npm run test:demo-show` |
 
 - **Data** is in `demo/gullick/`:
 

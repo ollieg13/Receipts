@@ -19,7 +19,7 @@ Both work only on the hosted site, which includes the iPhone app. This page expl
 ### Usage and error reports
 
 ```mermaid
-flowchart LR
+flowchart TB
   act["Taps, screens, results, errors"] --> dx["dx(): the queue DX.q"]
   dx --> flush["dxFlush(): one report at a time"]
   dx -.->|"page closed"| local["localStorage rcpt:dx"]
@@ -54,7 +54,7 @@ sequenceDiagram
   Note over A: after five minutes on screen: ftue_ended, then nothing more
 ```
 
-1. `ftueInit` runs while the script loads. It starts only on a device where the app has never saved anything.
+1. `ftueInit` runs while the script loads. It starts only on a device where the app has never saved anything; an invite code doesn't count. A reload within the five minutes continues the same visit.
 2. `ftue(name, props)` records an event if it is in the table `FTUE_EVENTS` and its limit isn't reached.
 3. `ftueFlush` sends batches of up to 20. A milestone goes out after 0.8 seconds, other events after 4 seconds. When the app is hidden it sends at once.
 4. The server checks each event against `server/ftue/catalog.mjs` and throws the rest away.
@@ -108,7 +108,7 @@ State lives in the object `DX` (queue, page-load id `sid`, backoff) and in three
 | `scripts/behavior.mjs` | `behavior`: depth of visits, paths, time per screen, the ten `STAGES` from opening the app to inviting someone, people who come back. `journey`: one person's visits as a timeline |
 | `scripts/dashboard.mjs` | `engagement` counts from the posts themselves. `buildDashboard` returns the page that `admin.mjs` saves as `admin-dashboard.html`. Git ignores the file |
 
-The `reports` command shows something else: what people flagged with the Report button (see [accounts and parties](accounts-and-parties.md)).
+The `reports` command shows something else: what people flagged with the Report button (see [posts and media](posts-and-media.md)).
 
 ### Statistics: in the app
 
@@ -129,7 +129,7 @@ The `reports` command shows something else: what people flagged with the Report 
 |---|---|
 | `catalog.mjs` | The list of 86 events with their properties and limits, the milestones, the funnels and the allowed device facts |
 | `core.mjs` | `createIngest`: checks, limits, duplicates, answers. `parseBatch`: cleaning and clock correction |
-| `node.mjs` | Runs `core.mjs` under Node. Writes every event to `ftue-data/events-<day>.ndjson` and an outbox, and forwards the outbox to PostHog |
+| `node.mjs` | Runs `core.mjs` under Node. Writes every event to `ftue-data/events-<day>.ndjson` and an outbox, and forwards the outbox to PostHog. Deletes both after 90 days (`FTUE_RETENTION_DAYS`) |
 | `worker.mjs`, `wrangler.toml` | Runs `core.mjs` as a Cloudflare Worker. Keeps nothing |
 | `posthog.mjs` | Sends to PostHog's Capture v1 address, retries, splits batches that are too big |
 | `report.mjs` | Reads the log and prints funnels and where people stopped |

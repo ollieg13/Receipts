@@ -5,7 +5,10 @@
     node film/render.mjs --from 59.5 --to 70 --preview [--out x.mp4]      960x540, 30 fps, 4 sub-frames
     node film/render.mjs --final [--from --to] [--only id,id] [--sub 10]  one mp4 per scene in demo/.ad/film3d/seg/
     node film/render.mjs --assemble | --cues | --list
-    --scenes b.js      load only this file (faster, and quiet when somebody else's file is broken); --scenes test = engine/test.js, examples of every object
+    node film/render.mjs --phone [--out x.mp4]                           the app's screen alone, 540x1104, for the phones that follow the film (demo/.ad/receipts-film-phone.mp4)
+    --scenes app.js    load only this file from film/scenes/ (app.js is the only one now); --scenes test = engine/test.js, examples of every object
+    --rate 8           megabits per second of the video (12 for --final, 1.2 for --phone): smaller files
+    --force            --final although the disk has too little free space for the segments and the film
 
 Units: 1 = 10 cm. Surface y = 0. fov is vertical, in degrees. Every value you set must follow from t alone; update() runs about 10 times per frame, so make nothing new in it.
 f.cam and f.light start from the defaults at every update: set them every time.

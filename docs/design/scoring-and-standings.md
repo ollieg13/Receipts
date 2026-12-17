@@ -14,7 +14,7 @@ Related: [posts and media](posts-and-media.md), [penalties](penalties.md), [acco
 4. Only three things in this subsystem are saved besides the posts: voids, finished seasons and the badge someone shows as a title.
 
 ```mermaid
-flowchart LR
+flowchart TB
   post["commitEntry saves a post"] --> log["S.log: every post of the party"]
   void["toggleVoid saves a void"] --> flags["S.flags: voided posts"]
   log --> entries["entriesFor: posts that count"]
@@ -123,7 +123,7 @@ Paths are below `parties/{code}`.
 
 The draw is `hashStr(period + ":" + ids) % number of tied members`, with the tied ids sorted. It gives the same person on every phone for as long as the same people are tied.
 
-On the leaderboard everyone on the lowest rank is below the penalty line. The caption is the next higher score minus their own, plus 1: "21 pts to leave last place".
+On the leaderboard everyone on the lowest rank is below the penalty line, unless everyone is tied. The caption is the next higher score minus their own, plus 1: "21 pts to leave last place".
 
 `openVote` saves the person `lowScorer` returns at that moment as the target of the penalty vote. Later posts don't change the target.
 
@@ -231,7 +231,7 @@ Party `ABCDE`, week `2026-W51`, Wednesday 16 December 2026, 18:00. The week ends
 
 ## Where it differs from what is intended
 
-- **Last place is meant to be decided at the end of the week.** The tutorial says so. In the app a vote for a week can only be started during that week, with whoever is last at that moment. After Monday 00:00 there is no button to start one, and a vote that is still open can no longer be reached: `viewStakes` and `activeVote` only look at `THIS_WEEK` and `"overall"`.
+- **Last place is meant to be decided at the end of the week.** The tutorial says so. In the app a vote for a week can only be started during that week, with whoever is last at that moment. After Monday 00:00 there is no button to start one, and a vote that is still open can no longer be reached: `viewStakes` and `activeVote` only look at `THIS_WEEK` and `"overall"`. [Weekly close](../planned/weekly-close.md) describes the planned change.
 - **The "Start vote" row is wrong outside the current week.** For a past week it says "last this week". For past weeks and all time it opens the Penalty tab, which shows the current week's box.
 - **New and former members.** Someone who joins late is listed with 0 points in weeks before they joined, and in the current week can be last straight away. Someone who left stays in the standings, because leaving only hides the party on their device.
 - **Streak badges disappear** when the streak ends, although the text is "Post on 7 days in a row". A title chosen from such a badge stays, and there is no way to take a title off.
@@ -242,7 +242,7 @@ Party `ABCDE`, week `2026-W51`, Wednesday 16 December 2026, 18:00. The week ends
 - **Ties in seasons and categories** name one person. A season's champion in a tie is whoever comes first in the member list.
 - **"Weeks won" has two meanings** (Compare and profile), and "vs last week" compares with the last week that has posts.
 - **Time zones.** Members in different zones change week at different moments and can see different streaks for the same person.
-- **The rules don't check scores.** A modified app can save up to 100 points per post with any week key. Task limits are only checked in the app.
+- **The rules don't check scores.** A modified app can save up to 100 points per post with any week key. Task limits are only checked in the app. See [server-checked scores](../planned/server-checked-scores.md).
 - **Cost.** Everything is recalculated from all posts on every redraw. The effect with thousands of posts wasn't measured.
 
 ## Tests

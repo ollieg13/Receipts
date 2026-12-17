@@ -1,5 +1,24 @@
 # Receipts: UI redesign plan
 
+> **This plan is history.** The redesign was finished on November 22, 2026 (commit `6b675d1`). The text below is kept unchanged for its
+> reasons. The current state is in the [design system](DESIGN.md) and the [UI specifications](ui/README.md).
+>
+> These parts were decided differently or not built:
+>
+> | Section | In the app |
+> |---|---|
+> | 4.5, 6.9 Loading placeholders, "Undo" in a message | Not built. Loading shows "Connecting…", and messages have no button |
+> | 4.4 Symbols for the task categories | The emoji are gone, and nothing took their place |
+> | 4.6 Haptics for a submitted vote and for errors | Not built. The warning signal marks destructive actions |
+> | 4.7, 6.2 Photos in their own shape | The feed shows every photo as a square |
+> | 5, 6.2 Press and hold | It opens the options of someone else's post. It doesn't open the reactions, and the Home tab has no press and hold |
+> | 6.5 Penalty | A vote can be opened on any day. There is no countdown to it, nothing happens by itself when a week closes, and "Mark as done" doesn't exist. See [penalties](design/penalties.md) |
+> | 6.6 Profile | The header shows this week's points, all-time points, the streak and the number of posts. Weeks won, best week and longest streak are under Stats. Locked badges show no progress, and notifications have no buttons |
+> | 6.7 Photo viewer | No pinch zoom |
+> | 6.10 Week recap | Not built. The weekly summary covers the current week only |
+> | 8 Building | The screen is still redrawn as a whole. 49 inline `style=` attributes are allowed, where the plan said 15 |
+> | 11 Sound effects, penalty videos | Quiet button sounds were added on December 3 (see [Sound](DESIGN.md#sound)). Penalty photos and videos existed before this plan |
+
 One plan, UI only, for a phone first. No new rules, no backend changes, no gimmicks. Nothing is built yet.
 Written 2026-11-21 against commit `b714bb3`. This replaces every earlier version, including the "Game Day" ideas
 (receipt printing, ceremonies, stamps, collectible cards, confetti, sound). They were too much, and they are gone.

@@ -62,7 +62,7 @@ The policy tells the browser what the page may load. It is written in `build.mjs
 
 ### Service worker
 
-`assets/sw.js` asks the network first for every file of the site and keeps a copy. Without a connection it answers from the copy. It ignores other addresses, so the Firebase SDK isn't kept. `sw-register.js` registers it, except in the iPhone app and in emulator builds.
+A service worker is a script that the browser keeps for a site and that can answer its requests without a connection. `assets/sw.js` asks the network first for every file of the site and keeps a copy. Without a connection it answers from the copy. It ignores other addresses, so the Firebase SDK isn't kept. `sw-register.js` registers it, except in the iPhone app and in emulator builds.
 
 ### Commands
 
@@ -77,6 +77,7 @@ The policy tells the browser what the page may load. It is written in `build.mjs
 | `npm run test:demo-show` | The tests of the live demo |
 | `npm run coverage` | `npm test`, with a report of the lines that ran, in `coverage/` |
 | `npm run lint:design` | The design lint alone |
+| `npm run docs:screens` | Takes the single screens in the [UI specifications](../ui/README.md#screenshots) again, from the app on the emulators |
 
 ## The tests
 
@@ -137,7 +138,7 @@ One file alone: `npm run test:logic`, `test:units`, `test:artifact`, `test:rules
 
 ### Coverage
 
-`npm run coverage` uses c8 with the settings in `.c8rc.json`. The last run on the owner's computer (7 December 2026) reached 87% of all lines and 85% of `podium-or-penalty.html`. Those figures are from before the demo programs were added. No minimum is enforced.
+`npm run coverage` uses c8, which records the lines that run, with the settings in `.c8rc.json`. The last run on the owner's computer (7 December 2026) reached 87% of all lines and 85% of `podium-or-penalty.html`. Those figures are from before the demo programs were added. No minimum is enforced.
 
 ### Design lint
 
@@ -151,10 +152,11 @@ It also counts `style="` attributes in the script. The number may not rise above
 
 ## Rules and edge cases
 
-- **Java is needed** for the Firestore emulator, so also for `npm test` and `npm run deploy`. Node has to be 20.19 or newer (`c8` asks for it); GitHub uses 22.
+- **Java is needed** for the Firestore emulator, so also for `npm test` and `npm run deploy`. Use Node 22, as GitHub does. `c8` asks for 20.19 or newer, the Capacitor command line for 22.
 - **One at a time.** The tests and `npm run dev` use the same port, 8088. Stop one before starting the other.
 - **The tests never reach the real project.** They use the project id `demo-receipts`. The build test uses a made-up configuration.
 - **The suites are chained with `&&`.** After a failure the later ones don't run.
+- **Waiting has a limit.** `until()` in the harness gives up after eight seconds. On a busy computer a check can fail with "timed out waiting for" although nothing is wrong: on 17 December 2026 two checks of `e2e` did so in a full run and passed when the file ran alone. Run the file again by itself before looking for a fault.
 - **An `ftue.url` that isn't `https`** stops the build, apart from `localhost`.
 
 ## Why it is this way

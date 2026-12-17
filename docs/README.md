@@ -51,17 +51,17 @@ The code decides. If a document and the code disagree, the document is wrong: co
 
 ## Not built yet
 
-Each of these is a proposal. [The backlog](BACKLOG.md) has the order and the known problems.
+Each of these is a proposal, listed in the order of [the backlog](BACKLOG.md), which also has the known problems.
 
 | Document | Subject |
 | --- | --- |
 | [Closing the week](planned/weekly-close.md) | final standings and last place fixed at one moment for everyone |
-| [Join with a name](planned/join-with-a-name.md) | an invited person joins first and makes an account later |
-| [Pick now, photo later](planned/pick-now-photo-later.md) | choose a task today and add the proof when it is done |
-| [Phone notifications](planned/push-notifications.md) | comments, votes and the end of the week, when the app is closed |
 | [Member management](planned/member-management.md) | remove a member, change the code, hand over a party |
-| [Group vote on a post](planned/group-vote-on-a-post.md) | members question a post and vote on it |
+| [Phone notifications](planned/push-notifications.md) | comments, votes and the end of the week, when the app is closed |
+| [Pick now, photo later](planned/pick-now-photo-later.md) | choose a task today and add the proof when it is done |
 | [QR code invites](planned/qr-code-invites.md) | join a party by scanning |
+| [Join with a name](planned/join-with-a-name.md) | an invited person joins first and makes an account later |
+| [Group vote on a post](planned/group-vote-on-a-post.md) | members question a post and vote on it |
 | [Scores checked by the server](planned/server-checked-scores.md) | points and limits that can't be changed from a phone |
 
 The iPhone release has its own guide: [App Store](APPSTORE.md).
